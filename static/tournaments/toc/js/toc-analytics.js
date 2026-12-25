@@ -58,13 +58,13 @@
     if (!el) return;
 
     if (state === 'loading') {
-      el.className = 'text-[10px] font-mono text-dc-warning mt-1';
+      el.className = 'text-xs tabular-nums text-dc-warning mt-1';
       el.textContent = note || 'Syncing analytics...';
       return;
     }
 
     if (state === 'error') {
-      el.className = 'text-[10px] font-mono text-dc-danger mt-1';
+      el.className = 'text-xs tabular-nums text-dc-danger mt-1';
       el.textContent = note || 'Sync failed';
       return;
     }
@@ -72,18 +72,18 @@
     if (dashData?.generated_at) {
       const generatedAt = new Date(dashData.generated_at);
       const generatedLabel = Number.isNaN(generatedAt.getTime()) ? '' : `Snapshot ${formatTime(generatedAt)}`;
-      el.className = 'text-[10px] font-mono text-dc-text mt-1';
+      el.className = 'text-xs tabular-nums text-dc-text mt-1';
       el.textContent = generatedLabel || 'Analytics synced';
       return;
     }
 
     if (lastFetchedAt > 0) {
-      el.className = 'text-[10px] font-mono text-dc-text mt-1';
+      el.className = 'text-xs tabular-nums text-dc-text mt-1';
       el.textContent = `Last sync ${formatTime(new Date(lastFetchedAt))}`;
       return;
     }
 
-    el.className = 'text-[10px] font-mono text-dc-text mt-1';
+    el.className = 'text-xs tabular-nums text-dc-text mt-1';
     el.textContent = 'Not synced yet';
   }
 
@@ -102,9 +102,9 @@
       <div class="flex items-start gap-3">
         <i data-lucide="wifi-off" class="w-4 h-4 text-dc-danger shrink-0 mt-0.5"></i>
         <div class="min-w-0 flex-1">
-          <p class="text-xs font-bold text-white">Analytics request failed</p>
-          <p class="text-[11px] text-dc-text mt-1">${esc(message)}</p>
-          <button type="button" class="mt-2 px-2.5 py-1 rounded border border-dc-danger/40 text-[10px] font-bold uppercase tracking-wider text-dc-danger hover:bg-dc-danger/20 transition-colors" data-click="TOC.analytics.refresh" data-click-args="[{&quot;force&quot;:true}]">Retry now</button>
+          <p class="text-[13px] font-semibold text-dc-textBright">Analytics request failed</p>
+          <p class="text-xs text-dc-text mt-1">${esc(message)}</p>
+          <button type="button" class="tc-btn is-danger mt-2" data-click="TOC.analytics.refresh" data-click-args="[{&quot;force&quot;:true}]">Retry now</button>
         </div>
       </div>`;
     refreshIcons();
@@ -130,7 +130,7 @@
   }
 
   function renderEmptyState(message) {
-    const html = `<p class="text-xs text-dc-text text-center py-4 opacity-70">${esc(message || 'No data available')}</p>`;
+    const html = `<p class="text-[13px] text-dc-text text-center py-4 opacity-70">${esc(message || 'No data available')}</p>`;
     PANEL_IDS.forEach((id) => {
       const el = $(`#${id}`);
       if (!el) return;
@@ -296,7 +296,7 @@
     const fillRate = reg.fill_rate || 0;
 
     const bars = [
-      { label: 'Registered', count: total, color: 'bg-theme', pct: 100 },
+      { label: 'Registered', count: total, color: 'bg-accent', pct: 100 },
       { label: 'Approved', count: approved, color: 'bg-dc-success', pct: total > 0 ? Math.round(approved / total * 100) : 0 },
       { label: 'Pending', count: pending, color: 'bg-dc-warning', pct: total > 0 ? Math.round(pending / total * 100) : 0 },
       { label: 'Rejected', count: rejected, color: 'bg-dc-danger', pct: total > 0 ? Math.round(rejected / total * 100) : 0 },
@@ -306,38 +306,38 @@
     bars.forEach((b) => {
       html += `
         <div class="space-y-1">
-          <div class="flex items-center justify-between text-xs">
+          <div class="flex items-center justify-between text-[13px]">
             <span class="text-dc-text">${b.label}</span>
-            <span class="text-white font-bold">${b.count} <span class="text-dc-text font-normal">(${b.pct}%)</span></span>
+            <span class="text-dc-textBright font-semibold">${b.count} <span class="text-dc-text font-normal">(${b.pct}%)</span></span>
           </div>
           <div class="h-2 bg-dc-surface rounded-full overflow-hidden">
-            <div class="${b.color} h-full rounded-full transition-all duration-500" style="width: ${b.pct}%"></div>
+            <div class="h-full rounded-full transition-all duration-500 ${b.color}" style="width: ${b.pct}%"></div>
           </div>
         </div>`;
     });
 
     if (capacity > 0) {
       html += `
-        <div class="mt-3 pt-3 border-t border-dc-border/30 flex items-center justify-between text-xs">
+        <div class="mt-3 pt-3 border-t border-dc-border flex items-center justify-between text-[13px]">
           <span class="text-dc-text">Capacity Fill Rate</span>
-          <span class="text-theme font-bold">${fillRate}% <span class="text-dc-text font-normal">(${total}/${capacity})</span></span>
+          <span class="text-theme font-semibold">${fillRate}% <span class="text-dc-text font-normal">(${total}/${capacity})</span></span>
         </div>`;
     }
 
     const trend = reg.trend || [];
     if (trend.length > 1) {
       const maxCount = Math.max(...trend.map((t) => t.count), 1);
-      html += `<div class="mt-4 pt-3 border-t border-dc-border/30">
-        <p class="text-[10px] text-dc-text uppercase tracking-wide mb-2">Registration Trend</p>
+      html += `<div class="mt-4 pt-3 border-t border-dc-border">
+        <p class="text-xs text-dc-text mb-2">Registration Trend</p>
         <div class="flex items-end gap-[2px] h-10">`;
       trend.forEach((t) => {
         const h = Math.max(2, Math.round(t.count / maxCount * 100));
-        html += `<div class="flex-1 bg-theme/40 rounded-t hover:bg-theme/70 transition-colors" style="height:${h}%" title="${t.date}: ${t.count}"></div>`;
+        html += `<div class="flex-1 bg-theme-muted rounded-t hover:bg-theme-muted transition-colors" style="height:${h}%" title="${t.date}: ${t.count}"></div>`;
       });
       html += `</div>
         <div class="flex justify-between mt-1">
-          <span class="text-[9px] text-dc-text opacity-50">${trend[0]?.date || ''}</span>
-          <span class="text-[9px] text-dc-text opacity-50">${trend[trend.length - 1]?.date || ''}</span>
+          <span class="text-xs text-dc-text opacity-50">${trend[0]?.date || ''}</span>
+          <span class="text-xs text-dc-text opacity-50">${trend[trend.length - 1]?.date || ''}</span>
         </div>
       </div>`;
     }
@@ -357,35 +357,35 @@
 
     container.innerHTML = `
       <div class="grid grid-cols-2 gap-2">
-        <div class="bg-dc-surface/50 rounded-lg p-3 text-center">
-          <div class="text-sm font-bold text-dc-success">${byState.completed || 0}</div>
-          <div class="text-[10px] text-dc-text">Completed</div>
+        <div class="bg-dc-panel rounded-lg p-3 text-center">
+          <div class="text-sm font-semibold text-dc-success">${byState.completed || 0}</div>
+          <div class="text-xs text-dc-text">Completed</div>
         </div>
-        <div class="bg-dc-surface/50 rounded-lg p-3 text-center">
-          <div class="text-sm font-bold text-theme">${byState.in_progress || byState.live || 0}</div>
-          <div class="text-[10px] text-dc-text">In Progress</div>
+        <div class="bg-dc-panel rounded-lg p-3 text-center">
+          <div class="text-sm font-semibold text-theme">${byState.in_progress || byState.live || 0}</div>
+          <div class="text-xs text-dc-text">In Progress</div>
         </div>
-        <div class="bg-dc-surface/50 rounded-lg p-3 text-center">
-          <div class="text-sm font-bold text-dc-warning">${byState.scheduled || 0}</div>
-          <div class="text-[10px] text-dc-text">Scheduled</div>
+        <div class="bg-dc-panel rounded-lg p-3 text-center">
+          <div class="text-sm font-semibold text-dc-warning">${byState.scheduled || 0}</div>
+          <div class="text-xs text-dc-text">Scheduled</div>
         </div>
-        <div class="bg-dc-surface/50 rounded-lg p-3 text-center">
-          <div class="text-sm font-bold text-dc-danger">${byState.forfeited || byState.forfeit || 0}</div>
-          <div class="text-[10px] text-dc-text">Forfeited</div>
+        <div class="bg-dc-panel rounded-lg p-3 text-center">
+          <div class="text-sm font-semibold text-dc-danger">${byState.forfeited || byState.forfeit || 0}</div>
+          <div class="text-xs text-dc-text">Forfeited</div>
         </div>
       </div>
       <div class="grid grid-cols-3 gap-2 mt-3">
-        <div class="bg-dc-surface/50 rounded-lg p-2.5 text-center">
-          <div class="text-sm font-bold text-white">${avgDuration}m</div>
-          <div class="text-[9px] text-dc-text">Avg Duration</div>
+        <div class="bg-dc-panel rounded-lg p-2.5 text-center">
+          <div class="text-sm font-semibold text-dc-textBright">${avgDuration}m</div>
+          <div class="text-xs text-dc-text">Avg Duration</div>
         </div>
-        <div class="bg-dc-surface/50 rounded-lg p-2.5 text-center">
-          <div class="text-sm font-bold text-dc-warning">${forfeitRate}%</div>
-          <div class="text-[9px] text-dc-text">Forfeit Rate</div>
+        <div class="bg-dc-panel rounded-lg p-2.5 text-center">
+          <div class="text-sm font-semibold text-dc-warning">${forfeitRate}%</div>
+          <div class="text-xs text-dc-text">Forfeit Rate</div>
         </div>
-        <div class="bg-dc-surface/50 rounded-lg p-2.5 text-center">
-          <div class="text-sm font-bold text-dc-danger">${disputeRate}%</div>
-          <div class="text-[9px] text-dc-text">Dispute Rate</div>
+        <div class="bg-dc-panel rounded-lg p-2.5 text-center">
+          <div class="text-sm font-semibold text-dc-danger">${disputeRate}%</div>
+          <div class="text-xs text-dc-text">Dispute Rate</div>
         </div>
       </div>`;
 
@@ -395,21 +395,21 @@
       const gs = sb.group_stage || {};
       const ko = sb.knockout || {};
       container.innerHTML += `
-        <div class="mt-3 border-t border-dc-border/50 pt-3">
-          <div class="text-[9px] text-dc-text uppercase tracking-widest font-bold mb-2">Stage Breakdown</div>
+        <div class="mt-3 border-t border-dc-border pt-3">
+          <div class="text-xs text-dc-text font-medium mb-2">Stage Breakdown</div>
           <div class="grid grid-cols-2 gap-2">
-            <div class="bg-dc-surface/50 rounded-lg p-2.5">
-              <div class="text-[9px] text-dc-text uppercase tracking-wider mb-1">Group Stage</div>
-              <div class="text-sm font-bold text-white">${gs.completed || 0}<span class="text-dc-text font-normal text-xs">/${gs.total || 0}</span></div>
+            <div class="bg-dc-panel rounded-lg p-2.5">
+              <div class="text-xs text-dc-text mb-1">Group Stage</div>
+              <div class="text-sm font-semibold text-dc-textBright">${gs.completed || 0}<span class="text-dc-text font-normal text-[13px]">/${gs.total || 0}</span></div>
               <div class="h-1 bg-dc-surface rounded-full mt-1 overflow-hidden">
-                <div class="${(gs.pct || 0) >= 100 ? 'bg-dc-success' : 'bg-theme'} h-full rounded-full" style="width:${gs.pct || 0}%"></div>
+                <div class="h-full rounded-full ${(gs.pct || 0) >= 100 ? 'bg-dc-success' : 'bg-accent'}" style="width:${gs.pct || 0}%"></div>
               </div>
             </div>
-            <div class="bg-dc-surface/50 rounded-lg p-2.5">
-              <div class="text-[9px] text-dc-text uppercase tracking-wider mb-1">Knockout</div>
-              <div class="text-sm font-bold text-white">${ko.completed || 0}<span class="text-dc-text font-normal text-xs">/${ko.total || 0}</span></div>
+            <div class="bg-dc-panel rounded-lg p-2.5">
+              <div class="text-xs text-dc-text mb-1">Knockout</div>
+              <div class="text-sm font-semibold text-dc-textBright">${ko.completed || 0}<span class="text-dc-text font-normal text-[13px]">/${ko.total || 0}</span></div>
               <div class="h-1 bg-dc-surface rounded-full mt-1 overflow-hidden">
-                <div class="${(ko.pct || 0) >= 100 ? 'bg-dc-success' : 'bg-theme'} h-full rounded-full" style="width:${ko.pct || 0}%"></div>
+                <div class="h-full rounded-full ${(ko.pct || 0) >= 100 ? 'bg-dc-success' : 'bg-accent'}" style="width:${ko.pct || 0}%"></div>
               </div>
             </div>
           </div>
@@ -423,22 +423,22 @@
 
     const rounds = mat.rounds || [];
     if (!rounds.length) {
-      container.innerHTML = '<p class="text-xs text-dc-text text-center py-4 opacity-50">No rounds data</p>';
+      container.innerHTML = '<p class="text-[13px] text-dc-text text-center py-4 opacity-50">No rounds data</p>';
       return;
     }
 
     let html = '<div class="space-y-2">';
     rounds.forEach((r) => {
       const pct = r.pct || 0;
-      const color = pct >= 100 ? 'bg-dc-success' : pct >= 50 ? 'bg-theme' : 'bg-dc-warning';
+      const color = pct >= 100 ? 'bg-dc-success' : pct >= 50 ? 'bg-accent' : 'bg-dc-warning';
       html += `
         <div class="space-y-0.5">
-          <div class="flex items-center justify-between text-[11px]">
+          <div class="flex items-center justify-between text-xs">
             <span class="text-dc-text">Round ${r.round}</span>
-            <span class="text-white font-medium">${r.completed}/${r.total} <span class="text-dc-text font-normal">(${pct}%)</span></span>
+            <span class="text-dc-textBright font-medium">${r.completed}/${r.total} <span class="text-dc-text font-normal">(${pct}%)</span></span>
           </div>
           <div class="h-1.5 bg-dc-surface rounded-full overflow-hidden">
-            <div class="${color} h-full rounded-full transition-all duration-500" style="width:${pct}%"></div>
+            <div class="h-full rounded-full transition-all duration-500 ${color}" style="width:${pct}%"></div>
           </div>
         </div>`;
     });
@@ -455,26 +455,26 @@
 
     container.innerHTML = `
       <div class="grid grid-cols-2 gap-2">
-        <div class="bg-dc-surface/50 rounded-lg p-3">
-          <div class="text-[10px] text-dc-text mb-0.5">Total Revenue</div>
-          <div class="text-sm font-bold text-dc-success">${fmt(rev.total_revenue)}</div>
+        <div class="bg-dc-panel rounded-lg p-3">
+          <div class="text-xs text-dc-text mb-0.5">Total Revenue</div>
+          <div class="text-sm font-semibold text-dc-success">${fmt(rev.total_revenue)}</div>
         </div>
-        <div class="bg-dc-surface/50 rounded-lg p-3">
-          <div class="text-[10px] text-dc-text mb-0.5">Net Revenue</div>
-          <div class="text-sm font-bold text-white">${fmt(rev.net_revenue)}</div>
+        <div class="bg-dc-panel rounded-lg p-3">
+          <div class="text-xs text-dc-text mb-0.5">Net Revenue</div>
+          <div class="text-sm font-semibold text-dc-textBright">${fmt(rev.net_revenue)}</div>
         </div>
-        <div class="bg-dc-surface/50 rounded-lg p-3">
-          <div class="text-[10px] text-dc-text mb-0.5">Refunds</div>
-          <div class="text-sm font-bold text-dc-danger">${fmt(rev.refund_amount)} <span class="text-[10px] font-normal text-dc-text">(${rev.refund_count || 0})</span></div>
+        <div class="bg-dc-panel rounded-lg p-3">
+          <div class="text-xs text-dc-text mb-0.5">Refunds</div>
+          <div class="text-sm font-semibold text-dc-danger">${fmt(rev.refund_amount)} <span class="text-xs font-normal text-dc-text">(${rev.refund_count || 0})</span></div>
         </div>
-        <div class="bg-dc-surface/50 rounded-lg p-3">
-          <div class="text-[10px] text-dc-text mb-0.5">Prize Pool</div>
-          <div class="text-sm font-bold text-theme">${fmt(rev.prize_pool)}</div>
+        <div class="bg-dc-panel rounded-lg p-3">
+          <div class="text-xs text-dc-text mb-0.5">Prize Pool</div>
+          <div class="text-sm font-semibold text-theme">${fmt(rev.prize_pool)}</div>
         </div>
       </div>
-      <div class="flex items-center justify-between mt-3 pt-3 border-t border-dc-border/30">
-        <div class="text-[11px] text-dc-text">Entry Fee: <span class="text-white font-medium">${fmt(rev.entry_fee)}</span></div>
-        <div class="text-[11px] text-dc-text">Margin: <span class="font-medium ${(rev.profit_margin || 0) >= 0 ? 'text-dc-success' : 'text-dc-danger'}">${rev.profit_margin || 0}%</span></div>
+      <div class="flex items-center justify-between mt-3 pt-3 border-t border-dc-border">
+        <div class="text-xs text-dc-text">Entry Fee: <span class="text-dc-textBright font-medium">${fmt(rev.entry_fee)}</span></div>
+        <div class="text-xs text-dc-text">Margin: <span class="font-medium ${(rev.profit_margin || 0) >= 0 ? 'text-dc-success' : 'text-dc-danger'}">${rev.profit_margin || 0}%</span></div>
       </div>`;
   }
 
@@ -484,21 +484,21 @@
 
     container.innerHTML = `
       <div class="grid grid-cols-2 gap-2">
-        <div class="bg-dc-surface/50 rounded-lg p-3 text-center">
-          <div class="text-sm font-bold text-theme">${eng.streamed_matches || 0}</div>
-          <div class="text-[10px] text-dc-text">Streamed</div>
+        <div class="bg-dc-panel rounded-lg p-3 text-center">
+          <div class="text-sm font-semibold text-theme">${eng.streamed_matches || 0}</div>
+          <div class="text-xs text-dc-text">Streamed</div>
         </div>
-        <div class="bg-dc-surface/50 rounded-lg p-3 text-center">
-          <div class="text-sm font-bold text-white">${eng.stream_coverage || 0}%</div>
-          <div class="text-[10px] text-dc-text">Coverage</div>
+        <div class="bg-dc-panel rounded-lg p-3 text-center">
+          <div class="text-sm font-semibold text-dc-textBright">${eng.stream_coverage || 0}%</div>
+          <div class="text-xs text-dc-text">Coverage</div>
         </div>
-        <div class="bg-dc-surface/50 rounded-lg p-3 text-center">
-          <div class="text-sm font-bold text-white">${(eng.page_views || 0).toLocaleString()}</div>
-          <div class="text-[10px] text-dc-text">Page Views</div>
+        <div class="bg-dc-panel rounded-lg p-3 text-center">
+          <div class="text-sm font-semibold text-dc-textBright">${(eng.page_views || 0).toLocaleString()}</div>
+          <div class="text-xs text-dc-text">Page Views</div>
         </div>
-        <div class="bg-dc-surface/50 rounded-lg p-3 text-center">
-          <div class="text-sm font-bold text-white">${(eng.unique_visitors || 0).toLocaleString()}</div>
-          <div class="text-[10px] text-dc-text">Unique Visitors</div>
+        <div class="bg-dc-panel rounded-lg p-3 text-center">
+          <div class="text-sm font-semibold text-dc-textBright">${(eng.unique_visitors || 0).toLocaleString()}</div>
+          <div class="text-xs text-dc-text">Unique Visitors</div>
         </div>
       </div>`;
   }
@@ -509,17 +509,17 @@
 
     const matches = mat.closest_matches || [];
     if (!matches.length) {
-      container.innerHTML = '<p class="text-xs text-dc-text text-center py-4 opacity-50">No completed matches yet</p>';
+      container.innerHTML = '<p class="text-[13px] text-dc-text text-center py-4 opacity-50">No completed matches yet</p>';
       return;
     }
 
     const rows = matches.map((m, i) => `
-      <div class="flex items-center gap-3 p-2 ${i % 2 === 0 ? 'bg-dc-surface/30' : ''} rounded-lg">
-        <span class="text-[10px] text-dc-text opacity-60 w-6 shrink-0 text-center">#${m.match_number || m.match_id}</span>
-        <span class="text-xs text-white flex-1 truncate">${esc(m.p1)}</span>
-        <span class="text-xs font-mono font-bold text-theme px-2">${esc(m.score)}</span>
-        <span class="text-xs text-white flex-1 truncate text-right">${esc(m.p2)}</span>
-        <span class="text-[9px] px-1.5 py-0.5 rounded ${m.diff === 0 ? 'bg-dc-danger/20 text-dc-danger' : m.diff <= 1 ? 'bg-orange-500/20 text-orange-400' : 'bg-dc-surface/50 text-dc-text'}">${m.diff === 0 ? 'TIE' : `Δ${m.diff}`}</span>
+      <div class="flex items-center gap-3 p-2 rounded-lg ${i % 2 === 0 ? 'bg-dc-panel' : ''}">
+        <span class="text-xs text-dc-text opacity-60 w-6 shrink-0 text-center">#${m.match_number || m.match_id}</span>
+        <span class="text-[13px] text-dc-textBright flex-1 truncate">${esc(m.p1)}</span>
+        <span class="text-[13px] tabular-nums font-semibold text-theme px-2">${esc(m.score)}</span>
+        <span class="text-[13px] text-dc-textBright flex-1 truncate text-right">${esc(m.p2)}</span>
+        <span class="text-xs px-1.5 py-0.5 rounded ${m.diff === 0 ? 'bg-dc-dangerBg text-dc-danger' : m.diff <= 1 ? 'bg-dc-warningBg text-dc-warning' : 'bg-dc-panel text-dc-text'}">${m.diff === 0 ? 'TIE' : `Δ${m.diff}`}</span>
       </div>`).join('');
 
     container.innerHTML = `<div class="space-y-0.5">${rows}</div>`;
@@ -530,7 +530,7 @@
     if (!container) return;
 
     if (!timeline.length) {
-      container.innerHTML = '<p class="text-xs text-dc-text text-center py-4 opacity-50">No activity yet</p>';
+      container.innerHTML = '<p class="text-[13px] text-dc-text text-center py-4 opacity-50">No activity yet</p>';
       return;
     }
 
@@ -542,26 +542,26 @@
       checkin: 'user-check',
     };
     const colorMap = {
-      match: 'text-dc-success bg-dc-success/10',
-      registration: 'text-theme bg-theme/10',
-      dispute: 'text-dc-danger bg-dc-danger/10',
-      announcement: 'text-dc-warning bg-dc-warning/10',
-      checkin: 'text-blue-400 bg-blue-400/10',
+      match: 'text-dc-success bg-dc-successBg',
+      registration: 'text-theme bg-theme-muted',
+      dispute: 'text-dc-danger bg-dc-dangerBg',
+      announcement: 'text-dc-warning bg-dc-warningBg',
+      checkin: 'text-dc-info bg-dc-infoBg',
     };
 
     container.innerHTML = timeline.map((ev) => {
       const icon = iconMap[ev.type] || 'circle';
-      const colors = colorMap[ev.type] || 'text-dc-text bg-dc-surface/50';
+      const colors = colorMap[ev.type] || 'text-dc-text bg-dc-panel';
       const time = ev.timestamp ? new Date(ev.timestamp).toLocaleString() : '';
       return `
-        <div class="flex items-start gap-3 p-2 hover:bg-white/[.02] rounded-lg transition-colors">
-          <div class="w-7 h-7 rounded-lg ${colors} flex items-center justify-center mt-0.5 shrink-0">
+        <div class="flex items-start gap-3 p-2 hover:bg-dc-panel rounded-lg transition-colors">
+          <div class="w-7 h-7 rounded-lg flex items-center justify-center mt-0.5 shrink-0 ${colors}">
             <i data-lucide="${icon}" class="w-3.5 h-3.5"></i>
           </div>
           <div class="flex-1 min-w-0">
-            <p class="text-xs text-white leading-snug">${esc(ev.title || ev.description)}</p>
-            ${ev.detail ? `<p class="text-[10px] text-dc-text mt-0.5">${esc(ev.detail)}</p>` : ''}
-            <p class="text-[9px] text-dc-text opacity-50 mt-0.5">${time}</p>
+            <p class="text-[13px] text-dc-textBright leading-snug">${esc(ev.title || ev.description)}</p>
+            ${ev.detail ? `<p class="text-xs text-dc-text mt-0.5">${esc(ev.detail)}</p>` : ''}
+            <p class="text-xs text-dc-text opacity-50 mt-0.5">${time}</p>
           </div>
         </div>`;
     }).join('');

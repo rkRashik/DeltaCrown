@@ -99,26 +99,26 @@
 
   function stateMeta(state) {
     const s = String(state || '').toLowerCase();
-    if (s === 'live') return { label: 'Live', cls: 'bg-dc-danger/20 border border-dc-danger/35 text-dc-danger' };
-    if (s === 'ready') return { label: 'Ready', cls: 'bg-dc-success/15 border border-dc-success/35 text-dc-success' };
-    if (s === 'check_in') return { label: 'Check-In', cls: 'bg-dc-warning/15 border border-dc-warning/35 text-dc-warning' };
-    if (s === 'scheduled') return { label: 'Scheduled', cls: 'bg-theme/15 border border-theme/35 text-theme' };
-    if (s === 'completed') return { label: 'Completed', cls: 'bg-white/10 border border-white/20 text-dc-textBright' };
-    return { label: s ? s.replace(/_/g, ' ') : 'Unknown', cls: 'bg-white/10 border border-white/20 text-dc-textBright' };
+    if (s === 'live') return { label: 'Live', cls: 'bg-dc-dangerBg border border-dc-danger/30 text-dc-danger' };
+    if (s === 'ready') return { label: 'Ready', cls: 'bg-dc-successBg border border-dc-success/30 text-dc-success' };
+    if (s === 'check_in') return { label: 'Check-In', cls: 'bg-dc-warningBg border border-dc-warning/30 text-dc-warning' };
+    if (s === 'scheduled') return { label: 'Scheduled', cls: 'bg-theme-muted border border-theme/40 text-theme' };
+    if (s === 'completed') return { label: 'Completed', cls: 'bg-dc-panel border border-dc-border text-dc-textBright' };
+    return { label: s ? s.replace(/_/g, ' ') : 'Unknown', cls: 'bg-dc-panel border border-dc-border text-dc-textBright' };
   }
 
   function serverMeta(status) {
     const s = String(status || '').toLowerCase();
     if (s === 'online' || s === 'available' || s === 'ready') {
-      return { label: 'Online', cls: 'bg-dc-success/15 border border-dc-success/35 text-dc-success' };
+      return { label: 'Online', cls: 'bg-dc-successBg border border-dc-success/30 text-dc-success' };
     }
     if (s === 'in_use' || s === 'busy' || s === 'active') {
-      return { label: 'In Use', cls: 'bg-dc-warning/15 border border-dc-warning/35 text-dc-warning' };
+      return { label: 'In Use', cls: 'bg-dc-warningBg border border-dc-warning/30 text-dc-warning' };
     }
     if (s === 'idle') {
-      return { label: 'Idle', cls: 'bg-theme/15 border border-theme/35 text-theme' };
+      return { label: 'Idle', cls: 'bg-theme-muted border border-theme/40 text-theme' };
     }
-    return { label: s ? s.replace(/_/g, ' ') : 'Offline', cls: 'bg-dc-danger/15 border border-dc-danger/30 text-dc-danger' };
+    return { label: s ? s.replace(/_/g, ' ') : 'Offline', cls: 'bg-dc-dangerBg border border-dc-danger/30 text-dc-danger' };
   }
 
   function lobbyMeta(match) {
@@ -140,21 +140,21 @@
     if (!el) return;
 
     if (state === 'loading') {
-      el.className = 'text-[10px] font-mono text-dc-warning mt-2';
+      el.className = 'text-xs tabular-nums text-dc-warning mt-2';
       el.textContent = note || 'Syncing lobby telemetry...';
       return;
     }
     if (state === 'error') {
-      el.className = 'text-[10px] font-mono text-dc-danger mt-2';
+      el.className = 'text-xs tabular-nums text-dc-danger mt-2';
       el.textContent = note || 'Sync failed';
       return;
     }
     if (lastFetchedAt > 0) {
-      el.className = 'text-[10px] font-mono text-dc-text mt-2';
+      el.className = 'text-xs tabular-nums text-dc-text mt-2';
       el.textContent = `Last sync ${formatClock(new Date(lastFetchedAt))}`;
       return;
     }
-    el.className = 'text-[10px] font-mono text-dc-text mt-2';
+    el.className = 'text-xs tabular-nums text-dc-text mt-2';
     el.textContent = 'Not synced yet';
   }
 
@@ -173,9 +173,9 @@
       <div class="flex items-start gap-3">
         <i data-lucide="wifi-off" class="w-4 h-4 text-dc-danger shrink-0 mt-0.5"></i>
         <div class="min-w-0 flex-1">
-          <p class="text-xs font-bold text-white">Lobby telemetry unavailable</p>
-          <p class="text-[11px] text-dc-text mt-1">${esc(message)}</p>
-          <button type="button" class="mt-2 px-2.5 py-1 rounded border border-dc-danger/40 text-[10px] font-bold uppercase tracking-wider text-dc-danger hover:bg-dc-danger/20 transition-colors" data-click="TOC.lobby.refresh" data-click-args="[{&quot;force&quot;:true}]">Retry now</button>
+          <p class="text-[13px] font-semibold text-dc-textBright">Lobby telemetry unavailable</p>
+          <p class="text-xs text-dc-text mt-1">${esc(message)}</p>
+          <button type="button" class="tc-btn is-danger mt-2" data-click="TOC.lobby.refresh" data-click-args="[{&quot;force&quot;:true}]">Retry now</button>
         </div>
       </div>`;
     refreshIcons();
@@ -264,7 +264,7 @@
 
     const rows = computePriority(matches);
     if (!rows.length) {
-      container.innerHTML = '<p class="text-xs text-dc-text text-center py-4 opacity-60">No urgent lobby actions right now.</p>';
+      container.innerHTML = '<p class="text-[13px] text-dc-text text-center py-4 opacity-60">No urgent lobby actions right now.</p>';
       return;
     }
 
@@ -282,23 +282,23 @@
       }
 
       const createBtn = !lobby.code
-        ? `<button data-click="TOC.lobby.createLobby" data-click-args="[${m.match_id}]" class="px-2.5 py-1.5 rounded-md bg-theme text-black text-[10px] font-black uppercase tracking-wider hover:opacity-90 transition-opacity">Create Lobby</button>`
+        ? `<button data-click="TOC.lobby.createLobby" data-click-args="[${m.match_id}]" class="tc-btn tc-btn-primary">Create Lobby</button>`
         : '';
       const closeBtn = lobby.open
-        ? `<button data-click="TOC.lobby.closeLobby" data-click-args="[${m.match_id}]" class="px-2.5 py-1.5 rounded-md bg-dc-danger/15 border border-dc-danger/35 text-dc-danger text-[10px] font-black uppercase tracking-wider hover:bg-dc-danger/25 transition-colors">Close</button>`
+        ? `<button data-click="TOC.lobby.closeLobby" data-click-args="[${m.match_id}]" class="tc-btn is-danger">Close</button>`
         : '';
 
       html += `
-        <div class="rounded-lg border border-dc-borderLight bg-dc-panel/45 px-3 py-3">
+        <div class="rounded-lg border border-dc-border bg-dc-panel px-3 py-3">
           <div class="flex items-start justify-between gap-2">
             <div class="min-w-0">
               <div class="flex items-center gap-2 flex-wrap">
-                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${state.cls}">${esc(state.label)}</span>
-                <span class="text-[10px] text-dc-text font-mono">#${esc(m.match_id)} • R${esc(m.round || '-')}</span>
+                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold ${state.cls}">${esc(state.label)}</span>
+                <span class="text-xs text-dc-text tabular-nums">#${esc(m.match_id)} • R${esc(m.round || '-')}</span>
               </div>
-              <p class="text-sm font-bold text-white mt-1 truncate">${esc(m.participant1_name || 'TBD')} vs ${esc(m.participant2_name || 'TBD')}</p>
-              <p class="text-[10px] text-dc-text mt-0.5">${esc(timing)} • ${esc(formatDateTime(m.scheduled_time))}</p>
-              <p class="text-[10px] text-dc-text mt-0.5">${lobby.code ? `Lobby ${esc(lobby.code)}` : 'Lobby not created yet'}</p>
+              <p class="text-sm font-semibold text-dc-textBright mt-1 truncate">${esc(m.participant1_name || 'TBD')} vs ${esc(m.participant2_name || 'TBD')}</p>
+              <p class="text-xs text-dc-text mt-0.5">${esc(timing)} • ${esc(formatDateTime(m.scheduled_time))}</p>
+              <p class="text-xs text-dc-text mt-0.5">${lobby.code ? `Lobby ${esc(lobby.code)}` : 'Lobby not created yet'}</p>
             </div>
             <div class="flex items-center gap-1 shrink-0">
               ${createBtn}
@@ -316,7 +316,7 @@
     if (!container) return;
 
     if (!servers.length) {
-      container.innerHTML = '<p class="text-xs text-dc-text text-center py-5 opacity-60">No servers in fleet. Add your first node.</p>';
+      container.innerHTML = '<p class="text-[13px] text-dc-text text-center py-5 opacity-60">No servers in fleet. Add your first node.</p>';
       return;
     }
 
@@ -328,17 +328,17 @@
       const cap = Number(server.capacity || 0);
 
       html += `
-        <div class="rounded-lg border border-dc-border bg-dc-surface/50 px-3 py-3">
+        <div class="rounded-lg border border-dc-border bg-dc-panel px-3 py-3">
           <div class="flex items-start justify-between gap-2">
             <div class="min-w-0">
-              <p class="text-sm font-bold text-white truncate">${esc(server.name || 'Unnamed Server')}</p>
-              <p class="text-[10px] text-dc-text mt-0.5 font-mono truncate">${region} • ${addr}</p>
+              <p class="text-sm font-semibold text-dc-textBright truncate">${esc(server.name || 'Unnamed Server')}</p>
+              <p class="text-xs text-dc-text mt-0.5 tabular-nums truncate">${region} • ${addr}</p>
               <div class="mt-1 flex items-center gap-2 flex-wrap">
-                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${status.cls}">${esc(status.label)}</span>
-                <span class="text-[10px] text-dc-text">Capacity ${cap || 0}</span>
+                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold ${status.cls}">${esc(status.label)}</span>
+                <span class="text-xs text-dc-text">Capacity ${cap || 0}</span>
               </div>
             </div>
-            <button data-click="TOC.lobby.deleteServer" data-click-args="[&quot;${esc(server.id)}&quot;]" class="text-[10px] text-dc-danger hover:text-rose-300 font-bold uppercase tracking-wider transition-colors">Remove</button>
+            <button data-click="TOC.lobby.deleteServer" data-click-args="[&quot;${esc(server.id)}&quot;]" class="tc-link is-danger">Remove</button>
           </div>
         </div>`;
     });
@@ -352,7 +352,7 @@
     if (!container) return;
 
     if (!matches.length) {
-      container.innerHTML = '<p class="text-xs text-dc-text text-center py-6 opacity-60">No active match rooms in this window.</p>';
+      container.innerHTML = '<p class="text-[13px] text-dc-text text-center py-6 opacity-60">No active match rooms in this window.</p>';
       return;
     }
 
@@ -371,41 +371,41 @@
 
       const lobbyPillCls = lobby.code
         ? (lobby.open
-          ? 'bg-dc-success/15 border border-dc-success/35 text-dc-success'
-          : 'bg-dc-warning/15 border border-dc-warning/35 text-dc-warning')
-        : 'bg-white/10 border border-white/15 text-dc-text';
+          ? 'bg-dc-successBg border border-dc-success/30 text-dc-success'
+          : 'bg-dc-warningBg border border-dc-warning/30 text-dc-warning')
+        : 'bg-dc-panel border border-dc-border text-dc-text';
       const lobbyPillText = lobby.code ? (lobby.open ? 'Lobby Open' : 'Lobby Closed') : 'No Lobby';
 
       const createBtn = !lobby.code
-        ? `<button data-click="TOC.lobby.createLobby" data-click-args="[${m.match_id}]" class="px-3 py-1.5 rounded-md bg-theme text-black text-[10px] font-black uppercase tracking-wider hover:opacity-90 transition-opacity">Create</button>`
+        ? `<button data-click="TOC.lobby.createLobby" data-click-args="[${m.match_id}]" class="tc-btn tc-btn-primary">Create</button>`
         : '';
       const closeBtn = lobby.open
-        ? `<button data-click="TOC.lobby.closeLobby" data-click-args="[${m.match_id}]" class="px-3 py-1.5 rounded-md border border-dc-danger/35 bg-dc-danger/15 text-dc-danger text-[10px] font-black uppercase tracking-wider hover:bg-dc-danger/25 transition-colors">Close</button>`
+        ? `<button data-click="TOC.lobby.closeLobby" data-click-args="[${m.match_id}]" class="tc-btn is-danger">Close</button>`
         : '';
       const copyBtn = lobby.code
-        ? `<button data-click="TOC.lobby.copyLobbyCode" data-click-args="[&quot;${esc(lobby.code)}&quot;]" class="px-3 py-1.5 rounded-md border border-dc-borderLight bg-dc-panel/60 text-dc-textBright text-[10px] font-black uppercase tracking-wider hover:border-theme/45 transition-colors">Copy Code</button>`
+        ? `<button data-click="TOC.lobby.copyLobbyCode" data-click-args="[&quot;${esc(lobby.code)}&quot;]" class="tc-btn">Copy Code</button>`
         : '';
 
       html += `
-        <div class="rounded-lg border border-dc-border bg-dc-surface/45 px-3 py-3">
+        <div class="rounded-lg border border-dc-border bg-dc-panel px-3 py-3">
           <div class="flex flex-col lg:flex-row lg:items-center gap-3">
             <div class="min-w-0 flex-1">
               <div class="flex items-center gap-2 flex-wrap">
-                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${state.cls}">${esc(state.label)}</span>
-                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${lobbyPillCls}">${esc(lobbyPillText)}</span>
-                <span class="text-[10px] text-dc-text font-mono">Match #${esc(m.match_id)} • ETA ${esc(eta)}</span>
+                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold ${state.cls}">${esc(state.label)}</span>
+                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold ${lobbyPillCls}">${esc(lobbyPillText)}</span>
+                <span class="text-xs text-dc-text tabular-nums">Match #${esc(m.match_id)} • ETA ${esc(eta)}</span>
               </div>
-              <p class="text-sm font-bold text-white mt-1 truncate">${esc(m.participant1_name || 'TBD')} vs ${esc(m.participant2_name || 'TBD')}</p>
-              <div class="mt-1 text-[10px] text-dc-text font-mono flex items-center gap-2 flex-wrap">
+              <p class="text-sm font-semibold text-dc-textBright mt-1 truncate">${esc(m.participant1_name || 'TBD')} vs ${esc(m.participant2_name || 'TBD')}</p>
+              <div class="mt-1 text-xs text-dc-text tabular-nums flex items-center gap-2 flex-wrap">
                 <span>${esc(formatDateTime(m.scheduled_time))}</span>
-                <span class="text-white/25">•</span>
+                <span class="text-dc-text">•</span>
                 <span>${lobby.code ? `Code ${esc(lobby.code)}` : 'No code assigned'}</span>
-                ${lobby.region ? `<span class="text-white/25">•</span><span>${esc(lobby.region)}</span>` : ''}
-                ${lobby.serverId ? `<span class="text-white/25">•</span><span>${esc(lobby.serverId)}</span>` : ''}
+                ${lobby.region ? `<span class="text-dc-text">•</span><span>${esc(lobby.region)}</span>` : ''}
+                ${lobby.serverId ? `<span class="text-dc-text">•</span><span>${esc(lobby.serverId)}</span>` : ''}
               </div>
             </div>
             <div class="flex items-center gap-1.5 shrink-0 flex-wrap">
-              <button data-click="TOC.lobby.openMatchOps" data-click-args="[${m.match_id}]" class="px-3 py-1.5 rounded-md border border-theme/40 bg-theme/12 text-theme text-[10px] font-black uppercase tracking-wider hover:bg-theme/20 transition-colors">Score Ops</button>
+              <button data-click="TOC.lobby.openMatchOps" data-click-args="[${m.match_id}]" class="tc-btn">Score Ops</button>
               ${createBtn}
               ${copyBtn}
               ${closeBtn}
@@ -486,9 +486,9 @@
     const servers = $('#lobby-servers-list');
     const matches = $('#lobby-matches-list');
 
-    if (priority) priority.innerHTML = `<p class="text-xs text-dc-text text-center py-4 opacity-60">${text}</p>`;
-    if (servers) servers.innerHTML = `<p class="text-xs text-dc-text text-center py-4 opacity-60">${text}</p>`;
-    if (matches) matches.innerHTML = `<p class="text-xs text-dc-text text-center py-4 opacity-60">${text}</p>`;
+    if (priority) priority.innerHTML = `<p class="text-[13px] text-dc-text text-center py-4 opacity-60">${text}</p>`;
+    if (servers) servers.innerHTML = `<p class="text-[13px] text-dc-text text-center py-4 opacity-60">${text}</p>`;
+    if (matches) matches.innerHTML = `<p class="text-[13px] text-dc-text text-center py-4 opacity-60">${text}</p>`;
     setLoading(false);
   }
 
@@ -576,30 +576,30 @@
     }
   }
 
-  const FIELD = 'w-full bg-dc-surface/50 border border-dc-border/50 rounded-lg px-3 py-2 text-sm text-white placeholder-dc-text/40 focus:outline-none focus:border-theme';
-  const LABEL = 'block text-[10px] text-dc-text uppercase tracking-widest mb-1';
+  const FIELD = 'w-full bg-dc-panel border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright placeholder-dc-text/40';
+  const LABEL = 'block text-xs text-dc-text mb-1';
 
   function addServer() {
     const body = `<div class="space-y-4 p-5">
       <div><label class="${LABEL}">Server Name *</label>
-        <input id="lobby-srv-name" type="text" class="${FIELD}" placeholder="e.g. AP Lobby Node 01"></div>
+        <input id="lobby-srv-name" type="text" class="tc-input ${FIELD}" placeholder="e.g. AP Lobby Node 01"></div>
       <div class="grid grid-cols-2 gap-3">
         <div><label class="${LABEL}">Region</label>
-          <input id="lobby-srv-region" type="text" class="${FIELD}" placeholder="e.g. AP-SE"></div>
+          <input id="lobby-srv-region" type="text" class="tc-input ${FIELD}" placeholder="e.g. AP-SE"></div>
         <div><label class="${LABEL}">IP / Hostname</label>
-          <input id="lobby-srv-ip" type="text" class="${FIELD}" placeholder="e.g. 10.2.8.10"></div>
+          <input id="lobby-srv-ip" type="text" class="tc-input ${FIELD}" placeholder="e.g. 10.2.8.10"></div>
       </div>
       <div class="grid grid-cols-2 gap-3">
         <div><label class="${LABEL}">Port</label>
-          <input id="lobby-srv-port" type="text" class="${FIELD}" placeholder="e.g. 7777"></div>
+          <input id="lobby-srv-port" type="text" class="tc-input ${FIELD}" placeholder="e.g. 7777"></div>
         <div><label class="${LABEL}">Capacity</label>
-          <input id="lobby-srv-capacity" type="number" min="1" value="10" class="${FIELD}"></div>
+          <input id="lobby-srv-capacity" type="number" min="1" value="10" class="tc-input ${FIELD}"></div>
       </div>
     </div>`;
 
     const footer = `<div class="flex gap-3 p-4 pt-0">
-      <button data-click="TOC.lobby._submitAddServer" class="flex-1 bg-theme hover:opacity-90 text-black text-sm font-bold py-2 rounded-lg transition">Add Server</button>
-      <button data-click="TOC.drawer.close" class="text-dc-text text-sm py-2 px-4 hover:text-white transition">Cancel</button>
+      <button data-click="TOC.lobby._submitAddServer" class="tc-btn tc-btn-primary flex-1">Add Server</button>
+      <button data-click="TOC.drawer.close" class="tc-btn">Cancel</button>
     </div>`;
 
     TOC.drawer.open('Add Server Node', body, footer);
@@ -729,7 +729,7 @@
       toast('Match flow settings saved', 'success');
       if (feedback) {
         feedback.textContent = '✓ Saved — settings apply immediately to new matches and reload of existing ones.';
-        feedback.className = 'text-[10px] text-emerald-400 mt-2';
+        feedback.className = 'text-xs text-dc-success mt-2';
       }
       invalidate();
       refresh({ force: true });
@@ -738,7 +738,7 @@
       toast(msg, 'error');
       if (feedback) {
         feedback.textContent = '⚠ ' + msg;
-        feedback.className = 'text-[10px] text-red-400 mt-2';
+        feedback.className = 'text-xs text-dc-danger mt-2';
       }
     } finally {
       if (btn) {

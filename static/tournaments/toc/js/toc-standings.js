@@ -50,24 +50,24 @@
     if (!el) return;
 
     if (state === 'loading') {
-      el.className = 'text-[10px] font-mono text-dc-warning mt-1';
+      el.className = 'text-xs tabular-nums text-dc-warning mt-1';
       el.textContent = note || 'Syncing standings...';
       return;
     }
 
     if (state === 'error') {
-      el.className = 'text-[10px] font-mono text-dc-danger mt-1';
+      el.className = 'text-xs tabular-nums text-dc-danger mt-1';
       el.textContent = note || 'Sync failed';
       return;
     }
 
     if (lastFetchedAt > 0) {
-      el.className = 'text-[10px] font-mono text-dc-text mt-1';
+      el.className = 'text-xs tabular-nums text-dc-text mt-1';
       el.textContent = `Last sync ${formatTime(new Date(lastFetchedAt))}`;
       return;
     }
 
-    el.className = 'text-[10px] font-mono text-dc-text mt-1';
+    el.className = 'text-xs tabular-nums text-dc-text mt-1';
     el.textContent = 'Not synced yet';
   }
 
@@ -86,9 +86,9 @@
       <div class="flex items-start gap-3">
         <i data-lucide="wifi-off" class="w-4 h-4 text-dc-danger shrink-0 mt-0.5"></i>
         <div class="min-w-0 flex-1">
-          <p class="text-xs font-bold text-white">Standings request failed</p>
-          <p class="text-[11px] text-dc-text mt-1">${esc(message)}</p>
-          <button type="button" class="mt-2 px-2.5 py-1 rounded border border-dc-danger/40 text-[10px] font-bold uppercase tracking-wider text-dc-danger hover:bg-dc-danger/20 transition-colors" data-click="TOC.standings.refresh" data-click-args="[{&quot;force&quot;:true}]">Retry now</button>
+          <p class="text-[13px] font-semibold text-dc-textBright">Standings request failed</p>
+          <p class="text-xs text-dc-text mt-1">${esc(message)}</p>
+          <button type="button" class="tc-btn is-danger mt-2" data-click="TOC.standings.refresh" data-click-args="[{&quot;force&quot;:true}]">Retry now</button>
         </div>
       </div>`;
     refreshIcons();
@@ -141,13 +141,13 @@
 
     if (content) {
       content.innerHTML = `
-        <div class="glass-box rounded-xl p-8 text-center">
+        <div class="tc-card rounded-xl p-8 text-center">
           <p class="text-sm text-dc-danger">${esc(message || 'Standings are unavailable')}</p>
         </div>`;
     }
 
     if (qual) {
-      qual.innerHTML = '<p class="text-xs text-dc-text text-center py-4 opacity-50">No qualification data</p>';
+      qual.innerHTML = '<p class="text-[13px] text-dc-text text-center py-4 opacity-50">No qualification data</p>';
     }
 
     setLoading(false);
@@ -296,7 +296,7 @@
     const groups = data.groups || [];
     if (!groups.length) {
       container.innerHTML = `
-        <div class="glass-box rounded-xl p-8 text-center">
+        <div class="tc-card rounded-xl p-8 text-center">
           <i data-lucide="trophy" class="w-10 h-10 mx-auto mb-3 text-dc-text opacity-20"></i>
           <p class="text-sm text-dc-text">No standings data yet. Generate brackets and play some matches first.</p>
         </div>`;
@@ -308,14 +308,14 @@
     groups.forEach(g => {
       const standings = g.standings || [];
       html += `
-        <div class="glass-box rounded-xl overflow-hidden">
-          <div class="p-4 border-b border-dc-border bg-dc-panel/50">
-            <h3 class="font-display font-bold text-white text-sm">${esc(g.group_name || 'Group')}</h3>
+        <div class="tc-card rounded-xl overflow-hidden">
+          <div class="p-4 border-b border-dc-border bg-dc-panel">
+            <h3 class="font-semibold text-dc-textBright text-sm">${esc(g.group_name || 'Group')}</h3>
           </div>
           <div class="overflow-x-auto">
-            <table class="w-full text-xs">
+            <table class="w-full text-[13px]">
               <thead>
-                <tr class="border-b border-dc-border text-dc-text uppercase tracking-widest">
+                <tr class="border-b border-dc-border text-dc-text">
                   <th class="px-4 py-3 text-left">#</th>
                   <th class="px-4 py-3 text-left">Team</th>
                   <th class="px-4 py-3 text-center">W</th>
@@ -330,22 +330,22 @@
 
       standings.forEach((s, idx) => {
         const isQualified = idx < (g.qualify_count || 2);
-        const bgCls = isQualified ? 'bg-dc-success/5' : '';
-        const rankCls = isQualified ? 'text-dc-success font-bold' : 'text-dc-text';
+        const bgCls = isQualified ? 'bg-dc-successBg' : '';
+        const rankCls = isQualified ? 'text-dc-success font-semibold' : 'text-dc-text';
         const form = (s.form || []).map(f => {
-          if (f === 'W') return '<span class="inline-block w-5 h-5 rounded text-[10px] font-bold bg-dc-success/20 text-dc-success flex items-center justify-center">W</span>';
-          if (f === 'L') return '<span class="inline-block w-5 h-5 rounded text-[10px] font-bold bg-dc-danger/20 text-dc-danger flex items-center justify-center">L</span>';
-          return '<span class="inline-block w-5 h-5 rounded text-[10px] font-bold bg-dc-text/10 text-dc-text flex items-center justify-center">D</span>';
+          if (f === 'W') return '<span class="inline-block w-5 h-5 rounded text-xs font-semibold bg-dc-successBg text-dc-success flex items-center justify-center">W</span>';
+          if (f === 'L') return '<span class="inline-block w-5 h-5 rounded text-xs font-semibold bg-dc-dangerBg text-dc-danger flex items-center justify-center">L</span>';
+          return '<span class="inline-block w-5 h-5 rounded text-xs font-semibold bg-dc-text/10 text-dc-text flex items-center justify-center">D</span>';
         }).join('');
 
         html += `
-                <tr class="border-b border-dc-border/50 hover:bg-white/[.02] ${bgCls}">
+                <tr class="border-b border-dc-border hover:bg-dc-panel ${bgCls}">
                   <td class="px-4 py-2.5 ${rankCls}">${s.rank || idx + 1}</td>
-                  <td class="px-4 py-2.5 text-white font-medium">${esc(s.name)}</td>
+                  <td class="px-4 py-2.5 text-dc-textBright font-medium">${esc(s.name)}</td>
                   <td class="px-4 py-2.5 text-center text-dc-success">${s.wins || 0}</td>
                   <td class="px-4 py-2.5 text-center text-dc-text">${s.draws || 0}</td>
                   <td class="px-4 py-2.5 text-center text-dc-danger">${s.losses || 0}</td>
-                  <td class="px-4 py-2.5 text-center text-theme font-bold">${s.points || 0}</td>
+                  <td class="px-4 py-2.5 text-center text-theme font-semibold">${s.points || 0}</td>
                   <td class="px-4 py-2.5 text-center">${s.win_rate || '0'}%</td>
                   <td class="px-4 py-2.5"><div class="flex gap-0.5 justify-center">${form}</div></td>
                 </tr>`;
@@ -378,9 +378,9 @@
     ];
     container.innerHTML = tabs.map(function(t) {
       var active = standingsStageFilter === t.key;
-      return '<button data-stage="' + t.key + '" class="' +
-        (active ? 'bg-theme/15 text-theme border-theme/30' : 'bg-dc-bg text-dc-text border-dc-border hover:text-white') +
-        ' px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider transition-all border" ' +
+      return '<button data-stage="' + t.key + '" class="tc-btn ' +
+        (active ? 'bg-theme-muted text-theme border-theme/40' : 'bg-dc-panel text-dc-text border-dc-border hover:text-dc-textBright') +
+        '" ' +
         'data-click="TOC.standings.filterStage" data-click-args="[&quot;' + t.key + '&quot;]" role="tab" aria-selected="' + active + '">' +
         t.label + '</button>';
     }).join('');
@@ -405,48 +405,48 @@
       return;
     }
 
-    var html = '<div class="glass-box rounded-xl overflow-hidden mt-4">' +
-      '<div class="p-4 border-b border-dc-border bg-dc-panel/50 flex items-center justify-between">' +
-      '<div><h3 class="font-display font-bold text-white text-sm">Knockout Bracket</h3>' +
-      '<p class="text-[10px] text-dc-text mt-0.5">' + esc(bs.format || 'Single Elimination') +
+    var html = '<div class="tc-card rounded-xl overflow-hidden mt-4">' +
+      '<div class="p-4 border-b border-dc-border bg-dc-panel flex items-center justify-between">' +
+      '<div><h3 class="font-semibold text-dc-textBright text-sm">Knockout Bracket</h3>' +
+      '<p class="text-xs text-dc-text mt-0.5">' + esc(bs.format || 'Single Elimination') +
       ' &middot; ' + (bs.total_rounds || 0) + ' rounds &middot; ' +
       (bs.completion_pct || 0) + '% complete</p></div>' +
-      (bs.is_finalized ? '<span class="text-[9px] font-bold text-dc-success bg-dc-success/15 px-2 py-0.5 rounded-full border border-dc-success/30">FINALIZED</span>' : '') +
+      (bs.is_finalized ? '<span class="text-xs font-semibold text-dc-success bg-dc-successBg px-2 py-0.5 rounded-full border border-dc-success/30">FINALIZED</span>' : '') +
       '</div>';
 
     var statusWord = { done: 'Done', live: 'Live', now: 'Now', up: 'Up next' };
     bs.rounds.forEach(function(round) {
-      html += '<div class="p-4 border-b border-dc-border/30">' +
-        '<h4 class="text-xs font-bold text-amber-300 uppercase tracking-widest mb-3 flex items-center gap-2">' +
+      html += '<div class="p-4 border-b border-dc-border">' +
+        '<h4 class="text-[13px] font-medium text-dc-warning mb-3 flex items-center gap-2">' +
         esc(round.round_label || 'Round ' + round.round) +
-        (round.status ? '<span class="text-[9px] font-bold normal-case tracking-normal text-dc-text border border-dc-border rounded-full px-2 py-0.5">' + (statusWord[round.status] || '') + '</span>' : '') +
+        (round.status ? '<span class="text-xs font-semibold normal-case text-dc-text border border-dc-border rounded-full px-2 py-0.5">' + (statusWord[round.status] || '') + '</span>' : '') +
         '</h4>';
       if (round.byes && round.byes.length) {
         // Group winners / top seeds skip this round: they are waiting, not playing a match.
         html += '<div class="flex flex-wrap gap-2 mb-3">' + round.byes.map(function(b) {
-          return '<span class="text-[11px] text-dc-textBright bg-dc-panel border border-dc-border rounded-lg px-2.5 py-1">' +
+          return '<span class="text-xs text-dc-textBright bg-dc-panel border border-dc-border rounded-lg px-2.5 py-1">' +
             esc(b.name) + ' <span class="text-dc-text">· ' + esc(b.note) + '</span></span>';
         }).join('') + '</div>';
       }
       html += '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">';
 
       (round.matches || []).forEach(function(m) {
-        var p1Class = m.winner === 'p1' ? 'text-dc-success font-bold' : 'text-dc-textBright';
-        var p2Class = m.winner === 'p2' ? 'text-dc-success font-bold' : 'text-dc-textBright';
+        var p1Class = m.winner === 'p1' ? 'text-dc-success font-semibold' : 'text-dc-textBright';
+        var p2Class = m.winner === 'p2' ? 'text-dc-success font-semibold' : 'text-dc-textBright';
         var stateLabel = m.match_state === 'completed' ? 'Done' : m.match_state === 'live' ? 'LIVE' : m.match_state === 'waiting' ? 'Waiting' : m.match_state || 'Pending';
         var stateCls = m.match_state === 'completed' ? 'text-dc-text' : m.match_state === 'live' ? 'text-dc-success animate-pulse' : 'text-dc-warning';
 
-        html += '<div class="bg-dc-bg border border-dc-border rounded-lg p-3">' +
+        html += '<div class="bg-dc-panel border border-dc-border rounded-lg p-3">' +
           '<div class="flex items-center justify-between mb-2">' +
-          '<span class="text-[9px] font-mono text-dc-text">' + esc(m.code || m.round_label || '') + (m.when ? ' · ' + esc(m.when) : '') + '</span>' +
-          '<span class="text-[8px] font-bold uppercase ' + stateCls + '">' + stateLabel + '</span>' +
+          '<span class="text-xs tabular-nums text-dc-text">' + esc(m.code || m.round_label || '') + (m.when ? ' · ' + esc(m.when) : '') + '</span>' +
+          '<span class="text-xs font-medium ' + stateCls + '">' + stateLabel + '</span>' +
           '</div>' +
           '<div class="space-y-1">' +
-          '<div class="flex items-center justify-between"><span class="text-xs ' + p1Class + ' truncate">' + esc(m.participant1_name || 'TBD') + '</span>' +
-          (m.score1 != null ? '<b class="text-xs font-mono ' + p1Class + '">' + esc(String(m.score1)) + '</b>' : '') + '</div>' +
-          '<div class="flex items-center justify-between"><span class="text-xs ' + p2Class + ' truncate">' + esc(m.participant2_name || 'TBD') + '</span>' +
-          (m.score2 != null ? '<b class="text-xs font-mono ' + p2Class + '">' + esc(String(m.score2)) + '</b>' : '') + '</div>' +
-          '</div>' + (m.next ? '<p class="text-[10px] text-dc-text mt-2">' + esc(m.next) + '</p>' : '') + '</div>';
+          '<div class="flex items-center justify-between"><span class="text-[13px] truncate ' + p1Class + '">' + esc(m.participant1_name || 'TBD') + '</span>' +
+          (m.score1 != null ? '<b class="text-[13px] tabular-nums ' + p1Class + '">' + esc(String(m.score1)) + '</b>' : '') + '</div>' +
+          '<div class="flex items-center justify-between"><span class="text-[13px] truncate ' + p2Class + '">' + esc(m.participant2_name || 'TBD') + '</span>' +
+          (m.score2 != null ? '<b class="text-[13px] tabular-nums ' + p2Class + '">' + esc(String(m.score2)) + '</b>' : '') + '</div>' +
+          '</div>' + (m.next ? '<p class="text-xs text-dc-text mt-2">' + esc(m.next) + '</p>' : '') + '</div>';
       });
 
       html += '</div></div>';
@@ -468,7 +468,7 @@
 
     const groups = data.groups || [];
     if (!groups.length) {
-      container.innerHTML = '<p class="text-xs text-dc-text text-center py-4 opacity-50">No qualification data</p>';
+      container.innerHTML = '<p class="text-[13px] text-dc-text text-center py-4 opacity-50">No qualification data</p>';
       return;
     }
 
@@ -476,14 +476,14 @@
     groups.forEach(g => {
       const qualified = g.qualified || [];
       html += `
-        <div class="bg-dc-surface/50 rounded-lg p-3">
-          <h4 class="text-xs font-bold text-white mb-2">${esc(g.group_name)}</h4>
+        <div class="bg-dc-panel rounded-lg p-3">
+          <h4 class="text-[13px] font-semibold text-dc-textBright mb-2">${esc(g.group_name)}</h4>
           <div class="space-y-1">`;
       qualified.forEach(q => {
         html += `
-            <div class="flex items-center justify-between text-xs">
+            <div class="flex items-center justify-between text-[13px]">
               <span class="text-dc-textBright">${esc(q.name)}</span>
-              <span class="text-dc-success text-[10px] font-bold">QUALIFIED</span>
+              <span class="text-dc-success text-xs font-semibold">QUALIFIED</span>
             </div>`;
       });
       html += '</div></div>';

@@ -42,21 +42,21 @@
     const el = $('#streams-sync-status');
     if (!el) return;
     if (state === 'loading') {
-      el.className = 'text-[10px] font-mono text-dc-warning mt-1';
+      el.className = 'text-xs tabular-nums text-dc-warning mt-1';
       el.textContent = note || 'Syncing streams...';
       return;
     }
     if (state === 'error') {
-      el.className = 'text-[10px] font-mono text-dc-danger mt-1';
+      el.className = 'text-xs tabular-nums text-dc-danger mt-1';
       el.textContent = note || 'Sync failed';
       return;
     }
     if (lastFetchedAt > 0) {
-      el.className = 'text-[10px] font-mono text-dc-text mt-1';
+      el.className = 'text-xs tabular-nums text-dc-text mt-1';
       el.textContent = `Last sync ${formatTime(new Date(lastFetchedAt))}`;
       return;
     }
-    el.className = 'text-[10px] font-mono text-dc-text mt-1';
+    el.className = 'text-xs tabular-nums text-dc-text mt-1';
     el.textContent = 'Not synced yet';
   }
 
@@ -73,9 +73,9 @@
       <div class="flex items-start gap-3">
         <i data-lucide="wifi-off" class="w-4 h-4 text-dc-danger shrink-0 mt-0.5"></i>
         <div class="min-w-0 flex-1">
-          <p class="text-xs font-bold text-white">Streams request failed</p>
-          <p class="text-[11px] text-dc-text mt-1">${esc(message)}</p>
-          <button type="button" class="mt-2 px-2.5 py-1 rounded border border-dc-danger/40 text-[10px] font-bold uppercase tracking-wider text-dc-danger hover:bg-dc-danger/20 transition-colors" data-click="TOC.streams.refresh" data-click-args="[{&quot;force&quot;:true}]">Retry now</button>
+          <p class="text-[13px] font-semibold text-dc-textBright">Streams request failed</p>
+          <p class="text-xs text-dc-text mt-1">${esc(message)}</p>
+          <button type="button" class="tc-btn is-danger mt-2" data-click="TOC.streams.refresh" data-click-args="[{&quot;force&quot;:true}]">Retry now</button>
         </div>
       </div>`;
     refreshIcons();
@@ -112,9 +112,9 @@
     const stations = $('#streams-stations-list');
     const schedule = $('#streams-schedule-list');
     const vods = $('#streams-vods-list');
-    if (stations) stations.innerHTML = `<p class="text-xs text-dc-text text-center py-4 opacity-60">${text}</p>`;
-    if (schedule) schedule.innerHTML = `<p class="text-xs text-dc-text text-center py-4 opacity-60">${text}</p>`;
-    if (vods) vods.innerHTML = `<p class="text-xs text-dc-text text-center py-4 opacity-60">${text}</p>`;
+    if (stations) stations.innerHTML = `<p class="text-[13px] text-dc-text text-center py-4 opacity-60">${text}</p>`;
+    if (schedule) schedule.innerHTML = `<p class="text-[13px] text-dc-text text-center py-4 opacity-60">${text}</p>`;
+    if (vods) vods.innerHTML = `<p class="text-[13px] text-dc-text text-center py-4 opacity-60">${text}</p>`;
     setLoading(false);
   }
 
@@ -215,28 +215,28 @@
     if (!container) return;
 
     if (!stations.length) {
-      container.innerHTML = '<p class="text-xs text-dc-text text-center py-4 opacity-50">No broadcast stations configured</p>';
+      container.innerHTML = '<p class="text-[13px] text-dc-text text-center py-4 opacity-50">No broadcast stations configured</p>';
       return;
     }
 
     let html = '';
     stations.forEach(s => {
-      const statusCls = s.status === 'live' ? 'bg-dc-success/20 text-dc-success' : 'bg-dc-text/10 text-dc-text';
+      const statusCls = s.status === 'live' ? 'bg-dc-successBg text-dc-success' : 'bg-dc-text/10 text-dc-text';
       html += `
-        <div class="flex items-center justify-between p-3 bg-dc-surface/50 rounded-lg border border-dc-border/50">
+        <div class="flex items-center justify-between p-3 bg-dc-panel rounded-lg border border-dc-border">
           <div class="flex items-center gap-3">
-            <div class="w-8 h-8 rounded-lg bg-theme/10 flex items-center justify-center">
+            <div class="w-8 h-8 rounded-lg bg-theme-muted flex items-center justify-center">
               <i data-lucide="radio" class="w-4 h-4 text-theme"></i>
             </div>
             <div>
-              <p class="text-sm text-white font-medium">${esc(s.name)}</p>
-              <p class="text-[10px] text-dc-text">${esc(s.platform || '')} — ${esc(s.url || '')}</p>
+              <p class="text-sm text-dc-textBright font-medium">${esc(s.name)}</p>
+              <p class="text-xs text-dc-text">${esc(s.platform || '')} — ${esc(s.url || '')}</p>
             </div>
           </div>
           <div class="flex items-center gap-2">
-            <span class="text-[10px] px-2 py-0.5 rounded-full ${statusCls}">${s.status || 'offline'}</span>
-            <button data-click="TOC.streams.editStation" data-click-args="['${s.id}']" class="text-[10px] text-theme hover:underline">Edit</button>
-            <button data-click="TOC.streams.deleteStation" data-click-args="['${s.id}']" class="text-[10px] text-dc-danger hover:underline">Delete</button>
+            <span class="text-xs px-2 py-0.5 rounded-full ${statusCls}">${s.status || 'offline'}</span>
+            <button data-click="TOC.streams.editStation" data-click-args="['${s.id}']" class="tc-link hover:underline">Edit</button>
+            <button data-click="TOC.streams.deleteStation" data-click-args="['${s.id}']" class="tc-link is-danger hover:underline">Delete</button>
           </div>
         </div>`;
     });
@@ -250,7 +250,7 @@
 
     const all = [...live, ...upcoming];
     if (!all.length) {
-      container.innerHTML = '<p class="text-xs text-dc-text text-center py-4 opacity-50">No scheduled streams</p>';
+      container.innerHTML = '<p class="text-[13px] text-dc-text text-center py-4 opacity-50">No scheduled streams</p>';
       return;
     }
 
@@ -258,17 +258,17 @@
     all.forEach(m => {
       const isLive = m.state === 'in_progress';
       const badge = isLive
-        ? '<span class="text-[10px] px-2 py-0.5 rounded-full bg-dc-danger text-white animate-pulse">LIVE</span>'
-        : '<span class="text-[10px] px-2 py-0.5 rounded-full bg-dc-text/10 text-dc-text">Upcoming</span>';
+        ? '<span class="text-xs px-2 py-0.5 rounded-full bg-dc-dangerBg text-dc-danger animate-pulse">LIVE</span>'
+        : '<span class="text-xs px-2 py-0.5 rounded-full bg-dc-text/10 text-dc-text">Upcoming</span>';
       html += `
-        <div class="flex items-center justify-between p-3 bg-dc-surface/50 rounded-lg border border-dc-border/50">
+        <div class="flex items-center justify-between p-3 bg-dc-panel rounded-lg border border-dc-border">
           <div>
-            <p class="text-sm text-white">${esc(m.participant1_name || 'TBD')} vs ${esc(m.participant2_name || 'TBD')}</p>
-            <p class="text-[10px] text-dc-text">Round ${m.round_number || '?'} — Match #${m.match_id || '?'}</p>
+            <p class="text-sm text-dc-textBright">${esc(m.participant1_name || 'TBD')} vs ${esc(m.participant2_name || 'TBD')}</p>
+            <p class="text-xs text-dc-text">Round ${m.round_number || '?'} — Match #${m.match_id || '?'}</p>
           </div>
           <div class="flex items-center gap-2">
             ${badge}
-            <button data-click="TOC.streams.assignStream" data-click-args="[${m.match_id}]" class="text-[10px] text-theme hover:underline">Assign</button>
+            <button data-click="TOC.streams.assignStream" data-click-args="[${m.match_id}]" class="tc-link hover:underline">Assign</button>
           </div>
         </div>`;
     });
@@ -281,21 +281,21 @@
     if (!container) return;
 
     if (!vods.length) {
-      container.innerHTML = '<p class="text-xs text-dc-text text-center py-4 opacity-50">No VODs yet</p>';
+      container.innerHTML = '<p class="text-[13px] text-dc-text text-center py-4 opacity-50">No VODs yet</p>';
       return;
     }
 
     let html = '';
     vods.forEach(v => {
       html += `
-        <div class="flex items-center justify-between p-2 bg-dc-surface/30 rounded-lg">
+        <div class="flex items-center justify-between p-2 bg-dc-panel rounded-lg">
           <div>
-            <p class="text-xs text-white">${esc(v.title)}</p>
-            <p class="text-[10px] text-dc-text">${esc(v.platform || '')} — ${v.duration || ''}</p>
+            <p class="text-[13px] text-dc-textBright">${esc(v.title)}</p>
+            <p class="text-xs text-dc-text">${esc(v.platform || '')} — ${v.duration || ''}</p>
           </div>
           <div class="flex items-center gap-2">
-            <a href="${esc(v.url)}" target="_blank" class="text-[10px] text-theme hover:underline">Watch</a>
-            <button data-click="TOC.streams.deleteVod" data-click-args="['${v.id}']" class="text-[10px] text-dc-danger hover:underline">Delete</button>
+            <a href="${esc(v.url)}" target="_blank" class="text-xs text-theme hover:underline">Watch</a>
+            <button data-click="TOC.streams.deleteVod" data-click-args="['${v.id}']" class="tc-link is-danger hover:underline">Delete</button>
           </div>
         </div>`;
     });
@@ -303,23 +303,23 @@
   }
 
   /* ─── Drawer helpers ─────────────────────── */
-  const FIELD = 'w-full bg-dc-surface/50 border border-dc-border/50 rounded-lg px-3 py-2 text-sm text-white placeholder-dc-text/40 focus:outline-none focus:border-theme';
-  const LABEL = 'block text-[10px] text-dc-text uppercase tracking-widest mb-1';
+  const FIELD = 'w-full bg-dc-panel border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright placeholder-dc-text/40';
+  const LABEL = 'block text-xs text-dc-text mb-1';
   const PLATFORMS = ['twitch', 'youtube', 'custom'];
 
   function addStation() {
     const platOpts = PLATFORMS.map(p => `<option value="${p}">${p}</option>`).join('');
     const body = `<div class="space-y-4 p-5">
       <div><label class="${LABEL}">Station Name *</label>
-        <input id="streams-st-name" type="text" class="${FIELD}" placeholder="e.g. Main Stream"></div>
+        <input id="streams-st-name" type="text" class="tc-input ${FIELD}" placeholder="e.g. Main Stream"></div>
       <div><label class="${LABEL}">Platform</label>
-        <select id="streams-st-platform" class="${FIELD}">${platOpts}</select></div>
+        <select id="streams-st-platform" class="tc-input ${FIELD}">${platOpts}</select></div>
       <div><label class="${LABEL}">Stream URL</label>
-        <input id="streams-st-url" type="url" class="${FIELD}" placeholder="https://twitch.tv/..."></div>
+        <input id="streams-st-url" type="url" class="tc-input ${FIELD}" placeholder="https://twitch.tv/..."></div>
     </div>`;
     const footer = `<div class="flex gap-3 p-4 pt-0">
-      <button data-click="TOC.streams._submitAddStation" class="flex-1 bg-theme hover:opacity-90 text-white text-sm font-bold py-2 rounded-lg transition">Add Station</button>
-      <button data-click="TOC.drawer.close" class="text-dc-text text-sm py-2 px-4 hover:text-white transition">Cancel</button>
+      <button data-click="TOC.streams._submitAddStation" class="tc-btn tc-btn-primary flex-1">Add Station</button>
+      <button data-click="TOC.drawer.close" class="tc-btn">Cancel</button>
     </div>`;
     TOC.drawer.open('Add Broadcast Station', body, footer);
     setTimeout(() => document.getElementById('streams-st-name')?.focus(), 50);
@@ -342,15 +342,15 @@
     ).join('');
     const body = `<div class="space-y-4 p-5">
       <div><label class="${LABEL}">Station Name *</label>
-        <input id="streams-est-name" type="text" value="${esc(s?.name || '')}" class="${FIELD}"></div>
+        <input id="streams-est-name" type="text" value="${esc(s?.name || '')}" class="tc-input ${FIELD}"></div>
       <div><label class="${LABEL}">Platform</label>
-        <select id="streams-est-platform" class="${FIELD}">${platOpts}</select></div>
+        <select id="streams-est-platform" class="tc-input ${FIELD}">${platOpts}</select></div>
       <div><label class="${LABEL}">Stream URL</label>
-        <input id="streams-est-url" type="url" value="${esc(s?.url || '')}" class="${FIELD}"></div>
+        <input id="streams-est-url" type="url" value="${esc(s?.url || '')}" class="tc-input ${FIELD}"></div>
     </div>`;
     const footer = `<div class="flex gap-3 p-4 pt-0">
-      <button data-click="TOC.streams._submitEditStation" data-click-args="['${stationId}']" class="flex-1 bg-theme hover:opacity-90 text-white text-sm font-bold py-2 rounded-lg transition">Save Changes</button>
-      <button data-click="TOC.drawer.close" class="text-dc-text text-sm py-2 px-4 hover:text-white transition">Cancel</button>
+      <button data-click="TOC.streams._submitEditStation" data-click-args="['${stationId}']" class="tc-btn tc-btn-primary flex-1">Save Changes</button>
+      <button data-click="TOC.drawer.close" class="tc-btn">Cancel</button>
     </div>`;
     TOC.drawer.open('Edit Station', body, footer);
   }
@@ -374,13 +374,13 @@
 
   function assignStream(matchId) {
     const body = `<div class="space-y-4 p-5">
-      <p class="text-xs text-dc-text">Enter the stream URL to assign to Match #${matchId}.</p>
+      <p class="text-[13px] text-dc-text">Enter the stream URL to assign to Match #${matchId}.</p>
       <div><label class="${LABEL}">Stream URL *</label>
-        <input id="streams-assign-url" type="url" class="${FIELD}" placeholder="https://twitch.tv/..."></div>
+        <input id="streams-assign-url" type="url" class="tc-input ${FIELD}" placeholder="https://twitch.tv/..."></div>
     </div>`;
     const footer = `<div class="flex gap-3 p-4 pt-0">
-      <button data-click="TOC.streams._submitAssign" data-click-args="[${matchId}]" class="flex-1 bg-theme hover:opacity-90 text-white text-sm font-bold py-2 rounded-lg transition">Assign Stream</button>
-      <button data-click="TOC.drawer.close" class="text-dc-text text-sm py-2 px-4 hover:text-white transition">Cancel</button>
+      <button data-click="TOC.streams._submitAssign" data-click-args="[${matchId}]" class="tc-btn tc-btn-primary flex-1">Assign Stream</button>
+      <button data-click="TOC.drawer.close" class="tc-btn">Cancel</button>
     </div>`;
     TOC.drawer.open('Assign Stream', body, footer);
     setTimeout(() => document.getElementById('streams-assign-url')?.focus(), 50);
@@ -398,15 +398,15 @@
     const platOpts = ['youtube', 'twitch', 'other'].map(p => `<option value="${p}">${p}</option>`).join('');
     const body = `<div class="space-y-4 p-5">
       <div><label class="${LABEL}">VOD Title *</label>
-        <input id="streams-vod-title" type="text" class="${FIELD}" placeholder="e.g. Grand Finals Game 1"></div>
+        <input id="streams-vod-title" type="text" class="tc-input ${FIELD}" placeholder="e.g. Grand Finals Game 1"></div>
       <div><label class="${LABEL}">URL</label>
-        <input id="streams-vod-url" type="url" class="${FIELD}" placeholder="https://youtube.com/..."></div>
+        <input id="streams-vod-url" type="url" class="tc-input ${FIELD}" placeholder="https://youtube.com/..."></div>
       <div><label class="${LABEL}">Platform</label>
-        <select id="streams-vod-platform" class="${FIELD}">${platOpts}</select></div>
+        <select id="streams-vod-platform" class="tc-input ${FIELD}">${platOpts}</select></div>
     </div>`;
     const footer = `<div class="flex gap-3 p-4 pt-0">
-      <button data-click="TOC.streams._submitAddVod" class="flex-1 bg-theme hover:opacity-90 text-white text-sm font-bold py-2 rounded-lg transition">Add VOD</button>
-      <button data-click="TOC.drawer.close" class="text-dc-text text-sm py-2 px-4 hover:text-white transition">Cancel</button>
+      <button data-click="TOC.streams._submitAddVod" class="tc-btn tc-btn-primary flex-1">Add VOD</button>
+      <button data-click="TOC.drawer.close" class="tc-btn">Cancel</button>
     </div>`;
     TOC.drawer.open('Add VOD', body, footer);
     setTimeout(() => document.getElementById('streams-vod-title')?.focus(), 50);
@@ -434,12 +434,12 @@
       const data = await API.post('streams/overlay-key/', {});
       const key = data.overlay_key || '';
       const body = `<div class="space-y-4 p-5">
-        <p class="text-xs text-dc-text">Your OBS overlay API key has been generated. Copy it now — it will not be shown again.</p>
+        <p class="text-[13px] text-dc-text">Your OBS overlay API key has been generated. Copy it now — it will not be shown again.</p>
         <div>
           <label class="${LABEL}">Overlay API Key</label>
           <div class="flex gap-2">
-            <input id="streams-overlay-key" type="text" readonly value="${esc(key)}" class="${FIELD} font-mono text-xs text-theme cursor-text select-all">
-            <button data-click-copy="${esc(key)}" class="shrink-0 px-3 bg-theme/20 hover:bg-theme/40 text-theme text-xs rounded-lg transition">Copy</button>
+            <input id="streams-overlay-key" type="text" readonly value="${esc(key)}" class="tc-input select-all ${FIELD}">
+            <button data-click-copy="${esc(key)}" class="tc-btn shrink-0">Copy</button>
           </div>
         </div>
       </div>`;

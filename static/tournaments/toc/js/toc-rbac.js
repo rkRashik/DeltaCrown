@@ -40,7 +40,7 @@
         if (!grid) return;
 
         if (!state.staff.length) {
-            grid.innerHTML = '<p class="text-xs text-dc-text italic text-center py-6">No staff assigned yet.</p>';
+            grid.innerHTML = '<p class="text-[13px] text-dc-text text-center py-6">No staff assigned yet.</p>';
             return;
         }
 
@@ -49,32 +49,32 @@
 
             if (isOwner) {
                 return `
-                <div class="glass-box rounded-lg p-3 flex items-center justify-between border border-dc-gold/30 bg-dc-gold/5">
+                <div class="tc-card rounded-lg p-3 flex items-center justify-between border border-dc-gold/30 bg-dc-gold/5">
                     <div class="flex items-center gap-3">
                         <div class="w-8 h-8 rounded-full bg-dc-gold/20 border border-dc-gold/40 flex items-center justify-center">
                             <i data-lucide="crown" class="w-4 h-4 text-dc-gold"></i>
                         </div>
                         <div>
-                            <span class="text-sm font-bold text-white">${esc(s.display_name || s.username)}</span>
-                            <span class="text-[10px] font-bold uppercase bg-dc-gold/20 text-dc-gold px-2 py-0.5 rounded ml-2">OWNER (All Permissions)</span>
+                            <span class="text-sm font-semibold text-dc-textBright">${esc(s.display_name || s.username)}</span>
+                            <span class="text-xs font-medium bg-dc-gold/20 text-dc-gold px-2 py-0.5 rounded ml-2">OWNER (All Permissions)</span>
                         </div>
                     </div>
-                    <span class="text-[9px] font-bold uppercase tracking-widest text-dc-text/50 px-2 py-1">PERMANENT</span>
+                    <span class="text-xs font-medium text-dc-text px-2 py-1">PERMANENT</span>
                 </div>`;
             }
 
             return `
-            <div class="glass-box rounded-lg p-3 flex items-center justify-between">
+            <div class="tc-card rounded-lg p-3 flex items-center justify-between">
                 <div class="flex items-center gap-3">
-                    <div class="w-8 h-8 rounded-full bg-dc-info/10 border border-dc-info/30 flex items-center justify-center">
+                    <div class="w-8 h-8 rounded-full bg-dc-infoBg border border-dc-info/30 flex items-center justify-center">
                         <i data-lucide="user" class="w-4 h-4 text-dc-info"></i>
                     </div>
                     <div>
-                        <span class="text-sm font-bold text-white">${esc(s.display_name || s.username)}</span>
-                        <span class="text-[10px] font-bold uppercase bg-dc-info/20 text-dc-info px-2 py-0.5 rounded ml-2">${esc(s.role_name)}</span>
+                        <span class="text-sm font-semibold text-dc-textBright">${esc(s.display_name || s.username)}</span>
+                        <span class="text-xs font-medium bg-dc-infoBg text-dc-info px-2 py-0.5 rounded ml-2">${esc(s.role_name)}</span>
                     </div>
                 </div>
-                <button data-click="TOC.rbac.removeStaff" data-click-args="[${s.id}]" class="p-1.5 text-dc-text hover:text-dc-danger rounded hover:bg-dc-danger/10 transition-colors" title="Remove">
+                <button data-click="TOC.rbac.removeStaff" data-click-args="[${s.id}]" class="tc-icon-btn is-danger" title="Remove">
                     <i data-lucide="user-minus" class="w-3.5 h-3.5"></i>
                 </button>
             </div>`;
@@ -89,7 +89,7 @@
         return '<div class="flex flex-wrap gap-1 mt-1.5">' +
             keys.map(function (k) {
                 var label = k.replace(/_/g, ' ').replace(/\b\w/g, function (c) { return c.toUpperCase(); });
-                return '<span class="text-[9px] font-bold uppercase tracking-wider bg-theme/10 text-theme/80 px-1.5 py-0.5 rounded">' + esc(label) + '</span>';
+                return '<span class="text-xs font-medium bg-theme-muted text-theme px-1.5 py-0.5 rounded">' + esc(label) + '</span>';
             }).join('') + '</div>';
     }
 
@@ -99,13 +99,13 @@
             var r = state.roles[i];
             var isFirst = i === 0;
             roleCards += '<label class="staff-role-card group flex items-start gap-3 p-3 rounded-lg border-2 cursor-pointer transition-all '
-                + (isFirst ? 'border-theme bg-theme/5' : 'border-dc-border hover:border-theme/40 bg-dc-surface/50')
+                + (isFirst ? 'border-theme/40 bg-theme-muted' : 'border-dc-border hover:border-theme/40 bg-dc-panel')
                 + '" data-role-card="' + r.id + '">'
                 + '<input type="radio" name="staff-role-radio" value="' + r.id + '"' + (isFirst ? ' checked' : '')
-                + ' class="mt-0.5 accent-[var(--theme-color,#f59e0b)]" data-change="TOC.rbac._onRoleCardChange" data-change-pass="el">'
+                + ' class="tc-check mt-0.5" data-change="TOC.rbac._onRoleCardChange" data-change-pass="el">'
                 + '<div class="flex-1 min-w-0">'
-                + '<p class="text-sm font-bold text-white leading-tight">' + esc(r.name) + '</p>'
-                + '<p class="text-[11px] text-dc-text mt-0.5 leading-snug">' + esc(r.description || '') + '</p>'
+                + '<p class="text-sm font-semibold text-dc-textBright leading-tight">' + esc(r.name) + '</p>'
+                + '<p class="text-xs text-dc-text mt-0.5 leading-snug">' + esc(r.description || '') + '</p>'
                 + _renderCapBadges(r.capabilities)
                 + '</div>'
                 + '</label>';
@@ -113,19 +113,19 @@
 
         var body = '<div class="space-y-4">'
             + '<div>'
-            + '<label class="block text-xs text-dc-text mb-1">Search User (username or email)</label>'
-            + '<input id="staff-user-search" type="text" class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright focus:outline-none focus:border-theme/50" placeholder="Type username or email\u2026" autocomplete="off">'
+            + '<label class="block text-[13px] text-dc-text mb-1">Search User (username or email)</label>'
+            + '<input id="staff-user-search" type="text" class="tc-input w-full" placeholder="Type username or email\u2026" autocomplete="off">'
             + '<div id="staff-user-results" class="mt-1 max-h-40 overflow-y-auto hidden border border-dc-border rounded-lg bg-dc-surface"></div>'
             + '<input id="staff-user-id" type="hidden">'
-            + '<div id="staff-user-selected" class="mt-1 text-xs text-dc-success hidden"></div>'
+            + '<div id="staff-user-selected" class="mt-1 text-[13px] text-dc-success hidden"></div>'
             + '</div>'
             + '<div>'
-            + '<label class="block text-xs font-bold uppercase tracking-widest text-dc-text mb-2">Select Role</label>'
+            + '<label class="block text-[13px] font-medium text-dc-text mb-2">Select Role</label>'
             + '<div id="staff-role-cards" class="space-y-2 max-h-60 overflow-y-auto pr-1">'
-            + (roleCards || '<p class="text-xs text-dc-text italic text-center py-4">No roles available. Seed roles first.</p>')
+            + (roleCards || '<p class="text-[13px] text-dc-text text-center py-4">No roles available. Seed roles first.</p>')
             + '</div>'
             + '</div>'
-            + '<button data-click="TOC.rbac.confirmAssignStaff" class="w-full py-2.5 rounded-lg bg-theme text-dc-bg font-bold text-sm hover:brightness-110 transition-all">Assign Staff Member</button>'
+            + '<button data-click="TOC.rbac.confirmAssignStaff" class="tc-btn tc-btn-primary w-full">Assign Staff Member</button>'
             + '</div>';
 
         showOverlay('Assign Staff Member', body);
@@ -143,13 +143,13 @@
 
     function _onRoleCardChange (radio) {
         document.querySelectorAll('.staff-role-card').forEach(function (card) {
-            card.classList.remove('border-theme', 'bg-theme/5');
-            card.classList.add('border-dc-border', 'bg-dc-surface/50');
+            card.classList.remove('border-theme/40', 'bg-theme-muted');
+            card.classList.add('border-dc-border', 'bg-dc-panel');
         });
         var card = radio.closest('.staff-role-card');
         if (card) {
-            card.classList.remove('border-dc-border', 'bg-dc-surface/50');
-            card.classList.add('border-theme', 'bg-theme/5');
+            card.classList.remove('border-dc-border', 'bg-dc-panel');
+            card.classList.add('border-theme/40', 'bg-theme-muted');
         }
     }
 
@@ -161,19 +161,19 @@
         try {
             const users = await api(`users/search/?q=${encodeURIComponent(q)}`);
             if (!users.length) {
-                resultsEl.innerHTML = '<div class="p-2 text-xs text-dc-text italic">No users found</div>';
+                resultsEl.innerHTML = '<div class="p-2 text-[13px] text-dc-text">No users found</div>';
             } else {
                 resultsEl.innerHTML = users.map(u => `
                     <button type="button" data-click="TOC.rbac.selectUser" data-click-args="[${u.id},&quot;${esc(u.username).replace(/"/g, '&quot;')}&quot;,&quot;${esc(u.email).replace(/"/g, '&quot;')}&quot;]"
-                        class="w-full text-left px-3 py-2 text-sm text-dc-textBright hover:bg-theme/10 flex items-center gap-2 border-b border-dc-border last:border-0">
-                        <span class="font-bold">${esc(u.username)}</span>
-                        <span class="text-xs text-dc-text">${esc(u.email)}</span>
+                        class="w-full text-left px-3 py-2 text-sm text-dc-textBright hover:bg-theme-muted flex items-center gap-2 border-b border-dc-border last:border-0">
+                        <span class="font-semibold">${esc(u.username)}</span>
+                        <span class="text-[13px] text-dc-text">${esc(u.email)}</span>
                     </button>
                 `).join('');
             }
             resultsEl.classList.remove('hidden');
         } catch (e) {
-            resultsEl.innerHTML = '<div class="p-2 text-xs text-dc-danger">Search failed</div>';
+            resultsEl.innerHTML = '<div class="p-2 text-[13px] text-dc-danger">Search failed</div>';
             resultsEl.classList.remove('hidden');
         }
     }
@@ -388,15 +388,15 @@
     }
 
     function renderTransactionHistory (transactions) {
-        if (!transactions || !transactions.length) return '<p class="text-xs text-dc-text italic">No transactions.</p>';
+        if (!transactions || !transactions.length) return '<p class="text-[13px] text-dc-text">No transactions.</p>';
         return `
-            <div class="glass-box rounded-lg p-4 mt-3">
-                <p class="text-[10px] font-bold uppercase tracking-widest text-dc-text mb-2">Coins Transactions</p>
+            <div class="tc-card rounded-lg p-4 mt-3">
+                <p class="text-xs font-medium text-dc-text mb-2">Coins Transactions</p>
                 <div class="space-y-2 max-h-40 overflow-y-auto">
                     ${transactions.map(t => `
-                        <div class="flex items-center justify-between text-xs">
+                        <div class="flex items-center justify-between text-[13px]">
                             <span class="text-dc-text">${esc(t.description || t.transaction_type)}</span>
-                            <span class="${parseFloat(t.amount) >= 0 ? 'text-dc-success' : 'text-dc-danger'} font-mono font-bold">${parseFloat(t.amount) >= 0 ? '+' : ''}${t.amount} DC</span>
+                            <span class="tabular-nums font-semibold ${parseFloat(t.amount) >= 0 ? 'text-dc-success' : 'text-dc-danger'}">${parseFloat(t.amount) >= 0 ? '+' : ''}${t.amount} DC</span>
                         </div>
                     `).join('')}
                 </div>
@@ -408,14 +408,14 @@
         showOverlay('Process Entry Fee', `
             <div class="space-y-4">
                 <div>
-                    <label class="block text-xs text-dc-text mb-1">User ID</label>
-                    <input id="fee-user-id" type="number" class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright focus:outline-none focus:border-theme/50">
+                    <label class="block text-[13px] text-dc-text mb-1">User ID</label>
+                    <input id="fee-user-id" type="number" class="tc-input w-full">
                 </div>
                 <div>
-                    <label class="block text-xs text-dc-text mb-1">Amount (leave blank for configured fee)</label>
-                    <input id="fee-amount" type="number" step="0.01" class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright focus:outline-none focus:border-theme/50">
+                    <label class="block text-[13px] text-dc-text mb-1">Amount (leave blank for configured fee)</label>
+                    <input id="fee-amount" type="number" step="0.01" class="tc-input w-full">
                 </div>
-                <button data-click="TOC.rbac.confirmProcessFee" class="w-full py-2.5 rounded-lg bg-theme text-dc-bg font-bold text-sm hover:brightness-110 transition-all">Deduct Fee</button>
+                <button data-click="TOC.rbac.confirmProcessFee" class="tc-btn tc-btn-primary w-full">Deduct Fee</button>
             </div>
         `);
     }
@@ -437,18 +437,18 @@
         showOverlay('Distribute Coins Prize', `
             <div class="space-y-4">
                 <div>
-                    <label class="block text-xs text-dc-text mb-1">User ID</label>
-                    <input id="prize-user-id" type="number" class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright focus:outline-none focus:border-theme/50">
+                    <label class="block text-[13px] text-dc-text mb-1">User ID</label>
+                    <input id="prize-user-id" type="number" class="tc-input w-full">
                 </div>
                 <div>
-                    <label class="block text-xs text-dc-text mb-1">Amount</label>
-                    <input id="prize-amount" type="number" step="0.01" class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright focus:outline-none focus:border-theme/50">
+                    <label class="block text-[13px] text-dc-text mb-1">Amount</label>
+                    <input id="prize-amount" type="number" step="0.01" class="tc-input w-full">
                 </div>
                 <div>
-                    <label class="block text-xs text-dc-text mb-1">Description</label>
-                    <input id="prize-desc" class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright focus:outline-none focus:border-theme/50" placeholder="1st Place Prize">
+                    <label class="block text-[13px] text-dc-text mb-1">Description</label>
+                    <input id="prize-desc" class="tc-input w-full" placeholder="1st Place Prize">
                 </div>
-                <button data-click="TOC.rbac.confirmDistributePrize" class="w-full py-2.5 rounded-lg bg-dc-warning text-dc-bg font-bold text-sm hover:brightness-110 transition-all">Distribute</button>
+                <button data-click="TOC.rbac.confirmDistributePrize" class="tc-btn w-full">Distribute</button>
             </div>
         `);
     }
@@ -481,13 +481,13 @@
             document.body.appendChild(ol);
         }
         ol.innerHTML = `
-            <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" data-click="TOC.rbac.closeOverlay"></div>
-            <div class="bg-dc-surface border border-dc-borderLight shadow-[0_20px_60px_rgba(0,0,0,0.8)] rounded-xl w-full max-w-lg relative z-10 overflow-hidden">
-                <div class="h-1 w-full bg-theme"></div>
+            <div class="absolute inset-0 bg-scrim" data-click="TOC.rbac.closeOverlay"></div>
+            <div class="bg-dc-surface border border-dc-border rounded-xl w-full max-w-lg relative z-10 overflow-hidden">
+                <div class="h-1 w-full bg-accent"></div>
                 <div class="p-5">
                     <div class="flex items-center justify-between mb-4">
-                        <h2 class="font-display font-bold text-sm text-white">${title}</h2>
-                        <button class="p-1 text-dc-text hover:text-white" data-click="TOC.rbac.closeOverlay"><i data-lucide="x" class="w-4 h-4"></i></button>
+                        <h2 class="font-semibold text-sm text-dc-textBright">${title}</h2>
+                        <button class="tc-icon-btn" data-click="TOC.rbac.closeOverlay"><i data-lucide="x" class="w-4 h-4"></i></button>
                     </div>
                     ${bodyHtml}
                 </div>

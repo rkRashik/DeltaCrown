@@ -29,15 +29,15 @@
    * ═══════════════════════════════════════════════════════════════ */
 
   const MATCH_STATES = {
-    scheduled:      { label: 'Scheduled',    icon: 'clock',          color: 'bg-dc-info/20 text-dc-info border-dc-info/30',         dot: 'bg-dc-info' },
-    check_in:       { label: 'Check-in',     icon: 'user-check',     color: 'bg-dc-warning/20 text-dc-warning border-dc-warning/30', dot: 'bg-dc-warning' },
-    ready:          { label: 'Ready',        icon: 'check-circle-2', color: 'bg-dc-success/20 text-dc-success border-dc-success/30', dot: 'bg-dc-success' },
-    live:           { label: 'Live',         icon: 'play-circle',    color: 'bg-dc-success/20 text-dc-success border-dc-success/30', dot: 'bg-dc-success animate-pulse' },
-    pending_result: { label: 'Pending',      icon: 'hourglass',      color: 'bg-dc-warning/20 text-dc-warning border-dc-warning/30', dot: 'bg-dc-warning' },
+    scheduled:      { label: 'Scheduled',    icon: 'clock',          color: 'bg-dc-infoBg text-dc-info border-dc-info/30',         dot: 'bg-dc-info' },
+    check_in:       { label: 'Check-in',     icon: 'user-check',     color: 'bg-dc-warningBg text-dc-warning border-dc-warning/30', dot: 'bg-dc-warning' },
+    ready:          { label: 'Ready',        icon: 'check-circle-2', color: 'bg-dc-successBg text-dc-success border-dc-success/30', dot: 'bg-dc-success' },
+    live:           { label: 'Live',         icon: 'play-circle',    color: 'bg-dc-successBg text-dc-success border-dc-success/30', dot: 'bg-dc-success animate-pulse' },
+    pending_result: { label: 'Pending',      icon: 'hourglass',      color: 'bg-dc-warningBg text-dc-warning border-dc-warning/30', dot: 'bg-dc-warning' },
     completed:      { label: 'Completed',    icon: 'check',          color: 'bg-dc-text/10 text-dc-text border-dc-border',           dot: 'bg-dc-text/40' },
-    disputed:       { label: 'Disputed',     icon: 'shield-alert',   color: 'bg-dc-danger/20 text-dc-danger border-dc-danger/30',   dot: 'bg-dc-danger' },
-    forfeit:        { label: 'Forfeit',      icon: 'flag',           color: 'bg-dc-danger/10 text-dc-danger/60 border-dc-danger/20', dot: 'bg-dc-danger/40' },
-    cancelled:      { label: 'Cancelled',    icon: 'x-circle',       color: 'bg-dc-danger/10 text-dc-text/50 border-dc-border',     dot: 'bg-dc-text/20' },
+    disputed:       { label: 'Disputed',     icon: 'shield-alert',   color: 'bg-dc-dangerBg text-dc-danger border-dc-danger/30',   dot: 'bg-dc-danger' },
+    forfeit:        { label: 'Forfeit',      icon: 'flag',           color: 'bg-dc-dangerBg text-dc-danger/60 border-dc-danger/30', dot: 'bg-dc-dangerBg' },
+    cancelled:      { label: 'Cancelled',    icon: 'x-circle',       color: 'bg-dc-dangerBg text-dc-text border-dc-border',     dot: 'bg-dc-text/20' },
   };
 
   let state = {
@@ -86,21 +86,21 @@
     const el = $('#schedule-sync-status');
     if (!el) return;
     if (mode === 'loading') {
-      el.className = 'text-[10px] font-mono text-dc-warning mt-1';
+      el.className = 'text-xs tabular-nums text-dc-warning mt-1';
       el.textContent = note || 'Syncing schedule...';
       return;
     }
     if (mode === 'error') {
-      el.className = 'text-[10px] font-mono text-dc-danger mt-1';
+      el.className = 'text-xs tabular-nums text-dc-danger mt-1';
       el.textContent = note || 'Sync failed';
       return;
     }
     if (lastFetchedAt > 0) {
-      el.className = 'text-[10px] font-mono text-dc-text mt-1';
+      el.className = 'text-xs tabular-nums text-dc-text mt-1';
       el.textContent = 'Last sync ' + new Date(lastFetchedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
       return;
     }
-    el.className = 'text-[10px] font-mono text-dc-text mt-1';
+    el.className = 'text-xs tabular-nums text-dc-text mt-1';
     el.textContent = 'Not synced yet';
   }
 
@@ -117,9 +117,9 @@
       <div class="flex items-start gap-3">
         <i data-lucide="wifi-off" class="w-4 h-4 text-dc-danger shrink-0 mt-0.5"></i>
         <div class="min-w-0 flex-1">
-          <p class="text-xs font-bold text-white">Schedule request failed</p>
-          <p class="text-[11px] text-dc-text mt-1">${_esc(message)}</p>
-          <button type="button" class="mt-2 px-2.5 py-1 rounded border border-dc-danger/40 text-[10px] font-bold uppercase tracking-wider text-dc-danger hover:bg-dc-danger/20 transition-colors" data-click="TOC.schedule.refresh" data-click-args="[{&quot;force&quot;:true}]">Retry now</button>
+          <p class="text-[13px] font-semibold text-dc-textBright">Schedule request failed</p>
+          <p class="text-xs text-dc-text mt-1">${_esc(message)}</p>
+          <button type="button" class="tc-btn is-danger mt-2" data-click="TOC.schedule.refresh" data-click-args="[{&quot;force&quot;:true}]">Retry now</button>
         </div>
       </div>`;
     _reinitIcons();
@@ -319,9 +319,9 @@
     const conflictEl = $('#sched-conflicts');
     if (conflictEl) {
       if ((s.conflicts || 0) > 0) {
-        conflictEl.classList.add('text-dc-danger', 'drop-shadow-[0_0_10px_rgba(255,42,85,0.6)]');
+        conflictEl.classList.add('text-dc-danger');
       } else {
-        conflictEl.classList.remove('text-dc-danger', 'drop-shadow-[0_0_10px_rgba(255,42,85,0.6)]');
+        conflictEl.classList.remove('text-dc-danger');
         conflictEl.classList.add('text-dc-success');
       }
     }
@@ -338,7 +338,7 @@
 
     [btnTimeline, btnList, btnCalendar].forEach(btn => {
       if (btn) {
-        btn.classList.remove('bg-theme', 'text-dc-bg', 'border-theme');
+        btn.classList.remove('bg-accent', 'text-onaccent', 'border-theme/40');
         btn.classList.add('bg-dc-panel', 'text-dc-textBright', 'border-dc-border');
       }
     });
@@ -347,7 +347,7 @@
                    state.viewMode === 'list' ? btnList : btnCalendar;
     if (active) {
       active.classList.remove('bg-dc-panel', 'text-dc-textBright', 'border-dc-border');
-      active.classList.add('bg-theme', 'text-dc-bg', 'border-theme');
+      active.classList.add('bg-accent', 'text-onaccent', 'border-theme/40');
     }
   }
 
@@ -416,9 +416,9 @@
     ];
     container.innerHTML = tabs.map(function(t) {
       var active = state.filters.stage === t.key;
-      return '<button data-stage="' + t.key + '" class="' +
-        (active ? 'bg-theme/15 text-theme border-theme/30' : 'bg-dc-bg text-dc-text border-dc-border hover:text-white') +
-        ' px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider transition-all border" ' +
+      return '<button data-stage="' + t.key + '" class="tc-btn ' +
+        (active ? 'bg-theme-muted text-theme border-theme/40' : 'bg-dc-panel text-dc-text border-dc-border hover:text-dc-textBright') +
+        '" ' +
         'data-click="TOC.schedule.filterStage" data-click-args="[&quot;' + t.key + '&quot;]" role="tab" aria-selected="' + active + '">' +
         t.label + '</button>';
     }).join('');
@@ -494,7 +494,7 @@
         <div><span class="toc-sched-focus__k">Now</span><b>${_esc(now.label)}</b><span>${now.done} of ${now.total} played</span></div>
         ${next ? `<div><span class="toc-sched-focus__k">Next</span><b>${_esc(next.label)}</b><span>${next.waiting ? next.waiting + ' waiting for winners' : next.total + ' matches'}</span></div>` : ''}
         <div><span class="toc-sched-focus__k">Without a time</span><b>${untimed}</b><span>${untimed ? 'Schedule matches sets them in one go' : 'Every remaining match has a time'}</span></div>
-        <div class="toc-sched-focus__cta"><button type="button" class="toc-sched-plan-btn" data-click="TOC.schedule.openFixturePlanner"><i data-lucide="calendar-range" class="w-3.5 h-3.5"></i> Schedule matches</button></div>
+        <div class="toc-sched-focus__cta"><button type="button" class="tc-link toc-sched-plan-btn" data-click="TOC.schedule.openFixturePlanner"><i data-lucide="calendar-range" class="w-3.5 h-3.5"></i> Schedule matches</button></div>
       </div>`;
   }
 
@@ -504,7 +504,7 @@
     const name = (groupPhases[0].label || 'Group stage').split(' · ')[0];
     let html = `
       <div class="toc-sched-fold mb-6">
-        <button type="button" class="toc-sched-fold__h" data-click="TOC.schedule.togglePhase" data-click-args="[&quot;group&quot;]" aria-expanded="${open}">
+        <button type="button" class="tc-link toc-sched-fold__h" data-click="TOC.schedule.togglePhase" data-click-args="[&quot;group&quot;]" aria-expanded="${open}">
           <i data-lucide="${open ? 'chevron-down' : 'chevron-right'}" class="w-4 h-4"></i>
           <b>${_esc(name)}</b>
           <span>${groupPhases.length} rounds · ${total} of ${total} played</span>
@@ -526,18 +526,18 @@
     return `
       <div class="mb-8" data-phase="${_esc(p.key)}">
         <div class="flex items-center gap-4 mb-4">
-          <div class="w-10 h-10 rounded-xl bg-theme/10 border border-theme/20 flex items-center justify-center shrink-0">
-            <span class="text-xs font-mono font-black text-theme">${_esc(badge)}</span>
+          <div class="w-10 h-10 rounded-xl bg-theme-muted border border-theme/40 flex items-center justify-center shrink-0">
+            <span class="text-[13px] tabular-nums font-semibold text-theme">${_esc(badge)}</span>
           </div>
           <div class="flex-1 min-w-0">
-            <button type="button" class="flex items-center gap-3 text-left" ${p.status === 'done' && !nested ? `data-click="TOC.schedule.togglePhase" data-click-args="[&quot;${_esc(p.key)}&quot;]"` : 'disabled'}>
-              <h4 class="text-sm font-bold text-white tracking-wide">${_esc(p.label)}</h4>
+            <button type="button" class="tc-link" ${p.status === 'done' && !nested ? `data-click="TOC.schedule.togglePhase" data-click-args="[&quot;${_esc(p.key)}&quot;]"` : 'disabled'}>
+              <h4 class="text-sm font-semibold text-dc-textBright">${_esc(p.label)}</h4>
               <span class="toc-sched-chip ${chip[1]}">${chip[0]}</span>
-              ${p.live ? `<span class="text-[9px] font-bold text-dc-success">${p.live} live</span>` : ''}
+              ${p.live ? `<span class="text-xs font-semibold text-dc-success">${p.live} live</span>` : ''}
             </button>
-            <p class="text-[11px] text-dc-text mt-1">${p.done} of ${p.total} played · ${meta.slice(1).join(' · ')}</p>
+            <p class="text-xs text-dc-text mt-1">${p.done} of ${p.total} played · ${meta.slice(1).join(' · ')}</p>
           </div>
-          ${canPlan ? `<button type="button" class="toc-sched-plan-btn" data-click="TOC.schedule.openPlanRound" data-click-args="[&quot;${_esc(p.key)}&quot;]"><i data-lucide="calendar-range" class="w-3.5 h-3.5"></i> Schedule round</button>` : ''}
+          ${canPlan ? `<button type="button" class="tc-link toc-sched-plan-btn" data-click="TOC.schedule.openPlanRound" data-click-args="[&quot;${_esc(p.key)}&quot;]"><i data-lucide="calendar-range" class="w-3.5 h-3.5"></i> Schedule round</button>` : ''}
         </div>
         ${open ? `<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3 pl-14">
           ${ms.map(m => renderTimelineCard(m)).join('')}${slots.map(renderSlotCard).join('')}
@@ -565,7 +565,7 @@
             <span>${_esc(when)}</span>${x.planned_time ? '<span class="toc-sched-dur">· planned</span>' : ''}
           </div>
           <div class="toc-sched-btns">
-            <button type="button" class="toc-sched-btn" data-click="TOC.schedule.openPlanSlot" data-click-args="[${x.node_id}]">${x.planned_time ? 'Change' : 'Set time'}</button>
+            <button type="button" class="tc-link toc-sched-btn" data-click="TOC.schedule.openPlanSlot" data-click-args="[${x.node_id}]">${x.planned_time ? 'Change' : 'Set time'}</button>
           </div>
         </div>
       </div>`;
@@ -604,22 +604,22 @@
     const html = `
       <div class="p-6 space-y-5">
         <div>
-          <h3 class="font-display font-black text-lg text-white">Schedule ${_esc(p.label)}</h3>
-          <p class="text-[11px] text-dc-text mt-1">Sets kick-offs in bracket order. Played and live matches never move. Slots still waiting for winners keep the time and get it as soon as their match exists.</p>
+          <h3 class="font-semibold text-lg text-dc-textBright">Schedule ${_esc(p.label)}</h3>
+          <p class="text-xs text-dc-text mt-1">Sets kick-offs in bracket order. Played and live matches never move. Slots still waiting for winners keep the time and get it as soon as their match exists.</p>
         </div>
         <ol class="toc-sched-plan-list">${names.map(n => `<li>${_esc(n)}</li>`).join('')}</ol>
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <label class="block sm:col-span-3"><span class="text-[10px] font-bold text-dc-text block mb-1">First kick-off (your local time)</span>
-            <input id="pr-start" type="datetime-local" value="${defaultKickoff(phaseKey)}" class="w-full bg-dc-bg border border-dc-border rounded-lg px-3 py-2.5 text-white text-xs focus:border-theme outline-none"></label>
-          <label class="block"><span class="text-[10px] font-bold text-dc-text block mb-1">Minutes between kick-offs</span>
-            <input id="pr-gap" type="number" min="5" max="1440" value="30" class="w-full bg-dc-bg border border-dc-border rounded-lg px-3 py-2.5 text-white text-xs focus:border-theme outline-none"></label>
-          <label class="block"><span class="text-[10px] font-bold text-dc-text block mb-1">Matches at the same time</span>
-            <input id="pr-together" type="number" min="1" max="16" value="1" class="w-full bg-dc-bg border border-dc-border rounded-lg px-3 py-2.5 text-white text-xs focus:border-theme outline-none"></label>
-          <label class="flex items-center gap-2 text-[11px] text-dc-textBright"><input id="pr-notify" type="checkbox" checked> Notify players</label>
+          <label class="block sm:col-span-3"><span class="text-xs font-semibold text-dc-text block mb-1">First kick-off (your local time)</span>
+            <input id="pr-start" type="datetime-local" value="${defaultKickoff(phaseKey)}" class="tc-input w-full"></label>
+          <label class="block"><span class="text-xs font-semibold text-dc-text block mb-1">Minutes between kick-offs</span>
+            <input id="pr-gap" type="number" min="5" max="1440" value="30" class="tc-input w-full"></label>
+          <label class="block"><span class="text-xs font-semibold text-dc-text block mb-1">Matches at the same time</span>
+            <input id="pr-together" type="number" min="1" max="16" value="1" class="tc-input w-full"></label>
+          <label class="flex items-center gap-2 text-xs text-dc-textBright"><input id="pr-notify" type="checkbox" checked> Notify players</label>
         </div>
         <div class="flex gap-3">
-          <button data-click="TOC.schedule.closeOverlay" data-click-args="[&quot;plan-round-overlay&quot;]" class="flex-1 py-2.5 bg-dc-panel border border-dc-border text-dc-textBright text-xs font-bold rounded-lg hover:bg-white/5">Cancel</button>
-          <button data-click="TOC.schedule.confirmPlanRound" data-click-args="[&quot;${_esc(phaseKey)}&quot;]" class="flex-1 py-2.5 bg-theme text-dc-bg text-xs font-black rounded-lg hover:opacity-90">Set ${names.length} kick-off${names.length !== 1 ? 's' : ''}</button>
+          <button data-click="TOC.schedule.closeOverlay" data-click-args="[&quot;plan-round-overlay&quot;]" class="tc-btn flex-1">Cancel</button>
+          <button data-click="TOC.schedule.confirmPlanRound" data-click-args="[&quot;${_esc(phaseKey)}&quot;]" class="tc-btn tc-btn-primary flex-1">Set ${names.length} kick-off${names.length !== 1 ? 's' : ''}</button>
         </div>
       </div>`;
     showOverlay('plan-round-overlay', html);
@@ -651,15 +651,15 @@
     const html = `
       <div class="p-6 space-y-5">
         <div>
-          <h3 class="font-display font-black text-lg text-white">${_esc(x.code)} kick-off</h3>
-          <p class="text-[11px] text-dc-text mt-1">${_esc(x.side_a)} vs ${_esc(x.side_b)}. The match is created when both sides are known and takes this time automatically.</p>
+          <h3 class="font-semibold text-lg text-dc-textBright">${_esc(x.code)} kick-off</h3>
+          <p class="text-xs text-dc-text mt-1">${_esc(x.side_a)} vs ${_esc(x.side_b)}. The match is created when both sides are known and takes this time automatically.</p>
         </div>
-        <label class="block"><span class="text-[10px] font-bold text-dc-text block mb-1">Kick-off (your local time)</span>
-          <input id="ps-time" type="datetime-local" value="${value}" class="w-full bg-dc-bg border border-dc-border rounded-lg px-3 py-2.5 text-white text-xs focus:border-theme outline-none"></label>
+        <label class="block"><span class="text-xs font-semibold text-dc-text block mb-1">Kick-off (your local time)</span>
+          <input id="ps-time" type="datetime-local" value="${value}" class="tc-input w-full"></label>
         <div class="flex gap-3">
-          ${x.planned_time ? `<button data-click="TOC.schedule.confirmPlanSlot" data-click-args="[${nodeId}, true]" class="py-2.5 px-4 bg-dc-panel border border-dc-border text-dc-textBright text-xs font-bold rounded-lg hover:bg-white/5">Clear</button>` : ''}
-          <button data-click="TOC.schedule.closeOverlay" data-click-args="[&quot;plan-slot-overlay&quot;]" class="flex-1 py-2.5 bg-dc-panel border border-dc-border text-dc-textBright text-xs font-bold rounded-lg hover:bg-white/5">Cancel</button>
-          <button data-click="TOC.schedule.confirmPlanSlot" data-click-args="[${nodeId}]" class="flex-1 py-2.5 bg-theme text-dc-bg text-xs font-black rounded-lg hover:opacity-90">Save time</button>
+          ${x.planned_time ? `<button data-click="TOC.schedule.confirmPlanSlot" data-click-args="[${nodeId}, true]" class="tc-btn">Clear</button>` : ''}
+          <button data-click="TOC.schedule.closeOverlay" data-click-args="[&quot;plan-slot-overlay&quot;]" class="tc-btn flex-1">Cancel</button>
+          <button data-click="TOC.schedule.confirmPlanSlot" data-click-args="[${nodeId}]" class="tc-btn tc-btn-primary flex-1">Save time</button>
         </div>
       </div>`;
     showOverlay('plan-slot-overlay', html);
@@ -718,24 +718,24 @@
       return `
         <div class="mb-8">
           <div class="flex items-center gap-4 mb-4">
-            <div class="w-10 h-10 rounded-xl bg-theme/10 border border-theme/20 flex items-center justify-center shrink-0">
-              <span class="text-xs font-mono font-black text-theme">${_esc(badge)}</span>
+            <div class="w-10 h-10 rounded-xl bg-theme-muted border border-theme/40 flex items-center justify-center shrink-0">
+              <span class="text-[13px] tabular-nums font-semibold text-theme">${_esc(badge)}</span>
             </div>
             <div class="flex-1">
               <div class="flex items-center gap-3">
-                <h4 class="text-sm font-bold text-white uppercase tracking-widest">${_esc(label)}</h4>
-                <span class="text-[10px] font-mono text-dc-text">${roundMatches.length} match${roundMatches.length !== 1 ? 'es' : ''}</span>
-                ${live > 0 ? '<span class="text-[9px] font-bold text-dc-success bg-dc-success/15 px-2 py-0.5 rounded-full border border-dc-success/30 animate-pulse">' + live + ' LIVE</span>' : ''}
+                <h4 class="text-sm font-semibold text-dc-textBright">${_esc(label)}</h4>
+                <span class="text-xs tabular-nums text-dc-text">${roundMatches.length} match${roundMatches.length !== 1 ? 'es' : ''}</span>
+                ${live > 0 ? '<span class="text-xs font-semibold text-dc-success bg-dc-successBg px-2 py-0.5 rounded-full border border-dc-success/30 animate-pulse">' + live + ' LIVE</span>' : ''}
               </div>
               <div class="flex items-center gap-2 mt-1.5">
-                <div class="flex-1 h-1 bg-dc-bg rounded-full overflow-hidden max-w-[200px]">
-                  <div class="h-full bg-gradient-to-r from-theme to-dc-success rounded-full transition-all duration-500" style="width:${pct}%"></div>
+                <div class="flex-1 h-1 bg-dc-panel rounded-full overflow-hidden max-w-[200px]">
+                  <div class="h-full rounded-full transition-all duration-500" style="width:${pct}%"></div>
                 </div>
-                <span class="text-[9px] font-mono text-dc-text">${pct}%</span>
+                <span class="text-xs tabular-nums text-dc-text">${pct}%</span>
               </div>
             </div>
-            <div class="flex items-center gap-2 text-[9px] font-mono text-dc-text">
-              ${scheduled > 0 ? '<span class="bg-dc-info/10 text-dc-info px-2 py-0.5 rounded border border-dc-info/20">' + scheduled + ' scheduled</span>' : ''}
+            <div class="flex items-center gap-2 text-xs tabular-nums text-dc-text">
+              ${scheduled > 0 ? '<span class="bg-dc-infoBg text-dc-info px-2 py-0.5 rounded border border-dc-info/30">' + scheduled + ' scheduled</span>' : ''}
               ${completed > 0 ? '<span class="bg-dc-text/5 text-dc-text px-2 py-0.5 rounded border border-dc-border">' + completed + ' done</span>' : ''}
             </div>
           </div>
@@ -752,9 +752,9 @@
     const btns = [];
     if (canReschedule(m)) {
       if (m.scheduled_time) {
-        btns.push(`<button type="button" data-click="TOC.schedule.openReschedule" data-click-args="[${m.id},&quot;${m.scheduled_time || ''}&quot;]" class="toc-sched-btn toc-sched-btn--accent">${compact ? 'Edit' : 'Edit Time'}</button>`);
+        btns.push(`<button type="button" data-click="TOC.schedule.openReschedule" data-click-args="[${m.id},&quot;${m.scheduled_time || ''}&quot;]" class="tc-link toc-sched-btn toc-sched-btn--accent">${compact ? 'Edit' : 'Edit Time'}</button>`);
       } else {
-        btns.push(`<button type="button" data-click="TOC.schedule.openManualSchedule" data-click-args="[${m.id}]" class="toc-sched-btn toc-sched-btn--green">Schedule</button>`);
+        btns.push(`<button type="button" data-click="TOC.schedule.openManualSchedule" data-click-args="[${m.id}]" class="tc-link toc-sched-btn toc-sched-btn--green">Schedule</button>`);
       }
     }
     if (roomUrl) {
@@ -828,21 +828,21 @@
 
     container.innerHTML = `
       <div class="overflow-x-auto">
-        <table class="w-full text-xs">
+        <table class="w-full text-[13px]">
           <thead>
-            <tr class="border-b border-dc-borderLight">
+            <tr class="border-b border-dc-border">
               ${listHeader('match', '#', 'w-16')}
               ${listHeader('round', 'Round', 'w-20')}
-              <th class="text-left text-[9px] font-bold text-dc-text uppercase tracking-widest px-3 py-3">Group</th>
-              <th class="text-left text-[9px] font-bold text-dc-text uppercase tracking-widest px-3 py-3 min-w-[160px]">Team 1</th>
-              <th class="text-center text-[9px] font-bold text-dc-text uppercase tracking-widest px-2 py-3 w-20">Score</th>
-              <th class="text-left text-[9px] font-bold text-dc-text uppercase tracking-widest px-3 py-3 min-w-[160px]">Team 2</th>
+              <th class="text-left text-xs font-medium text-dc-text px-3 py-3">Group</th>
+              <th class="text-left text-xs font-medium text-dc-text px-3 py-3 min-w-[160px]">Team 1</th>
+              <th class="text-center text-xs font-medium text-dc-text px-2 py-3 w-20">Score</th>
+              <th class="text-left text-xs font-medium text-dc-text px-3 py-3 min-w-[160px]">Team 2</th>
               ${listHeader('state', 'Status', 'w-24')}
               ${listHeader('time', 'Scheduled', 'w-36')}
-              <th class="text-center text-[9px] font-bold text-dc-text uppercase tracking-widest px-3 py-3 min-w-[280px]">Actions</th>
+              <th class="text-center text-xs font-medium text-dc-text px-3 py-3 min-w-[280px]">Actions</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-dc-border/30">
+          <tbody class="divide-y divide-dc-border">
             ${matches.map(m => renderListRow(m)).join('')}
           </tbody>
         </table>
@@ -852,7 +852,7 @@
   function listHeader(sortKey, label, widthClass) {
     const isActive = state.sortKey === sortKey;
     const arrow = isActive ? (state.sortAsc ? '↑' : '↓') : '';
-    return '<th class="text-left text-[9px] font-bold text-dc-text uppercase tracking-widest px-3 py-3 cursor-pointer hover:text-white transition-colors ' + widthClass + '" data-click="TOC.schedule.toggleSort" data-click-args="[&quot;' + sortKey + '&quot;]">' +
+    return '<th class="text-left text-xs font-medium text-dc-text px-3 py-3 cursor-pointer hover:text-dc-textBright transition-colors ' + widthClass + '" data-click="TOC.schedule.toggleSort" data-click-args="[&quot;' + sortKey + '&quot;]">' +
       label + ' <span class="text-theme">' + arrow + '</span></th>';
   }
 
@@ -866,28 +866,28 @@
     const adminRoomUrl = m.id ? buildLobbyUrl(m.id, true) : '';
 
     return `
-      <tr class="hover:bg-white/[0.02] transition-colors ${hasConflict ? 'bg-dc-danger/5' : ''}" data-match-id="${m.id}">
+      <tr class="hover:bg-dc-panel transition-colors ${hasConflict ? 'bg-dc-dangerBg' : ''}" data-match-id="${m.id}">
         <td class="px-3 py-3">
           <div class="flex items-center gap-1.5">
             ${hasConflict ? '<i data-lucide="alert-triangle" class="w-3 h-3 text-dc-danger shrink-0"></i>' : ''}
-            <span class="font-mono font-bold text-dc-textBright">${m.match_number || '—'}</span>
+            <span class="tabular-nums font-semibold text-dc-textBright">${m.match_number || '—'}</span>
           </div>
         </td>
-        <td class="px-3 py-3"><span class="bg-theme/10 text-theme font-mono font-bold px-2 py-0.5 rounded text-[10px]">R${m.round_number || '—'}</span></td>
-        <td class="px-3 py-3 text-dc-text text-[10px]">${m.stage === 'knockout' && m.bracket_round_label ? '<span class="text-amber-300">' + _esc(m.bracket_round_label) + '</span>' : _esc(m.group_name || '—')}</td>
-        <td class="px-3 py-3"><span class="${p1Win ? 'text-dc-success font-bold' : 'text-dc-textBright'}">${_esc(m.participant1_name || 'TBD')}</span></td>
+        <td class="px-3 py-3"><span class="bg-theme-muted text-theme tabular-nums font-semibold px-2 py-0.5 rounded text-xs">R${m.round_number || '—'}</span></td>
+        <td class="px-3 py-3 text-dc-text text-xs">${m.stage === 'knockout' && m.bracket_round_label ? '<span class="text-dc-warning">' + _esc(m.bracket_round_label) + '</span>' : _esc(m.group_name || '—')}</td>
+        <td class="px-3 py-3"><span class="${p1Win ? 'text-dc-success font-semibold' : 'text-dc-textBright'}">${_esc(m.participant1_name || 'TBD')}</span></td>
         <td class="px-2 py-3 text-center">
-          <span class="font-mono font-black ${p1Win ? 'text-dc-success' : 'text-dc-textBright'}">${m.participant1_score ?? '—'}</span>
-          <span class="text-dc-text/40 mx-0.5">:</span>
-          <span class="font-mono font-black ${p2Win ? 'text-dc-success' : 'text-dc-textBright'}">${m.participant2_score ?? '—'}</span>
+          <span class="tabular-nums font-semibold ${p1Win ? 'text-dc-success' : 'text-dc-textBright'}">${m.participant1_score ?? '—'}</span>
+          <span class="text-dc-text mx-0.5">:</span>
+          <span class="tabular-nums font-semibold ${p2Win ? 'text-dc-success' : 'text-dc-textBright'}">${m.participant2_score ?? '—'}</span>
         </td>
-        <td class="px-3 py-3"><span class="${p2Win ? 'text-dc-success font-bold' : 'text-dc-textBright'}">${_esc(m.participant2_name || 'TBD')}</span></td>
-        <td class="px-3 py-3"><span class="text-[8px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${si.color}">${si.label}</span></td>
-        <td class="px-3 py-3 font-mono text-[10px] text-dc-text">${time}</td>
+        <td class="px-3 py-3"><span class="${p2Win ? 'text-dc-success font-semibold' : 'text-dc-textBright'}">${_esc(m.participant2_name || 'TBD')}</span></td>
+        <td class="px-3 py-3"><span class="text-xs font-medium px-2 py-0.5 rounded-full border ${si.color}">${si.label}</span></td>
+        <td class="px-3 py-3 tabular-nums text-xs text-dc-text">${time}</td>
         <td class="px-3 py-3 text-center">
           <div class="flex items-center justify-center gap-1.5 flex-nowrap">
             ${renderMatchActions(m, false)}
-            <button type="button" data-click="TOC.navigate" data-click-args="[&quot;matches&quot;]" class="toc-sched-btn" title="View Match Detail"><i data-lucide="external-link" class="w-3 h-3"></i></button>
+            <button type="button" data-click="TOC.navigate" data-click-args="[&quot;matches&quot;]" class="tc-link toc-sched-btn" title="View Match Detail"><i data-lucide="external-link" class="w-3 h-3"></i></button>
           </div>
         </td>
       </tr>`;
@@ -947,23 +947,23 @@
 
         return `
           <div class="mb-8">
-            <div class="flex items-center gap-3 mb-4 sticky top-0 z-10 bg-dc-surface/80 backdrop-blur-md py-2">
-              <div class="w-10 h-10 rounded-xl ${isToday ? 'bg-theme' : 'bg-dc-panel'} border ${isToday ? 'border-theme' : 'border-dc-border'} flex items-center justify-center shrink-0">
-                <span class="text-sm font-mono font-black ${isToday ? 'text-dc-bg' : 'text-dc-text'}">${d.getDate()}</span>
+            <div class="flex items-center gap-3 mb-4 sticky top-0 z-10 bg-dc-panel py-2">
+              <div class="w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${isToday ? 'bg-accent' : 'bg-dc-panel'} ${isToday ? 'border-theme/40' : 'border-dc-border'}">
+                <span class="text-sm tabular-nums font-semibold ${isToday ? 'text-onaccent' : 'text-dc-text'}">${d.getDate()}</span>
               </div>
               <div>
-                <h4 class="text-sm font-bold text-white">${dayLabel}</h4>
-                <span class="text-[10px] font-mono text-dc-text">${dayMatches.length} match${dayMatches.length !== 1 ? 'es' : ''}</span>
-                ${isToday ? '<span class="text-[8px] font-bold text-theme bg-theme/10 px-2 py-0.5 rounded-full border border-theme/20 ml-2">TODAY</span>' : ''}
+                <h4 class="text-sm font-semibold text-dc-textBright">${dayLabel}</h4>
+                <span class="text-xs tabular-nums text-dc-text">${dayMatches.length} match${dayMatches.length !== 1 ? 'es' : ''}</span>
+                ${isToday ? '<span class="text-xs font-semibold text-theme bg-theme-muted px-2 py-0.5 rounded-full border border-theme/40 ml-2">TODAY</span>' : ''}
               </div>
             </div>
             <div class="space-y-4 pl-14">
               ${Object.entries(hourSlots).sort(([a], [b]) => a.localeCompare(b)).map(([slot, slotMatches]) => `
                 <div>
                   <div class="flex items-center gap-2 mb-2">
-                    <span class="text-[10px] font-mono font-bold text-dc-info bg-dc-info/10 px-2 py-0.5 rounded border border-dc-info/20">${slot}</span>
+                    <span class="text-xs tabular-nums font-semibold text-dc-info bg-dc-infoBg px-2 py-0.5 rounded border border-dc-info/30">${slot}</span>
                     <div class="flex-1 h-px bg-dc-border"></div>
-                    <span class="text-[9px] font-mono text-dc-text">${slotMatches.length} match${slotMatches.length !== 1 ? 'es' : ''}</span>
+                    <span class="text-xs tabular-nums text-dc-text">${slotMatches.length} match${slotMatches.length !== 1 ? 'es' : ''}</span>
                   </div>
                   <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2">
                     ${slotMatches.map(m => renderCalendarCard(m)).join('')}
@@ -977,12 +977,12 @@
       (unscheduled.length ? `
         <div class="mb-8">
           <div class="flex items-center gap-3 mb-4">
-            <div class="w-10 h-10 rounded-xl bg-dc-danger/10 border border-dc-danger/20 flex items-center justify-center">
+            <div class="w-10 h-10 rounded-xl bg-dc-dangerBg border border-dc-danger/30 flex items-center justify-center">
               <i data-lucide="calendar-x" class="w-5 h-5 text-dc-danger"></i>
             </div>
             <div>
-              <h4 class="text-sm font-bold text-dc-danger">Unscheduled</h4>
-              <span class="text-[10px] font-mono text-dc-text">${unscheduled.length} match${unscheduled.length !== 1 ? 'es' : ''} without times</span>
+              <h4 class="text-sm font-semibold text-dc-danger">Unscheduled</h4>
+              <span class="text-xs tabular-nums text-dc-text">${unscheduled.length} match${unscheduled.length !== 1 ? 'es' : ''} without times</span>
             </div>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2 pl-14">
@@ -1000,22 +1000,22 @@
     const adminRoomUrl = m.id ? buildLobbyUrl(m.id, true) : '';
 
     return `
-      <div class="bg-dc-bg border ${hasConflict ? 'border-dc-danger/60' : 'border-dc-border'} rounded-lg p-3 hover:border-dc-borderLight transition-all group relative">
-        ${hasConflict ? '<div class="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-dc-danger flex items-center justify-center"><i data-lucide="alert-triangle" class="w-2.5 h-2.5 text-white"></i></div>' : ''}
+      <div class="bg-dc-panel border rounded-lg p-3 hover:border-dc-border transition-all group relative ${hasConflict ? 'border-dc-danger/30' : 'border-dc-border'}">
+        ${hasConflict ? '<div class="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-dc-danger flex items-center justify-center"><i data-lucide="alert-triangle" class="w-2.5 h-2.5 text-dc-textBright"></i></div>' : ''}
         <div class="flex items-center justify-between mb-2">
           <div class="flex items-center gap-1.5">
-            <span class="text-[9px] font-mono font-bold text-dc-text">M${m.match_number || '—'}</span>
-            <span class="text-[8px] font-mono text-dc-text/50">R${m.round_number || '—'}</span>
+            <span class="text-xs tabular-nums font-semibold text-dc-text">M${m.match_number || '—'}</span>
+            <span class="text-xs tabular-nums text-dc-text">R${m.round_number || '—'}</span>
           </div>
-          <span class="text-[7px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-full border ${si.color}">${si.label}</span>
+          <span class="text-xs font-medium px-1.5 py-0.5 rounded-full border ${si.color}">${si.label}</span>
         </div>
-        <div class="flex items-center justify-between text-[10px] mb-1">
+        <div class="flex items-center justify-between text-xs mb-1">
           <span class="text-dc-textBright truncate max-w-[100px]">${_esc(m.participant1_name || 'TBD')}</span>
-          <span class="font-mono font-bold text-dc-text">${m.participant1_score ?? '—'} : ${m.participant2_score ?? '—'}</span>
+          <span class="tabular-nums font-semibold text-dc-text">${m.participant1_score ?? '—'} : ${m.participant2_score ?? '—'}</span>
           <span class="text-dc-textBright truncate max-w-[100px] text-right">${_esc(m.participant2_name || 'TBD')}</span>
         </div>
-        <div class="flex items-center justify-between gap-2 pt-2 border-t border-dc-border/40">
-          <span class="text-[10px] font-mono text-dc-text">${timeOnly}</span>
+        <div class="flex items-center justify-between gap-2 pt-2 border-t border-dc-border">
+          <span class="text-xs tabular-nums text-dc-text">${timeOnly}</span>
           <div class="flex items-center gap-1.5 flex-wrap justify-end">
             ${renderMatchActions(m, true)}
           </div>
@@ -1043,16 +1043,16 @@
           // Round Robin: groups exist but fixtures not generated yet
           return `
           <div class="flex flex-col items-center justify-center py-16 text-center max-w-lg mx-auto">
-            <div class="w-16 h-16 rounded-2xl bg-theme/10 border border-theme/20 flex items-center justify-center mb-6">
-              <i data-lucide="list-ordered" class="w-8 h-8 text-theme/60"></i>
+            <div class="w-16 h-16 rounded-xl bg-theme-muted border border-theme/40 flex items-center justify-center mb-6">
+              <i data-lucide="list-ordered" class="w-8 h-8 text-theme"></i>
             </div>
-            <h3 class="text-lg font-display font-black text-white mb-2">Fixtures Not Generated Yet</h3>
-            <p class="text-sm text-dc-text mb-6">Go to the <strong class="text-white">League Table</strong> tab and click <strong class="text-white">Generate Fixtures</strong> to create all pairwise matches and activate the standings table.</p>
+            <h3 class="text-lg font-semibold text-dc-textBright mb-2">Fixtures Not Generated Yet</h3>
+            <p class="text-sm text-dc-text mb-6">Go to the <strong class="text-dc-textBright">League Table</strong> tab and click <strong class="text-dc-textBright">Generate Fixtures</strong> to create all pairwise matches and activate the standings table.</p>
             <div class="flex gap-3">
-              <button data-click="TOC.navigate" data-click-args="[&quot;brackets&quot;]" class="px-5 py-2.5 bg-theme text-dc-bg text-[10px] font-black uppercase tracking-widest rounded-lg hover:opacity-90 transition-opacity flex items-center gap-2">
+              <button data-click="TOC.navigate" data-click-args="[&quot;brackets&quot;]" class="tc-btn tc-btn-primary">
                 <i data-lucide="list-ordered" class="w-4 h-4"></i> Go to League Table
               </button>
-              <button data-click="TOC.schedule.openUserGuide" class="px-5 py-2.5 bg-dc-panel border border-dc-border text-dc-textBright text-[10px] font-bold uppercase tracking-widest rounded-lg hover:bg-white/5 transition-colors flex items-center gap-2">
+              <button data-click="TOC.schedule.openUserGuide" class="tc-btn">
                 <i data-lucide="book-open" class="w-4 h-4"></i> Guide
               </button>
             </div>
@@ -1064,16 +1064,16 @@
         const action = hasGroups ? 'Use the <strong class="text-theme">Generate Matches</strong> action in the Groups sub-tab to create round-robin fixtures.' : 'Bracket nodes exist but match records have not been created yet. Try resetting and regenerating the bracket.';
         return `
         <div class="flex flex-col items-center justify-center py-16 text-center max-w-lg mx-auto">
-          <div class="w-16 h-16 rounded-2xl bg-dc-panel border border-dc-border flex items-center justify-center mb-6">
+          <div class="w-16 h-16 rounded-xl bg-dc-panel border border-dc-border flex items-center justify-center mb-6">
             <i data-lucide="calendar-clock" class="w-8 h-8 text-dc-warning/50"></i>
           </div>
-          <h3 class="text-lg font-display font-black text-white mb-2">Structure Ready — No Matches Yet</h3>
+          <h3 class="text-lg font-semibold text-dc-textBright mb-2">Structure Ready — No Matches Yet</h3>
           <p class="text-sm text-dc-text mb-6">Your ${what}. ${action}</p>
           <div class="flex gap-3">
-            <button data-click="TOC.navigate" data-click-args="[&quot;brackets&quot;]" class="px-5 py-2.5 bg-theme text-dc-bg text-[10px] font-black uppercase tracking-widest rounded-lg hover:opacity-90 transition-opacity flex items-center gap-2">
+            <button data-click="TOC.navigate" data-click-args="[&quot;brackets&quot;]" class="tc-btn tc-btn-primary">
               <i data-lucide="git-branch" class="w-4 h-4"></i> Go to Brackets
             </button>
-            <button data-click="TOC.schedule.openUserGuide" class="px-5 py-2.5 bg-dc-panel border border-dc-border text-dc-textBright text-[10px] font-bold uppercase tracking-widest rounded-lg hover:bg-white/5 transition-colors flex items-center gap-2">
+            <button data-click="TOC.schedule.openUserGuide" class="tc-btn">
               <i data-lucide="book-open" class="w-4 h-4"></i> Guide
             </button>
           </div>
@@ -1083,43 +1083,43 @@
       // No matches and no bracket/groups — need to start from scratch
       return `
         <div class="flex flex-col items-center justify-center py-16 text-center max-w-lg mx-auto">
-          <div class="w-16 h-16 rounded-2xl bg-dc-panel border border-dc-border flex items-center justify-center mb-6">
-            <i data-lucide="calendar-x" class="w-8 h-8 text-dc-text/20"></i>
+          <div class="w-16 h-16 rounded-xl bg-dc-panel border border-dc-border flex items-center justify-center mb-6">
+            <i data-lucide="calendar-x" class="w-8 h-8 text-dc-text"></i>
           </div>
-          <h3 class="text-lg font-display font-black text-white mb-2">No Matches Yet</h3>
+          <h3 class="text-lg font-semibold text-dc-textBright mb-2">No Matches Yet</h3>
           <p class="text-sm text-dc-text mb-8">Matches are created when you generate brackets. Follow these steps:</p>
 
           <div class="w-full space-y-3 text-left mb-8">
-            <div class="bg-dc-panel border border-dc-borderLight rounded-xl p-4 flex items-start gap-3">
-              <span class="w-7 h-7 rounded-lg bg-theme/20 flex items-center justify-center text-xs font-black text-theme shrink-0">1</span>
+            <div class="bg-dc-panel border border-dc-border rounded-xl p-4 flex items-start gap-3">
+              <span class="w-7 h-7 rounded-lg bg-theme-muted flex items-center justify-center text-[13px] font-semibold text-theme shrink-0">1</span>
               <div>
-                <p class="text-xs font-bold text-white">Generate Brackets</p>
-                <p class="text-[10px] text-dc-text mt-0.5">Go to the <strong class="text-theme">Brackets</strong> tab and generate groups/brackets from your registrations.</p>
+                <p class="text-[13px] font-semibold text-dc-textBright">Generate Brackets</p>
+                <p class="text-xs text-dc-text mt-0.5">Go to the <strong class="text-theme">Brackets</strong> tab and generate groups/brackets from your registrations.</p>
               </div>
             </div>
-            <div class="flex justify-center"><i data-lucide="chevron-down" class="w-4 h-4 text-dc-text/30"></i></div>
-            <div class="bg-dc-panel border border-dc-borderLight rounded-xl p-4 flex items-start gap-3">
-              <span class="w-7 h-7 rounded-lg bg-theme/20 flex items-center justify-center text-xs font-black text-theme shrink-0">2</span>
+            <div class="flex justify-center"><i data-lucide="chevron-down" class="w-4 h-4 text-dc-text"></i></div>
+            <div class="bg-dc-panel border border-dc-border rounded-xl p-4 flex items-start gap-3">
+              <span class="w-7 h-7 rounded-lg bg-theme-muted flex items-center justify-center text-[13px] font-semibold text-theme shrink-0">2</span>
               <div>
-                <p class="text-xs font-bold text-white">Auto-Schedule or Manual</p>
-                <p class="text-[10px] text-dc-text mt-0.5">Come back here and use <strong class="text-theme">Auto-Schedule</strong> for automatic time assignment, or schedule each match manually.</p>
+                <p class="text-[13px] font-semibold text-dc-textBright">Auto-Schedule or Manual</p>
+                <p class="text-xs text-dc-text mt-0.5">Come back here and use <strong class="text-theme">Auto-Schedule</strong> for automatic time assignment, or schedule each match manually.</p>
               </div>
             </div>
-            <div class="flex justify-center"><i data-lucide="chevron-down" class="w-4 h-4 text-dc-text/30"></i></div>
-            <div class="bg-dc-panel border border-dc-borderLight rounded-xl p-4 flex items-start gap-3">
-              <span class="w-7 h-7 rounded-lg bg-theme/20 flex items-center justify-center text-xs font-black text-theme shrink-0">3</span>
+            <div class="flex justify-center"><i data-lucide="chevron-down" class="w-4 h-4 text-dc-text"></i></div>
+            <div class="bg-dc-panel border border-dc-border rounded-xl p-4 flex items-start gap-3">
+              <span class="w-7 h-7 rounded-lg bg-theme-muted flex items-center justify-center text-[13px] font-semibold text-theme shrink-0">3</span>
               <div>
-                <p class="text-xs font-bold text-white">Fine-Tune & Manage</p>
-                <p class="text-[10px] text-dc-text mt-0.5">Use Bulk Shift, Add Break, and individual reschedule to perfect your tournament schedule.</p>
+                <p class="text-[13px] font-semibold text-dc-textBright">Fine-Tune & Manage</p>
+                <p class="text-xs text-dc-text mt-0.5">Use Bulk Shift, Add Break, and individual reschedule to perfect your tournament schedule.</p>
               </div>
             </div>
           </div>
 
           <div class="flex gap-3">
-            <button data-click="TOC.navigate" data-click-args="[&quot;brackets&quot;]" class="px-5 py-2.5 bg-theme text-dc-bg text-[10px] font-black uppercase tracking-widest rounded-lg hover:opacity-90 transition-opacity flex items-center gap-2">
+            <button data-click="TOC.navigate" data-click-args="[&quot;brackets&quot;]" class="tc-btn tc-btn-primary">
               <i data-lucide="git-branch" class="w-4 h-4"></i> Go to Brackets
             </button>
-            <button data-click="TOC.schedule.openUserGuide" class="px-5 py-2.5 bg-dc-panel border border-dc-border text-dc-textBright text-[10px] font-bold uppercase tracking-widest rounded-lg hover:bg-white/5 transition-colors flex items-center gap-2">
+            <button data-click="TOC.schedule.openUserGuide" class="tc-btn">
               <i data-lucide="book-open" class="w-4 h-4"></i> Guide
             </button>
           </div>
@@ -1129,16 +1129,16 @@
     // Has matches but none match current filters
     return `
       <div class="flex flex-col items-center justify-center py-16 text-center">
-        <div class="w-16 h-16 rounded-2xl bg-dc-panel border border-dc-border flex items-center justify-center mb-4">
-          <i data-lucide="search-x" class="w-8 h-8 text-dc-text/20"></i>
+        <div class="w-16 h-16 rounded-xl bg-dc-panel border border-dc-border flex items-center justify-center mb-4">
+          <i data-lucide="search-x" class="w-8 h-8 text-dc-text"></i>
         </div>
-        <h3 class="text-lg font-bold text-white mb-2">No Matches Found</h3>
+        <h3 class="text-lg font-semibold text-dc-textBright mb-2">No Matches Found</h3>
         <p class="text-sm text-dc-text mb-6">${total} match${total !== 1 ? 'es' : ''} exist but none match your current filters.</p>
         <div class="flex gap-3">
-          <button data-click="TOC.schedule.clearFilters" class="px-4 py-2 bg-dc-panel border border-dc-border text-dc-textBright text-[10px] font-bold uppercase tracking-widest rounded-lg hover:bg-white/5 transition-colors flex items-center gap-1.5">
+          <button data-click="TOC.schedule.clearFilters" class="tc-btn">
             <i data-lucide="filter-x" class="w-3.5 h-3.5"></i> Clear Filters
           </button>
-          <button data-click="TOC.schedule.openAutoSchedule" class="px-4 py-2 bg-theme text-dc-bg text-[10px] font-black uppercase tracking-widest rounded-lg hover:opacity-90 transition-opacity flex items-center gap-1.5">
+          <button data-click="TOC.schedule.openAutoSchedule" class="tc-btn tc-btn-primary">
             <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Auto-Schedule
           </button>
         </div>
@@ -1175,19 +1175,19 @@
     const html = `
       <div class="p-6 space-y-4">
         <div class="flex items-center gap-3 mb-1">
-          <div class="w-8 h-8 rounded-lg bg-theme/10 flex items-center justify-center">
+          <div class="w-8 h-8 rounded-lg bg-theme-muted flex items-center justify-center">
             <i data-lucide="calendar-clock" class="w-4 h-4 text-theme"></i>
           </div>
-          <h3 class="font-display font-black text-lg text-white">Reschedule Match</h3>
+          <h3 class="font-semibold text-lg text-dc-textBright">Reschedule Match</h3>
         </div>
-        <p class="text-[10px] text-dc-text">Change the scheduled time for this match.</p>
+        <p class="text-xs text-dc-text">Change the scheduled time for this match.</p>
         <div>
-          <label class="text-[9px] font-bold text-dc-text uppercase tracking-widest block mb-1">New Date & Time</label>
-          <input id="rs-time" type="datetime-local" value="${defaultVal}" class="w-full bg-dc-bg border border-dc-border rounded-lg px-3 py-2.5 text-white text-xs focus:border-theme outline-none">
+          <label class="text-xs font-medium text-dc-text block mb-1">New Date & Time</label>
+          <input id="rs-time" type="datetime-local" value="${defaultVal}" class="tc-input w-full">
         </div>
         <div class="flex gap-3">
-          <button data-click="TOC.schedule.closeOverlay" data-click-args="[&quot;reschedule-overlay&quot;]" class="flex-1 py-2.5 bg-dc-panel border border-dc-border text-dc-textBright text-xs font-bold uppercase tracking-widest rounded-lg hover:bg-white/5 transition-colors">Cancel</button>
-          <button data-click="TOC.schedule.confirmReschedule" data-click-args="[${matchId}]" class="flex-1 py-2.5 bg-theme text-dc-bg text-xs font-black uppercase tracking-widest rounded-lg hover:opacity-90 transition-opacity">Reschedule</button>
+          <button data-click="TOC.schedule.closeOverlay" data-click-args="[&quot;reschedule-overlay&quot;]" class="tc-btn flex-1">Cancel</button>
+          <button data-click="TOC.schedule.confirmReschedule" data-click-args="[${matchId}]" class="tc-btn tc-btn-primary flex-1">Reschedule</button>
         </div>
       </div>`;
     showOverlay('reschedule-overlay', html);
@@ -1231,33 +1231,33 @@
     const html = `
       <div class="p-6 space-y-5">
         <div class="flex items-center gap-3">
-          <div class="w-10 h-10 rounded-xl bg-green-600/10 border border-green-600/20 flex items-center justify-center">
-            <i data-lucide="calendar-plus" class="w-5 h-5 text-green-400"></i>
+          <div class="w-10 h-10 rounded-xl bg-dc-successBg border border-dc-success/30 flex items-center justify-center">
+            <i data-lucide="calendar-plus" class="w-5 h-5 text-dc-success"></i>
           </div>
           <div>
-            <h3 class="font-display font-black text-lg text-white">Schedule Match</h3>
-            <p class="text-[10px] text-dc-text font-mono">Manually set time for a specific match</p>
+            <h3 class="font-semibold text-lg text-dc-textBright">Schedule Match</h3>
+            <p class="text-xs text-dc-text tabular-nums">Manually set time for a specific match</p>
           </div>
         </div>
-        <div class="bg-dc-panel border border-dc-borderLight rounded-lg p-3">
-          <p class="text-[10px] text-white font-bold">${label}</p>
-          ${match?.stage === 'knockout' && match?.bracket_round_label ? '<p class="text-[9px] text-amber-300 mt-0.5">' + _esc(match.bracket_round_label) + ' · Round ' + (match.round_number || '?') + '</p>' : match?.group_name ? '<p class="text-[9px] text-dc-text mt-0.5">Group: ' + _esc(match.group_name) + ' · Round ' + (match.round_number || '?') + '</p>' : ''}
+        <div class="bg-dc-panel border border-dc-border rounded-lg p-3">
+          <p class="text-xs text-dc-textBright font-semibold">${label}</p>
+          ${match?.stage === 'knockout' && match?.bracket_round_label ? '<p class="text-xs text-dc-warning mt-0.5">' + _esc(match.bracket_round_label) + ' · Round ' + (match.round_number || '?') + '</p>' : match?.group_name ? '<p class="text-xs text-dc-text mt-0.5">Group: ' + _esc(match.group_name) + ' · Round ' + (match.round_number || '?') + '</p>' : ''}
         </div>
         <div>
-          <label class="text-[9px] font-bold text-dc-text uppercase tracking-widest block mb-1">Date & Time</label>
-          <input id="ms-time" type="datetime-local" value="${defaultVal}" class="w-full bg-dc-bg border border-dc-border rounded-lg px-3 py-2.5 text-white text-xs focus:border-theme outline-none">
+          <label class="text-xs font-medium text-dc-text block mb-1">Date & Time</label>
+          <input id="ms-time" type="datetime-local" value="${defaultVal}" class="tc-input w-full">
         </div>
         <div>
-          <label class="text-[9px] font-bold text-dc-text uppercase tracking-widest block mb-1">Check-in Window (minutes before match)</label>
+          <label class="text-xs font-medium text-dc-text block mb-1">Check-in Window (minutes before match)</label>
           <div class="relative">
-            <input id="ms-checkin" type="number" value="15" min="0" max="120" class="w-full bg-dc-bg border border-dc-border rounded-lg px-3 py-2.5 pr-12 text-white text-xs focus:border-theme outline-none">
-            <span class="absolute right-3 top-1/2 -translate-y-1/2 text-[9px] text-dc-text">min</span>
+            <input id="ms-checkin" type="number" value="15" min="0" max="120" class="tc-input w-full">
+            <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-dc-text">min</span>
           </div>
-          <p class="text-[9px] text-dc-text/60 mt-1">Set to 0 to skip check-in deadline</p>
+          <p class="text-xs text-dc-text mt-1">Set to 0 to skip check-in deadline</p>
         </div>
         <div class="flex gap-3">
-          <button data-click="TOC.schedule.closeOverlay" data-click-args="[&quot;manual-schedule-overlay&quot;]" class="flex-1 py-2.5 bg-dc-panel border border-dc-border text-dc-textBright text-xs font-bold uppercase tracking-widest rounded-lg hover:bg-white/5 transition-colors">Cancel</button>
-          <button data-click="TOC.schedule.confirmManualSchedule" data-click-args="[${matchId}]" class="flex-1 py-2.5 bg-green-600 text-white text-xs font-black uppercase tracking-widest rounded-lg hover:bg-green-500 transition-colors flex items-center justify-center gap-2">
+          <button data-click="TOC.schedule.closeOverlay" data-click-args="[&quot;manual-schedule-overlay&quot;]" class="tc-btn flex-1">Cancel</button>
+          <button data-click="TOC.schedule.confirmManualSchedule" data-click-args="[${matchId}]" class="tc-btn flex-1">
             <i data-lucide="calendar-check" class="w-4 h-4"></i> Schedule
           </button>
         </div>
@@ -1347,35 +1347,35 @@
     const html = `
       <div class="p-6 space-y-5">
         <div class="flex items-center gap-3">
-          <div class="w-10 h-10 rounded-xl bg-dc-info/10 border border-dc-info/20 flex items-center justify-center">
+          <div class="w-10 h-10 rounded-xl bg-dc-infoBg border border-dc-info/30 flex items-center justify-center">
             <i data-lucide="handshake" class="w-5 h-5 text-dc-info"></i>
           </div>
           <div>
-            <h3 class="font-display font-black text-lg text-white">Participant Rescheduling</h3>
-            <p class="text-[10px] text-dc-text font-mono">Configure team-vs-team negotiation window</p>
+            <h3 class="font-semibold text-lg text-dc-textBright">Participant Rescheduling</h3>
+            <p class="text-xs text-dc-text tabular-nums">Configure team-vs-team negotiation window</p>
           </div>
         </div>
 
-        <label class="flex items-start gap-3 cursor-pointer bg-dc-panel border border-dc-borderLight rounded-xl p-3">
-          <input id="prs-enabled" type="checkbox" ${settings.allow_participant_rescheduling ? 'checked' : ''} class="mt-0.5 w-4 h-4 rounded bg-dc-bg border-dc-border accent-theme">
+        <label class="flex items-start gap-3 cursor-pointer bg-dc-panel border border-dc-border rounded-xl p-3">
+          <input id="prs-enabled" type="checkbox" ${settings.allow_participant_rescheduling ? 'checked' : ''} class="tc-check mt-0.5">
           <span>
-            <span class="text-xs font-bold text-white block">Allow participant initiated reschedule proposals</span>
-            <span class="text-[10px] text-dc-text">When enabled, each side can propose new times from the Hub and the opponent can accept/reject.</span>
+            <span class="text-[13px] font-semibold text-dc-textBright block">Allow participant initiated reschedule proposals</span>
+            <span class="text-xs text-dc-text">When enabled, each side can propose new times from the Hub and the opponent can accept/reject.</span>
           </span>
         </label>
 
         <div>
-          <label class="text-[9px] font-bold text-dc-text uppercase tracking-widest block mb-1">Proposal Deadline (minutes before match)</label>
+          <label class="text-xs font-medium text-dc-text block mb-1">Proposal Deadline (minutes before match)</label>
           <div class="relative">
-            <input id="prs-deadline-minutes" type="number" min="5" max="10080" value="${settings.deadline_minutes_before}" class="w-full bg-dc-bg border border-dc-border rounded-lg px-3 py-2.5 pr-14 text-white text-xs focus:border-theme outline-none">
-            <span class="absolute right-3 top-1/2 -translate-y-1/2 text-[9px] text-dc-text">minutes</span>
+            <input id="prs-deadline-minutes" type="number" min="5" max="10080" value="${settings.deadline_minutes_before}" class="tc-input w-full">
+            <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-dc-text">minutes</span>
           </div>
-          <p class="text-[9px] text-dc-text/60 mt-1">Example: 120 means participants can propose changes until 2 hours before kickoff.</p>
+          <p class="text-xs text-dc-text mt-1">Example: 120 means participants can propose changes until 2 hours before kickoff.</p>
         </div>
 
         <div class="flex gap-3">
-          <button data-click="TOC.schedule.closeOverlay" data-click-args="[&quot;participant-reschedule-settings-overlay&quot;]" class="flex-1 py-2.5 bg-dc-panel border border-dc-border text-dc-textBright text-xs font-bold uppercase tracking-widest rounded-lg hover:bg-white/5 transition-colors">Cancel</button>
-          <button data-click="TOC.schedule.saveParticipantRescheduleSettings" data-busy-label="Saving…" class="flex-1 py-2.5 bg-theme text-dc-bg text-xs font-black uppercase tracking-widest rounded-lg hover:opacity-90 transition-opacity">Save Settings</button>
+          <button data-click="TOC.schedule.closeOverlay" data-click-args="[&quot;participant-reschedule-settings-overlay&quot;]" class="tc-btn flex-1">Cancel</button>
+          <button data-click="TOC.schedule.saveParticipantRescheduleSettings" data-busy-label="Saving…" class="tc-btn tc-btn-primary flex-1">Save Settings</button>
         </div>
       </div>`;
 
@@ -1412,59 +1412,59 @@
     const html = `
       <div class="p-6 space-y-5 max-h-[80vh] overflow-y-auto">
         <div class="flex items-center gap-3">
-          <div class="w-10 h-10 rounded-xl bg-theme/10 border border-theme/20 flex items-center justify-center">
+          <div class="w-10 h-10 rounded-xl bg-theme-muted border border-theme/40 flex items-center justify-center">
             <i data-lucide="book-open" class="w-5 h-5 text-theme"></i>
           </div>
           <div>
-            <h3 class="font-display font-black text-lg text-white">Schedule Manager Guide</h3>
-            <p class="text-[10px] text-dc-text font-mono">Everything you need to manage match times</p>
+            <h3 class="font-semibold text-lg text-dc-textBright">Schedule Manager Guide</h3>
+            <p class="text-xs text-dc-text tabular-nums">Everything you need to manage match times</p>
           </div>
         </div>
 
         <div class="space-y-4">
-          <div class="bg-dc-panel border border-dc-borderLight rounded-xl p-4">
+          <div class="bg-dc-panel border border-dc-border rounded-xl p-4">
             <div class="flex items-center gap-2 mb-2">
-              <span class="w-6 h-6 rounded-lg bg-theme/20 flex items-center justify-center text-[10px] font-black text-theme">1</span>
-              <h4 class="text-sm font-bold text-white">Generate Brackets First</h4>
+              <span class="w-6 h-6 rounded-lg bg-theme-muted flex items-center justify-center text-xs font-semibold text-theme">1</span>
+              <h4 class="text-sm font-semibold text-dc-textBright">Generate Brackets First</h4>
             </div>
-            <p class="text-[10px] text-dc-text leading-relaxed">Before scheduling, go to the <strong class="text-white">Brackets</strong> tab and generate your groups/brackets. This creates the matches that need scheduling.</p>
+            <p class="text-xs text-dc-text leading-relaxed">Before scheduling, go to the <strong class="text-dc-textBright">Brackets</strong> tab and generate your groups/brackets. This creates the matches that need scheduling.</p>
           </div>
 
-          <div class="bg-dc-panel border border-dc-borderLight rounded-xl p-4">
+          <div class="bg-dc-panel border border-dc-border rounded-xl p-4">
             <div class="flex items-center gap-2 mb-2">
-              <span class="w-6 h-6 rounded-lg bg-theme/20 flex items-center justify-center text-[10px] font-black text-theme">2</span>
-              <h4 class="text-sm font-bold text-white">Auto-Schedule (Recommended)</h4>
+              <span class="w-6 h-6 rounded-lg bg-theme-muted flex items-center justify-center text-xs font-semibold text-theme">2</span>
+              <h4 class="text-sm font-semibold text-dc-textBright">Auto-Schedule (Recommended)</h4>
             </div>
-            <p class="text-[10px] text-dc-text leading-relaxed">Click <strong class="text-theme">Auto-Schedule</strong> to automatically assign time slots. Configure match duration (default: 60min), break time between matches (15min), and round breaks (30min). The wizard shows a live preview of estimated duration.</p>
+            <p class="text-xs text-dc-text leading-relaxed">Click <strong class="text-theme">Auto-Schedule</strong> to automatically assign time slots. Configure match duration (default: 60min), break time between matches (15min), and round breaks (30min). The wizard shows a live preview of estimated duration.</p>
           </div>
 
-          <div class="bg-dc-panel border border-dc-borderLight rounded-xl p-4">
+          <div class="bg-dc-panel border border-dc-border rounded-xl p-4">
             <div class="flex items-center gap-2 mb-2">
-              <span class="w-6 h-6 rounded-lg bg-theme/20 flex items-center justify-center text-[10px] font-black text-theme">3</span>
-              <h4 class="text-sm font-bold text-white">Manual Scheduling</h4>
+              <span class="w-6 h-6 rounded-lg bg-theme-muted flex items-center justify-center text-xs font-semibold text-theme">3</span>
+              <h4 class="text-sm font-semibold text-dc-textBright">Manual Scheduling</h4>
             </div>
-            <p class="text-[10px] text-dc-text leading-relaxed">Use the visible <strong class="text-white">Schedule</strong> or <strong class="text-white">Edit Time</strong> button on each match card/row to set a specific kickoff. You can also set a check-in window so players get notified before the match.</p>
+            <p class="text-xs text-dc-text leading-relaxed">Use the visible <strong class="text-dc-textBright">Schedule</strong> or <strong class="text-dc-textBright">Edit Time</strong> button on each match card/row to set a specific kickoff. You can also set a check-in window so players get notified before the match.</p>
           </div>
 
-          <div class="bg-dc-panel border border-dc-borderLight rounded-xl p-4">
+          <div class="bg-dc-panel border border-dc-border rounded-xl p-4">
             <div class="flex items-center gap-2 mb-2">
-              <span class="w-6 h-6 rounded-lg bg-theme/20 flex items-center justify-center text-[10px] font-black text-theme">4</span>
-              <h4 class="text-sm font-bold text-white">Fine-Tune</h4>
+              <span class="w-6 h-6 rounded-lg bg-theme-muted flex items-center justify-center text-xs font-semibold text-theme">4</span>
+              <h4 class="text-sm font-semibold text-dc-textBright">Fine-Tune</h4>
             </div>
-            <p class="text-[10px] text-dc-text leading-relaxed">Use <strong class="text-dc-warning">Bulk Shift</strong> to move all matches forward or backward. Use <strong class="text-purple-400">Add Break</strong> to insert pauses between rounds (e.g., lunch breaks). Reschedule individual matches by clicking the clock icon.</p>
+            <p class="text-xs text-dc-text leading-relaxed">Use <strong class="text-dc-warning">Bulk Shift</strong> to move all matches forward or backward. Use <strong class="text-theme">Add Break</strong> to insert pauses between rounds (e.g., lunch breaks). Reschedule individual matches by clicking the clock icon.</p>
           </div>
 
-          <div class="bg-dc-panel border border-dc-borderLight rounded-xl p-4">
+          <div class="bg-dc-panel border border-dc-border rounded-xl p-4">
             <div class="flex items-center gap-2 mb-2">
-              <span class="w-6 h-6 rounded-lg bg-theme/20 flex items-center justify-center text-[10px] font-black text-theme">5</span>
-              <h4 class="text-sm font-bold text-white">Views & Filters</h4>
+              <span class="w-6 h-6 rounded-lg bg-theme-muted flex items-center justify-center text-xs font-semibold text-theme">5</span>
+              <h4 class="text-sm font-semibold text-dc-textBright">Views & Filters</h4>
             </div>
-            <p class="text-[10px] text-dc-text leading-relaxed">Switch between <strong class="text-white">Timeline</strong> (round-based), <strong class="text-white">List</strong> (table with sorting), and <strong class="text-white">Calendar</strong> (day grid) views. Use filters to narrow by group, round, state, or date range. <span class="text-dc-info">Keyboard: Ctrl+1/2/3</span> for views, <span class="text-dc-info">R</span> to refresh.</p>
+            <p class="text-xs text-dc-text leading-relaxed">Switch between <strong class="text-dc-textBright">Timeline</strong> (round-based), <strong class="text-dc-textBright">List</strong> (table with sorting), and <strong class="text-dc-textBright">Calendar</strong> (day grid) views. Use filters to narrow by group, round, state, or date range. <span class="text-dc-info">Keyboard: Ctrl+1/2/3</span> for views, <span class="text-dc-info">R</span> to refresh.</p>
           </div>
 
-          <div class="bg-dc-info/5 border border-dc-info/20 rounded-lg p-3">
-            <p class="text-[9px] text-dc-info font-bold uppercase tracking-widest mb-1"><i data-lucide="lightbulb" class="w-3 h-3 inline mr-1"></i> Pro Tips</p>
-            <ul class="text-[10px] text-dc-text space-y-1 ml-4 list-disc">
+          <div class="bg-dc-infoBg border border-dc-info/30 rounded-lg p-3">
+            <p class="text-xs text-dc-info font-medium mb-1"><i data-lucide="lightbulb" class="w-3 h-3 inline mr-1"></i> Pro Tips</p>
+            <ul class="text-xs text-dc-text space-y-1 ml-4 list-disc">
               <li>Red-bordered matches indicate <strong class="text-dc-danger">scheduling conflicts</strong> (overlapping times)</li>
               <li>Use "Reschedule existing" in Auto-Schedule to completely rebuild the schedule</li>
               <li>Set concurrent matches > 1 if you have multiple game stations/servers</li>
@@ -1473,7 +1473,7 @@
           </div>
         </div>
 
-        <button data-click="TOC.schedule.closeOverlay" data-click-args="[&quot;user-guide-overlay&quot;]" class="w-full py-2.5 bg-dc-panel border border-dc-border text-dc-textBright text-xs font-bold uppercase tracking-widest rounded-lg hover:bg-white/5 transition-colors">Got it</button>
+        <button data-click="TOC.schedule.closeOverlay" data-click-args="[&quot;user-guide-overlay&quot;]" class="tc-btn w-full">Got it</button>
       </div>`;
 
     showOverlay('user-guide-overlay', html);
@@ -1581,7 +1581,7 @@
           <h3 class="toc-schedule-pane-title">Esports schedule presets</h3>
           <div class="toc-sched-presets" role="group" aria-label="Schedule presets">
             ${Object.entries(SCHEDULE_PRESETS).map(([key, preset]) => `
-              <button type="button" class="toc-sched-preset-btn" data-as-preset="${key}">
+              <button type="button" class="tc-link toc-sched-preset-btn" data-as-preset="${key}">
                 <strong>${_esc(preset.title)}</strong>
                 <span>${_esc(preset.meta)}</span>
               </button>
@@ -1834,31 +1834,31 @@
     const html = `
       <div class="p-6 space-y-5">
         <div class="flex items-center gap-3">
-          <div class="w-10 h-10 rounded-xl bg-dc-warning/10 border border-dc-warning/20 flex items-center justify-center">
+          <div class="w-10 h-10 rounded-xl bg-dc-warningBg border border-dc-warning/30 flex items-center justify-center">
             <i data-lucide="clock" class="w-5 h-5 text-dc-warning"></i>
           </div>
           <div>
-            <h3 class="font-display font-black text-lg text-white">Bulk Shift Schedule</h3>
-            <p class="text-[10px] text-dc-text font-mono">Move matches forward or backward in time</p>
+            <h3 class="font-semibold text-lg text-dc-textBright">Bulk Shift Schedule</h3>
+            <p class="text-xs text-dc-text tabular-nums">Move matches forward or backward in time</p>
           </div>
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="text-[9px] font-bold text-dc-text uppercase tracking-widest block mb-1">Minutes to Shift</label>
-            <input id="bs-minutes" type="number" value="30" class="w-full bg-dc-bg border border-dc-border rounded-lg px-3 py-2.5 text-white text-xs focus:border-theme outline-none" placeholder="e.g. 30 or -30">
-            <p class="text-[9px] text-dc-text/60 mt-1">Positive = forward, negative = backward</p>
+            <label class="text-xs font-medium text-dc-text block mb-1">Minutes to Shift</label>
+            <input id="bs-minutes" type="number" value="30" class="tc-input w-full" placeholder="e.g. 30 or -30">
+            <p class="text-xs text-dc-text mt-1">Positive = forward, negative = backward</p>
           </div>
           <div>
-            <label class="text-[9px] font-bold text-dc-text uppercase tracking-widest block mb-1">Apply To</label>
-            <select id="bs-round" class="w-full bg-dc-bg border border-dc-border rounded-lg px-3 py-2.5 text-white text-xs focus:border-theme outline-none">
+            <label class="text-xs font-medium text-dc-text block mb-1">Apply To</label>
+            <select id="bs-round" class="tc-input w-full">
               <option value="">All Rounds</option>
               ${roundOptions}
             </select>
           </div>
         </div>
         <div class="flex gap-3">
-          <button data-click="TOC.schedule.closeOverlay" data-click-args="[&quot;bulk-shift-overlay&quot;]" class="flex-1 py-2.5 bg-dc-panel border border-dc-border text-dc-textBright text-xs font-bold uppercase tracking-widest rounded-lg hover:bg-white/5 transition-colors">Cancel</button>
-          <button data-click="TOC.schedule.confirmBulkShift" class="flex-1 py-2.5 bg-dc-warning text-dc-bg text-xs font-black uppercase tracking-widest rounded-lg hover:opacity-90 transition-opacity flex items-center justify-center gap-2">
+          <button data-click="TOC.schedule.closeOverlay" data-click-args="[&quot;bulk-shift-overlay&quot;]" class="tc-btn flex-1">Cancel</button>
+          <button data-click="TOC.schedule.confirmBulkShift" class="tc-btn flex-1">
             <i data-lucide="clock" class="w-4 h-4"></i> Apply Shift
           </button>
         </div>
@@ -1911,34 +1911,34 @@
     const html = `
       <div class="p-6 space-y-5">
         <div class="flex items-center gap-3">
-          <div class="w-10 h-10 rounded-xl bg-purple-600/10 border border-purple-600/20 flex items-center justify-center">
-            <i data-lucide="coffee" class="w-5 h-5 text-purple-400"></i>
+          <div class="w-10 h-10 rounded-xl bg-theme-muted border border-dc-border flex items-center justify-center">
+            <i data-lucide="coffee" class="w-5 h-5 text-theme"></i>
           </div>
           <div>
-            <h3 class="font-display font-black text-lg text-white">Insert Break</h3>
-            <p class="text-[10px] text-dc-text font-mono">Add a break between rounds</p>
+            <h3 class="font-semibold text-lg text-dc-textBright">Insert Break</h3>
+            <p class="text-xs text-dc-text tabular-nums">Add a break between rounds</p>
           </div>
         </div>
-        <p class="text-[10px] text-dc-text/80">All matches after the selected round will be shifted forward by the break duration.</p>
+        <p class="text-xs text-dc-text">All matches after the selected round will be shifted forward by the break duration.</p>
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="text-[9px] font-bold text-dc-text uppercase tracking-widest block mb-1">Insert Break</label>
-            <select id="ab-round" class="w-full bg-dc-bg border border-dc-border rounded-lg px-3 py-2.5 text-white text-xs focus:border-theme outline-none">
+            <label class="text-xs font-medium text-dc-text block mb-1">Insert Break</label>
+            <select id="ab-round" class="tc-input w-full">
               ${roundOptions}
             </select>
           </div>
           <div>
-            <label class="text-[9px] font-bold text-dc-text uppercase tracking-widest block mb-1">Duration (min)</label>
-            <input id="ab-minutes" type="number" value="30" min="5" max="480" class="w-full bg-dc-bg border border-dc-border rounded-lg px-3 py-2.5 text-white text-xs focus:border-theme outline-none">
+            <label class="text-xs font-medium text-dc-text block mb-1">Duration (min)</label>
+            <input id="ab-minutes" type="number" value="30" min="5" max="480" class="tc-input w-full">
           </div>
         </div>
         <div>
-          <label class="text-[9px] font-bold text-dc-text uppercase tracking-widest block mb-1">Label</label>
-          <input id="ab-label" class="w-full bg-dc-bg border border-dc-border rounded-lg px-3 py-2.5 text-white text-xs focus:border-theme outline-none" value="Break" placeholder="e.g. Lunch Break, Halftime">
+          <label class="text-xs font-medium text-dc-text block mb-1">Label</label>
+          <input id="ab-label" class="tc-input w-full" value="Break" placeholder="e.g. Lunch Break, Halftime">
         </div>
         <div class="flex gap-3">
-          <button data-click="TOC.schedule.closeOverlay" data-click-args="[&quot;add-break-overlay&quot;]" class="flex-1 py-2.5 bg-dc-panel border border-dc-border text-dc-textBright text-xs font-bold uppercase tracking-widest rounded-lg hover:bg-white/5 transition-colors">Cancel</button>
-          <button data-click="TOC.schedule.confirmAddBreak" class="flex-1 py-2.5 bg-purple-600 text-white text-xs font-black uppercase tracking-widest rounded-lg hover:bg-purple-500 transition-colors flex items-center justify-center gap-2">
+          <button data-click="TOC.schedule.closeOverlay" data-click-args="[&quot;add-break-overlay&quot;]" class="tc-btn flex-1">Cancel</button>
+          <button data-click="TOC.schedule.confirmAddBreak" class="tc-btn tc-btn-primary flex-1">
             <i data-lucide="coffee" class="w-4 h-4"></i> Insert Break
           </button>
         </div>
@@ -2043,7 +2043,7 @@
     const status = it.state === 'live' ? '<span class="toc-fx-tag is-live">Live</span>'
       : it.locked ? `<span class="toc-fx-tag is-done">${_esc(it.score || 'Played')}</span>`
       : it.state === 'waiting' ? '<span class="toc-fx-tag">Waiting</span>' : '<span class="toc-fx-tag is-ready">Ready</span>';
-    const pick = it.locked ? '' : `<input type="checkbox" class="toc-fx-pick" data-fx-pick="${it.ref}" aria-label="Select ${_esc(it.code)}">`;
+    const pick = it.locked ? '' : `<input type="checkbox" class="tc-check toc-fx-pick" data-fx-pick="${it.ref}" aria-label="Select ${_esc(it.code)}">`;
     const when = it.locked
       ? `<p class="toc-fx-when">${_esc(zoneLabel(it.iso) || 'No time')}</p>`
       : `<div class="toc-fx-inputs">
@@ -2123,7 +2123,7 @@
       : fixtureColumn(c)).join('') || '<p class="toc-fx-note">Pick at least one stage above.</p>';
     const chips = cols.map(c => {
       const on = !state.fixture.hidden[c.phase.key];
-      return `<button type="button" class="toc-fx-chip${on ? ' is-on' : ''}" aria-pressed="${on}" data-click="TOC.schedule.toggleFixturePhase" data-click-args="[&quot;${_esc(c.phase.key)}&quot;]">${_esc(c.phase.label)}<span>${c.phase.done}/${c.phase.total}</span></button>`;
+      return `<button type="button" class="tc-link toc-fx-chip${on ? ' is-on' : ''}" aria-pressed="${on}" data-click="TOC.schedule.toggleFixturePhase" data-click-args="[&quot;${_esc(c.phase.key)}&quot;]">${_esc(c.phase.label)}<span>${c.phase.done}/${c.phase.total}</span></button>`;
     }).join('');
     const f = state.fixture.fill || Object.assign(defaultFillStart(), { gap: 30, together: 1, next: 'day', brk: 60 });
     const host = document.querySelector('.toc-workspace') || document.body;
@@ -2140,7 +2140,7 @@
             <h3 id="fx-title">Schedule matches</h3>
             <p>Times are ${_esc(tournamentZone())}. Played and live matches never move. Matches still waiting for winners keep their time and get it when they are created.</p>
           </div>
-          <button type="button" class="toc-fx-close" data-click="TOC.schedule.closeFixturePlanner" aria-label="Close"><i data-lucide="x" class="w-5 h-5"></i></button>
+          <button type="button" class="tc-link toc-fx-close" data-click="TOC.schedule.closeFixturePlanner" aria-label="Close"><i data-lucide="x" class="w-5 h-5"></i></button>
         </header>
         <div class="toc-fx__tools">
           <div class="toc-fx-chips" role="group" aria-label="Stages shown">${chips}</div>
@@ -2155,16 +2155,16 @@
             </select></label>
             <label class="toc-fx-brk" ${f.next === 'break' ? '' : 'hidden'}>Break (min)<input type="number" id="fx-a-brk" min="0" max="1440" step="5" value="${f.brk}"></label>
             <label class="toc-fx-switch"><input type="checkbox" id="fx-a-empty" ${f.onlyEmpty ? 'checked' : ''}> Only matches without a time</label>
-            <button type="button" class="toc-fx-btn is-accent" data-click="TOC.schedule.autoFillFixture"><span id="fx-a-label">Auto-fill all shown</span></button>
+            <button type="button" class="tc-link toc-fx-btn is-accent" data-click="TOC.schedule.autoFillFixture"><span id="fx-a-label">Auto-fill all shown</span></button>
           </div>
         </div>
         <div class="toc-fx__board">${body}</div>
         <footer class="toc-fx__foot">
           <label class="toc-fx-switch"><input type="checkbox" id="fx-notify" checked> Notify players of new times</label>
           <span id="fx-dirty" class="toc-fx-dirty" aria-live="polite"></span>
-          <button type="button" class="toc-fx-link" data-click="TOC.schedule.openAutoScheduleClassic">Classic auto-schedule</button>
-          <button type="button" class="toc-fx-btn is-ghost" data-click="TOC.schedule.closeFixturePlanner">Cancel</button>
-          <button type="button" class="toc-fx-btn is-primary" id="fx-save" data-click="TOC.schedule.saveFixture" data-busy-label="Saving…">Save schedule</button>
+          <button type="button" class="tc-link toc-fx-link" data-click="TOC.schedule.openAutoScheduleClassic">Classic auto-schedule</button>
+          <button type="button" class="tc-link toc-fx-btn is-ghost" data-click="TOC.schedule.closeFixturePlanner">Cancel</button>
+          <button type="button" class="tc-link toc-fx-btn is-primary" id="fx-save" data-click="TOC.schedule.saveFixture" data-busy-label="Saving…">Save schedule</button>
         </footer>
       </div>`;
     host.appendChild(el);
@@ -2343,9 +2343,9 @@
     modal.id = id;
     modal.className = 'fixed inset-0 z-[110] flex items-start sm:items-center justify-center p-3 sm:p-5';
     modal.innerHTML = `
-      <div class="absolute inset-0 bg-black/80 backdrop-blur-md" data-click="TOC.schedule.closeOverlay" data-click-args="['${id}']"></div>
-      <div class="bg-dc-surface border border-dc-borderLight shadow-[0_20px_60px_rgba(0,0,0,0.8)] rounded-xl w-full max-w-3xl max-h-[90vh] relative z-10 overflow-hidden flex flex-col">
-        <div class="h-1 w-full bg-theme"></div>
+      <div class="absolute inset-0 bg-scrim" data-click="TOC.schedule.closeOverlay" data-click-args="['${id}']"></div>
+      <div class="bg-dc-surface border border-dc-border rounded-xl w-full max-w-3xl max-h-[90vh] relative z-10 overflow-hidden flex flex-col">
+        <div class="h-1 w-full bg-accent"></div>
         <div class="min-h-0 overflow-y-auto">${innerHtml}</div>
       </div>`;
     document.body.appendChild(modal);

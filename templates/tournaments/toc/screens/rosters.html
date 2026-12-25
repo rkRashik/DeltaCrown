@@ -1,0 +1,112 @@
+<div id="view-rosters" data-tab-content="rosters" class="hidden-view p-6 lg:p-8 max-w-[1600px] mx-auto space-y-6">
+    <div class="flex items-center gap-3 text-dc-text">
+        <i data-lucide="users-round" class="w-5 h-5 opacity-20"></i>
+        <span class="text-[13px] opacity-40">Rosters</span>
+    </div>
+
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+            <h2 class="text-xl font-semibold text-dc-textBright">Team Roster Management</h2>
+            <p id="rosters-sync-status" class="text-xs tabular-nums text-dc-text mt-1">Not synced yet</p>
+        </div>
+        <div class="flex items-center gap-2">
+            <button data-click="TOC.rosters.lockRosters" id="rosters-lock-btn" class="tc-btn">
+                <i data-lucide="lock" class="w-3 h-3"></i> Lock Rosters
+            </button>
+            <button data-click="TOC.rosters.unlockRosters" id="rosters-unlock-btn" class="tc-btn hidden">
+                <i data-lucide="unlock" class="w-3 h-3"></i> Unlock
+            </button>
+            <button data-click="TOC.rosters.refresh" class="tc-btn">
+                <i data-lucide="refresh-cw" class="w-3 h-3"></i>
+            </button>
+        </div>
+    </div>
+
+    <div id="rosters-error-banner" class="hidden rounded-lg border border-dc-danger/30 bg-dc-dangerBg px-4 py-3"></div>
+
+    <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3" id="rosters-stats-row">
+        <div class="tc-card rounded-xl p-4 text-center">
+            <div class="text-lg font-semibold text-dc-textBright" id="rosters-stat-teams">0</div>
+            <div class="text-xs text-dc-text">Teams</div>
+        </div>
+        <div class="tc-card rounded-xl p-4 text-center">
+            <div class="text-lg font-semibold text-dc-textBright" id="rosters-stat-players">0</div>
+            <div class="text-xs text-dc-text">Players</div>
+        </div>
+        <div class="tc-card rounded-xl p-4 text-center">
+            <div class="text-lg font-semibold text-dc-success" id="rosters-stat-valid">0</div>
+            <div class="text-xs text-dc-text">Valid</div>
+        </div>
+        <div class="tc-card rounded-xl p-4 text-center">
+            <div class="text-lg font-semibold text-dc-danger" id="rosters-stat-invalid">0</div>
+            <div class="text-xs text-dc-text">Invalid</div>
+        </div>
+        <div class="tc-card rounded-xl p-4 text-center">
+            <div class="text-lg font-semibold text-dc-success" id="rosters-stat-game-ids">0</div>
+            <div class="text-xs text-dc-text">Game IDs</div>
+        </div>
+        <div class="tc-card rounded-xl p-4 text-center">
+            <div class="text-lg font-semibold text-theme" id="rosters-stat-status">Open</div>
+            <div class="text-xs text-dc-text">Status</div>
+        </div>
+    </div>
+
+    <details class="tc-card rounded-xl group">
+        <summary class="p-5 cursor-pointer flex items-center justify-between select-none">
+            <span class="font-semibold text-dc-textBright text-sm flex items-center gap-2"><i data-lucide="settings" class="w-4 h-4 text-theme"></i> Roster Settings</span>
+            <i data-lucide="chevron-down" class="w-4 h-4 text-dc-text group-open:rotate-180 transition-transform"></i>
+        </summary>
+        <div class="px-5 pb-5 grid grid-cols-1 md:grid-cols-4 gap-4" id="rosters-config-section">
+            <div>
+                <label class="block text-[13px] text-dc-text mb-1">Min Roster Size</label>
+                <input id="rosters-min-size" type="number" min="1" value="1" class="tc-input w-full">
+            </div>
+            <div>
+                <label class="block text-[13px] text-dc-text mb-1">Max Roster Size</label>
+                <input id="rosters-max-size" type="number" min="1" value="10" class="tc-input w-full">
+            </div>
+            <div>
+                <label class="flex items-center gap-2 text-sm text-dc-text cursor-pointer mt-5">
+                    <input id="rosters-allow-subs" type="checkbox" checked class="tc-check"> Allow Substitutes
+                </label>
+            </div>
+            <div>
+                <label class="block text-[13px] text-dc-text mb-1">Max Subs</label>
+                <input id="rosters-max-subs" type="number" min="0" value="2" class="tc-input w-full">
+            </div>
+            <div class="md:col-span-4 flex justify-end">
+                <button data-click="TOC.rosters.saveConfig" data-busy-label="Saving…" class="tc-btn tc-btn-primary">Save Config</button>
+            </div>
+        </div>
+    </details>
+
+    <div id="rosters-search-bar"></div>
+
+    <div id="rosters-teams-list" class="space-y-3">
+        <div class="flex items-center justify-center h-20"><div class="w-5 h-5 border-2 border-theme/40 border-t-transparent rounded-full animate-spin"></div></div>
+    </div>
+
+    <details class="tc-card rounded-xl group">
+        <summary class="p-5 cursor-pointer flex items-center justify-between select-none">
+            <span class="font-semibold text-dc-textBright text-sm flex items-center gap-2"><i data-lucide="user" class="w-4 h-4 text-theme"></i> Solo Players</span>
+            <i data-lucide="chevron-down" class="w-4 h-4 text-dc-text group-open:rotate-180 transition-transform"></i>
+        </summary>
+        <div class="px-5 pb-5">
+            <div id="rosters-solo-list" class="space-y-1.5">
+                <p class="text-[13px] text-dc-text text-center py-4 opacity-50">No solo players</p>
+            </div>
+        </div>
+    </details>
+
+    <details class="tc-card rounded-xl group">
+        <summary class="p-5 cursor-pointer flex items-center justify-between select-none">
+            <span class="font-semibold text-dc-textBright text-sm flex items-center gap-2"><i data-lucide="history" class="w-4 h-4 text-theme"></i> Change Log</span>
+            <i data-lucide="chevron-down" class="w-4 h-4 text-dc-text group-open:rotate-180 transition-transform"></i>
+        </summary>
+        <div class="px-5 pb-5">
+            <div id="rosters-change-log" class="space-y-1.5 max-h-[300px] overflow-y-auto">
+                <p class="text-[13px] text-dc-text text-center py-4 opacity-50">No changes yet</p>
+            </div>
+        </div>
+    </details>
+</div>

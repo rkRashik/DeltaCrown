@@ -112,7 +112,7 @@
     if (!el) return;
 
     const mode = tone || 'muted';
-    el.className = 'text-[11px] mb-3';
+    el.className = 'text-xs mb-3';
     if (mode === 'error') {
       el.classList.add('text-dc-danger');
     } else if (mode === 'success') {
@@ -135,7 +135,7 @@
     if (!schema) {
       if (subtitle) subtitle.textContent = 'No supported schema for this game yet. Supported now: eFootball, Valorant.';
       if (saveBtn) saveBtn.disabled = true;
-      fieldsHost.innerHTML = '<p class="text-xs text-dc-text text-center py-4 col-span-full opacity-60">This tournament game does not have a dynamic match configuration schema yet.</p>';
+      fieldsHost.innerHTML = '<p class="text-[13px] text-dc-text text-center py-4 col-span-full opacity-60">This tournament game does not have a dynamic match configuration schema yet.</p>';
       return;
     }
 
@@ -153,9 +153,9 @@
 
       if (type === 'checkbox') {
         html += `
-          <label class="flex items-center justify-between gap-3 rounded-lg border border-dc-border/70 bg-dc-surface/40 px-3 py-2.5 text-xs text-dc-text cursor-pointer">
+          <label class="flex items-center justify-between gap-3 rounded-lg border border-dc-border bg-dc-panel px-3 py-2.5 text-[13px] text-dc-text cursor-pointer">
             <span class="font-semibold text-dc-textBright">${label}</span>
-            <input data-match-config-field="${esc(key)}" type="checkbox" class="rounded border-dc-border bg-dc-surface text-theme" ${asBool(current, false) ? 'checked' : ''}>
+            <input data-match-config-field="${esc(key)}" type="checkbox" class="tc-check" ${asBool(current, false) ? 'checked' : ''}>
           </label>`;
         return;
       }
@@ -167,12 +167,12 @@
 
       html += `
         <div>
-          <label class="block text-[10px] text-dc-text uppercase tracking-widest mb-1">${label}</label>
-          <input data-match-config-field="${esc(key)}" data-input-type="${inputType}" type="${inputType}"${minAttr} value="${esc(valueAttr)}" placeholder="${placeholder}" class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright focus:outline-none focus:border-theme/50">
+          <label class="block text-xs text-dc-text mb-1">${label}</label>
+          <input data-match-config-field="${esc(key)}" data-input-type="${inputType}" type="${inputType}"${minAttr} value="${esc(valueAttr)}" placeholder="${placeholder}" class="tc-input w-full">
         </div>`;
     });
 
-    fieldsHost.innerHTML = html || '<p class="text-xs text-dc-text text-center py-4 col-span-full opacity-60">No configurable fields in this schema.</p>';
+    fieldsHost.innerHTML = html || '<p class="text-[13px] text-dc-text text-center py-4 col-span-full opacity-60">No configurable fields in this schema.</p>';
   }
 
   async function loadMatchConfig(options) {
@@ -298,21 +298,21 @@
     const el = $('#rules-sync-status');
     if (!el) return;
     if (state === 'loading') {
-      el.className = 'text-[10px] font-mono text-dc-warning mt-1';
+      el.className = 'text-xs tabular-nums text-dc-warning mt-1';
       el.textContent = note || 'Syncing rules...';
       return;
     }
     if (state === 'error') {
-      el.className = 'text-[10px] font-mono text-dc-danger mt-1';
+      el.className = 'text-xs tabular-nums text-dc-danger mt-1';
       el.textContent = note || 'Sync failed';
       return;
     }
     if (lastFetchedAt > 0) {
-      el.className = 'text-[10px] font-mono text-dc-text mt-1';
+      el.className = 'text-xs tabular-nums text-dc-text mt-1';
       el.textContent = `Last sync ${formatTime(new Date(lastFetchedAt))}`;
       return;
     }
-    el.className = 'text-[10px] font-mono text-dc-text mt-1';
+    el.className = 'text-xs tabular-nums text-dc-text mt-1';
     el.textContent = 'Not synced yet';
   }
 
@@ -329,9 +329,9 @@
       <div class="flex items-start gap-3">
         <i data-lucide="wifi-off" class="w-4 h-4 text-dc-danger shrink-0 mt-0.5"></i>
         <div class="min-w-0 flex-1">
-          <p class="text-xs font-bold text-white">Rules request failed</p>
-          <p class="text-[11px] text-dc-text mt-1">${esc(message)}</p>
-          <button type="button" class="mt-2 px-2.5 py-1 rounded border border-dc-danger/40 text-[10px] font-bold uppercase tracking-wider text-dc-danger hover:bg-dc-danger/20 transition-colors" data-click="TOC.rules.refresh" data-click-args="[{&quot;force&quot;:true}]">Retry now</button>
+          <p class="text-[13px] font-semibold text-dc-textBright">Rules request failed</p>
+          <p class="text-xs text-dc-text mt-1">${esc(message)}</p>
+          <button type="button" class="tc-btn is-danger mt-2" data-click="TOC.rules.refresh" data-click-args="[{&quot;force&quot;:true}]">Retry now</button>
         </div>
       </div>`;
     refreshIcons();
@@ -369,9 +369,9 @@
     const sections = $('#rules-sections-list');
     const faq = $('#rules-faq-list');
     if (sections) {
-      sections.innerHTML = `<div class="glass-box rounded-xl p-8 text-center"><p class="text-xs text-dc-text opacity-60">${text}</p></div>`;
+      sections.innerHTML = `<div class="tc-card rounded-xl p-8 text-center"><p class="text-[13px] text-dc-text opacity-60">${text}</p></div>`;
     }
-    if (faq) faq.innerHTML = `<p class="text-xs text-dc-text text-center py-4 opacity-60">${text}</p>`;
+    if (faq) faq.innerHTML = `<p class="text-[13px] text-dc-text text-center py-4 opacity-60">${text}</p>`;
     setLoading(false);
   }
 
@@ -473,16 +473,16 @@
     if (!container) return;
 
     if (!sections.length) {
-      container.innerHTML = '<div class="glass-box rounded-xl p-8 text-center"><p class="text-xs text-dc-text opacity-50">No rule sections yet. Click "Add Section" to start.</p></div>';
+      container.innerHTML = '<div class="tc-card rounded-xl p-8 text-center"><p class="text-[13px] text-dc-text opacity-50">No rule sections yet. Click "Add Section" to start.</p></div>';
       return;
     }
 
     let html = '';
     sections.forEach(s => {
       html += `
-        <details class="glass-box rounded-xl group">
+        <details class="tc-card rounded-xl group">
           <summary class="p-5 cursor-pointer flex items-center justify-between select-none">
-            <span class="font-display font-bold text-white text-sm flex items-center gap-2">
+            <span class="font-semibold text-dc-textBright text-sm flex items-center gap-2">
               <i data-lucide="file-text" class="w-4 h-4 text-theme"></i> ${esc(s.title)}
             </span>
             <div class="flex items-center gap-2">
@@ -495,7 +495,7 @@
             <div class="tournament-prose text-dc-textBright">
               ${s.content_html || '<p class="text-dc-text">No content yet</p>'}
             </div>
-            ${s.updated_at ? `<p class="text-[10px] text-dc-text mt-3 opacity-50">Last updated: ${new Date(s.updated_at).toLocaleString()}</p>` : ''}
+            ${s.updated_at ? `<p class="text-xs text-dc-text mt-3 opacity-50">Last updated: ${new Date(s.updated_at).toLocaleString()}</p>` : ''}
           </div>
         </details>`;
     });
@@ -508,23 +508,23 @@
     if (!container) return;
 
     if (!faqs.length) {
-      container.innerHTML = '<p class="text-xs text-dc-text text-center py-4 opacity-50">No FAQs yet</p>';
+      container.innerHTML = '<p class="text-[13px] text-dc-text text-center py-4 opacity-50">No FAQs yet</p>';
       return;
     }
 
     let html = '';
     faqs.forEach(f => {
       html += `
-        <details class="bg-dc-surface/50 rounded-lg group">
+        <details class="bg-dc-panel rounded-lg group">
           <summary class="p-3 cursor-pointer flex items-center justify-between select-none text-sm">
-            <span class="text-white font-medium">${esc(f.question)}</span>
+            <span class="text-dc-textBright font-medium">${esc(f.question)}</span>
             <div class="flex items-center gap-2">
               <button type="button" data-click="TOC.rules.editFaq" data-click-args="${esc(JSON.stringify([f.id]))}" class="toc-workspace-button">Edit</button>
               <button type="button" data-click="TOC.rules.deleteFaq" data-click-args="${esc(JSON.stringify([f.id]))}" class="toc-workspace-button text-dc-danger">Delete</button>
               <i data-lucide="chevron-down" class="w-3 h-3 text-dc-text group-open:rotate-180 transition-transform"></i>
             </div>
           </summary>
-          <div class="px-3 pb-3 text-xs text-dc-text">${esc(f.answer)}</div>
+          <div class="px-3 pb-3 text-[13px] text-dc-text">${esc(f.answer)}</div>
         </details>`;
     });
     container.innerHTML = html;
@@ -536,7 +536,7 @@
     if (!container) return;
 
     if (!qr.format && !qr.match_format && !qr.checkin_time) {
-      container.innerHTML = '<p class="text-dc-text text-xs text-center py-4 col-span-full opacity-50">Not configured</p>';
+      container.innerHTML = '<p class="text-dc-text text-[13px] text-center py-4 col-span-full opacity-50">Not configured</p>';
       return;
     }
 
@@ -552,9 +552,9 @@
     let html = '';
     items.forEach(i => {
       html += `
-        <div class="bg-dc-surface/50 rounded-lg p-3">
-          <p class="text-[10px] text-dc-text uppercase tracking-widest mb-1">${esc(i.label)}</p>
-          <p class="text-sm text-white">${esc(i.value)}</p>
+        <div class="bg-dc-panel rounded-lg p-3">
+          <p class="text-xs text-dc-text mb-1">${esc(i.label)}</p>
+          <p class="text-sm text-dc-textBright">${esc(i.value)}</p>
         </div>`;
     });
     container.innerHTML = html;
@@ -565,7 +565,7 @@
     if (!container) return;
 
     if (!pi.distribution?.length && !pi.payment_method) {
-      container.innerHTML = '<p class="text-xs text-dc-text text-center py-4 opacity-50">Not configured</p>';
+      container.innerHTML = '<p class="text-[13px] text-dc-text text-center py-4 opacity-50">Not configured</p>';
       return;
     }
 
@@ -573,13 +573,13 @@
     if (pi.distribution?.length) {
       html += '<div class="space-y-1">';
       pi.distribution.forEach((d, i) => {
-        html += `<div class="flex justify-between text-xs"><span class="text-dc-text">${ordinal(i + 1)} Place</span><span class="text-white font-bold">${esc(String(d))}</span></div>`;
+        html += `<div class="flex justify-between text-[13px]"><span class="text-dc-text">${ordinal(i + 1)} Place</span><span class="text-dc-textBright font-semibold">${esc(String(d))}</span></div>`;
       });
       html += '</div>';
     }
-    if (pi.payment_method) html += `<p class="text-xs text-dc-text">Payment: ${esc(pi.payment_method)}</p>`;
-    if (pi.payment_schedule) html += `<p class="text-xs text-dc-text">Schedule: ${esc(pi.payment_schedule)}</p>`;
-    if (pi.notes) html += `<p class="text-xs text-dc-text mt-2">${esc(pi.notes)}</p>`;
+    if (pi.payment_method) html += `<p class="text-[13px] text-dc-text">Payment: ${esc(pi.payment_method)}</p>`;
+    if (pi.payment_schedule) html += `<p class="text-[13px] text-dc-text">Schedule: ${esc(pi.payment_schedule)}</p>`;
+    if (pi.notes) html += `<p class="text-[13px] text-dc-text mt-2">${esc(pi.notes)}</p>`;
     html += '</div>';
     container.innerHTML = html;
   }
@@ -591,12 +591,12 @@
   }
 
   /* ─── Drawer helpers ─────────────────────── */
-  const FIELD = 'w-full bg-dc-surface/50 border border-dc-border/50 rounded-lg px-3 py-2 text-sm text-white placeholder-dc-text/40 focus:outline-none focus:border-theme';
-  const LABEL = 'block text-[10px] text-dc-text uppercase tracking-widest mb-1';
+  const FIELD = 'w-full bg-dc-panel border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright placeholder-dc-text/40';
+  const LABEL = 'block text-xs text-dc-text mb-1';
   function drawerFooter(handler, submitLabel, args = []) {
     return `<div class="flex gap-3 p-4 pt-0">
       <button data-click="${handler}" data-click-args="${esc(JSON.stringify(args))}" class="flex-1 toc-workspace-button toc-workspace-primary">${submitLabel}</button>
-      <button data-click="TOC.drawer.close" class="text-dc-text text-sm py-2 px-4 hover:text-white transition">Cancel</button>
+      <button data-click="TOC.drawer.close" class="tc-btn">Cancel</button>
     </div>`;
   }
 
@@ -621,11 +621,11 @@
   function addSection() {
     const body = `<div class="space-y-4 p-5">
       <div><label for="rules-sec-id" class="${LABEL}">Section ID</label>
-        <input id="rules-sec-id" type="text" class="${FIELD}" placeholder="e.g. custom_rules"></div>
+        <input id="rules-sec-id" type="text" class="tc-input ${FIELD}" placeholder="e.g. custom_rules"></div>
       <div><label for="rules-sec-title" class="${LABEL}">Title</label>
-        <input id="rules-sec-title" type="text" class="${FIELD}" placeholder="Section title"></div>
+        <input id="rules-sec-title" type="text" class="tc-input ${FIELD}" placeholder="Section title"></div>
       <div><label for="rules-sec-content" class="${LABEL}">Content</label>
-        <textarea id="rules-sec-content" rows="5" class="${FIELD} resize-none" placeholder="Section content (Markdown supported)"></textarea></div>
+        <textarea id="rules-sec-content" rows="5" class="tc-input resize-none ${FIELD}" placeholder="Section content (Markdown supported)"></textarea></div>
     </div>`;
     TOC.drawer.open('Add Rule Section', body, drawerFooter('TOC.rules._submitAddSection', 'Add section'));
     mountSectionEditor('rules-sec-content');
@@ -646,9 +646,9 @@
     const s = (dashData?.sections || []).find(x => x.id === sectionId);
     const body = `<div class="space-y-4 p-5">
       <div><label for="rules-esec-title" class="${LABEL}">Title</label>
-        <input id="rules-esec-title" type="text" value="${esc(s?.title || '')}" class="${FIELD}"></div>
+        <input id="rules-esec-title" type="text" value="${esc(s?.title || '')}" class="tc-input ${FIELD}"></div>
       <div><label for="rules-esec-content" class="${LABEL}">Content</label>
-        <textarea id="rules-esec-content" rows="6" class="${FIELD} resize-none">${esc(s?.content || '')}</textarea></div>
+        <textarea id="rules-esec-content" rows="6" class="tc-input resize-none ${FIELD}">${esc(s?.content || '')}</textarea></div>
     </div>`;
     TOC.drawer.open('Edit Section', body, drawerFooter('TOC.rules._submitEditSection', 'Save changes', [sectionId]));
     mountSectionEditor('rules-esec-content', s);
@@ -673,9 +673,9 @@
   function addFaq() {
     const body = `<div class="space-y-4 p-5">
       <div><label class="${LABEL}">Question *</label>
-        <input id="rules-faq-q" type="text" class="${FIELD}" placeholder="Frequently asked question"></div>
+        <input id="rules-faq-q" type="text" class="tc-input ${FIELD}" placeholder="Frequently asked question"></div>
       <div><label class="${LABEL}">Answer *</label>
-        <textarea id="rules-faq-a" rows="4" class="${FIELD} resize-none" placeholder="Detailed answer..."></textarea></div>
+        <textarea id="rules-faq-a" rows="4" class="tc-input resize-none ${FIELD}" placeholder="Detailed answer..."></textarea></div>
     </div>`;
     TOC.drawer.open('Add FAQ', body, drawerFooter('TOC.rules._submitAddFaq', 'Add FAQ'));
     setTimeout(() => document.getElementById('rules-faq-q')?.focus(), 50);
@@ -694,9 +694,9 @@
     const f = (dashData?.faq || []).find(x => x.id === faqId);
     const body = `<div class="space-y-4 p-5">
       <div><label class="${LABEL}">Question *</label>
-        <input id="rules-efaq-q" type="text" value="${esc(f?.question || '')}" class="${FIELD}"></div>
+        <input id="rules-efaq-q" type="text" value="${esc(f?.question || '')}" class="tc-input ${FIELD}"></div>
       <div><label class="${LABEL}">Answer</label>
-        <textarea id="rules-efaq-a" rows="4" class="${FIELD} resize-none">${esc(f?.answer || '')}</textarea></div>
+        <textarea id="rules-efaq-a" rows="4" class="tc-input resize-none ${FIELD}">${esc(f?.answer || '')}</textarea></div>
     </div>`;
     TOC.drawer.open('Edit FAQ', body, drawerFooter('TOC.rules._submitEditFaq', 'Save changes', [faqId]));
   }
@@ -719,15 +719,15 @@
 
   function publishVersion() {
     const body = `<div class="space-y-4 p-5">
-      <p class="text-xs text-dc-text">Publishing records the version and resets rule acknowledgements.</p>
+      <p class="text-[13px] text-dc-text">Publishing records the version and resets rule acknowledgements.</p>
       <div><label class="${LABEL}">Version Number *</label>
-        <input id="rules-pub-version" type="text" class="${FIELD}" placeholder="e.g. 2.0"></div>
+        <input id="rules-pub-version" type="text" class="tc-input ${FIELD}" placeholder="e.g. 2.0"></div>
       <div><label class="${LABEL}">Changelog</label>
-        <textarea id="rules-pub-changelog" rows="4" class="${FIELD} resize-none" placeholder="What changed in this version?"></textarea></div>
+        <textarea id="rules-pub-changelog" rows="4" class="tc-input resize-none ${FIELD}" placeholder="What changed in this version?"></textarea></div>
     </div>`;
     const footer = `<div class="flex gap-3 p-4 pt-0">
-      <button data-click="TOC.rules._submitPublish" class="flex-1 bg-dc-success hover:opacity-90 text-white text-sm font-bold py-2 rounded-lg transition">Publish Version</button>
-      <button data-click="TOC.drawer.close" class="text-dc-text text-sm py-2 px-4 hover:text-white transition">Cancel</button>
+      <button data-click="TOC.rules._submitPublish" class="tc-btn flex-1">Publish Version</button>
+      <button data-click="TOC.drawer.close" class="tc-btn">Cancel</button>
     </div>`;
     TOC.drawer.open('Publish Rulebook Version', body, footer);
     setTimeout(() => document.getElementById('rules-pub-version')?.focus(), 50);
@@ -747,16 +747,16 @@
     const body = `<div class="space-y-4 p-5">
       <div class="grid grid-cols-2 gap-3">
         <div><label class="${LABEL}">Format</label>
-          <input id="rules-qr-format" type="text" value="${esc(qr.format || '')}" class="${FIELD}" placeholder="e.g. Double Elim"></div>
+          <input id="rules-qr-format" type="text" value="${esc(qr.format || '')}" class="tc-input ${FIELD}" placeholder="e.g. Double Elim"></div>
         <div><label class="${LABEL}">Match Format</label>
-          <input id="rules-qr-match" type="text" value="${esc(qr.match_format || '')}" class="${FIELD}" placeholder="e.g. Best of 3"></div>
+          <input id="rules-qr-match" type="text" value="${esc(qr.match_format || '')}" class="tc-input ${FIELD}" placeholder="e.g. Best of 3"></div>
         <div><label class="${LABEL}">Check-in Time</label>
-          <input id="rules-qr-checkin" type="text" value="${esc(qr.checkin_time || '')}" class="${FIELD}" placeholder="e.g. 15 min before"></div>
+          <input id="rules-qr-checkin" type="text" value="${esc(qr.checkin_time || '')}" class="tc-input ${FIELD}" placeholder="e.g. 15 min before"></div>
         <div><label class="${LABEL}">Map Pool</label>
-          <input id="rules-qr-maps" type="text" value="${esc(qr.map_pool || '')}" class="${FIELD}" placeholder="e.g. Dust2, Mirage"></div>
+          <input id="rules-qr-maps" type="text" value="${esc(qr.map_pool || '')}" class="tc-input ${FIELD}" placeholder="e.g. Dust2, Mirage"></div>
       </div>
       <div><label class="${LABEL}">Contact</label>
-        <input id="rules-qr-contact" type="text" value="${esc(qr.contact || '')}" class="${FIELD}" placeholder="Discord handle or email"></div>
+        <input id="rules-qr-contact" type="text" value="${esc(qr.contact || '')}" class="tc-input ${FIELD}" placeholder="Discord handle or email"></div>
     </div>`;
     TOC.drawer.open('Edit Quick Reference', body, drawerFooter('TOC.rules._submitQuickRef', 'Save quick reference'));
   }

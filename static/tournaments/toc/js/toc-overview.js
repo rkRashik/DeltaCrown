@@ -42,10 +42,10 @@
   };
 
   const STAT_COLORS = {
-    theme:   { iconBg: 'bg-theme-surface', iconBorder: 'border-theme-border', iconText: 'text-theme', hoverBorder: 'hover:border-theme' },
-    success: { iconBg: 'bg-dc-successBg', iconBorder: 'border-dc-success/30', iconText: 'text-dc-success', hoverBorder: 'hover:border-dc-success' },
-    danger:  { iconBg: 'bg-dc-dangerBg', iconBorder: 'border-dc-danger/30', iconText: 'text-dc-danger', hoverBorder: 'hover:border-dc-danger' },
-    warning: { iconBg: 'bg-dc-warningBg', iconBorder: 'border-dc-warning/30', iconText: 'text-dc-warning', hoverBorder: 'hover:border-dc-warning' },
+    theme:   { iconBg: 'bg-theme-muted', iconBorder: 'border-theme/40', iconText: 'text-theme', hoverBorder: 'hover:border-theme/40' },
+    success: { iconBg: 'bg-dc-successBg', iconBorder: 'border-dc-success/30', iconText: 'text-dc-success', hoverBorder: 'hover:border-dc-success/30' },
+    danger:  { iconBg: 'bg-dc-dangerBg', iconBorder: 'border-dc-danger/30', iconText: 'text-dc-danger', hoverBorder: 'hover:border-dc-danger/30' },
+    warning: { iconBg: 'bg-dc-warningBg', iconBorder: 'border-dc-warning/30', iconText: 'text-dc-warning', hoverBorder: 'hover:border-dc-warning/30' },
   };
 
   // Track dismissed alerts (client-side for Sprint 1)
@@ -175,9 +175,9 @@
         <div class="flex items-center gap-3 p-4 bg-dc-dangerBg border border-dc-danger/30 rounded-lg">
           <i data-lucide="wifi-off" class="w-5 h-5 text-dc-danger shrink-0"></i>
           <div>
-            <p class="text-sm font-bold text-white">Connection Error</p>
-            <p class="text-xs text-dc-text mt-1">${detail}</p>
-            <button class="mt-2 px-2.5 py-1.5 rounded border border-dc-danger/40 text-[10px] font-bold uppercase tracking-wider text-dc-danger hover:bg-dc-danger/20 transition-colors" data-click="TOC.overview.load">Retry Now</button>
+            <p class="text-sm font-semibold text-dc-textBright">Connection Error</p>
+            <p class="text-[13px] text-dc-text mt-1">${detail}</p>
+            <button class="tc-btn is-danger mt-2" data-click="TOC.overview.load">Retry Now</button>
           </div>
         </div>`;
       _reinitIcons();
@@ -189,7 +189,7 @@
     if (!el) return;
 
     if (state === 'loading') {
-      el.className = 'text-[10px] font-mono text-dc-warning';
+      el.className = 'text-xs tabular-nums text-dc-warning';
       el.textContent = 'Syncing overview...';
       return;
     }
@@ -201,7 +201,7 @@
     }
 
     if (_lastSyncAt) {
-      el.className = 'text-[10px] font-mono text-dc-text';
+      el.className = 'text-xs tabular-nums text-dc-text';
       el.textContent = `Last sync ${_lastSyncAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`;
     }
   }
@@ -317,7 +317,6 @@
         if (s.key === 'disputes') valEl.classList.toggle('toc-attention-number', s.value > 0);
         if (s.key === 'matches') {
           valEl.classList.toggle('text-dc-success', Number(s.value || 0) > 0 && !isCompleted);
-          valEl.classList.toggle('drop-shadow-[0_0_14px_rgba(16,185,129,0.6)]', Number(s.value || 0) > 0 && !isCompleted);
         }
       }
       if (metaEl && s.detail) metaEl.textContent = s.detail;
@@ -346,8 +345,8 @@
       container.innerHTML = `
         <div class="flex flex-col items-center justify-center h-32 text-center">
           <i data-lucide="check-circle-2" class="w-8 h-8 text-dc-success mb-3"></i>
-          <p class="text-sm font-bold text-white">All Clear</p>
-          <p class="text-xs text-dc-text mt-1">No active alerts for this tournament.</p>
+          <p class="text-sm font-semibold text-dc-textBright">All Clear</p>
+          <p class="text-[13px] text-dc-text mt-1">No active alerts for this tournament.</p>
         </div>`;
       _reinitIcons();
       return;
@@ -357,18 +356,18 @@
       const sev = SEVERITY[a.severity] || SEVERITY.info;
       return `
         <div class="flex gap-3 group" data-alert-title="${_attr(a.title)}">
-          <div class="w-6 h-6 rounded-full ${sev.bg} border ${sev.border} ${sev.text} flex items-center justify-center shrink-0 mt-0.5">
+          <div class="w-6 h-6 rounded-full border flex items-center justify-center shrink-0 mt-0.5 ${sev.bg} ${sev.border} ${sev.text}">
             <i data-lucide="${sev.icon}" class="w-3.5 h-3.5"></i>
           </div>
           <div class="flex-1 min-w-0">
             <div class="flex items-start justify-between gap-2">
-              <p class="text-sm font-bold text-white">${_esc(a.title)}</p>
-              <button class="shrink-0 p-1 text-dc-text hover:text-white rounded opacity-0 group-hover:opacity-100 transition-opacity" data-click="TOC.overview.dismissAlert" data-click-args="[&quot;${_attr(a.title)}&quot;,&quot;${a.id}&quot;]" title="Dismiss">
+              <p class="text-sm font-semibold text-dc-textBright">${_esc(a.title)}</p>
+              <button class="tc-icon-btn shrink-0" data-click="TOC.overview.dismissAlert" data-click-args="[&quot;${_attr(a.title)}&quot;,&quot;${a.id}&quot;]" title="Dismiss">
                 <i data-lucide="x" class="w-3.5 h-3.5"></i>
               </button>
             </div>
-            <p class="text-[10px] text-dc-text mt-0.5 leading-relaxed">${_esc(a.description)}</p>
-            ${a.link_tab ? `<button class="mt-2 px-3 py-1.5 bg-white/5 border border-white/10 rounded text-[9px] font-bold uppercase tracking-widest ${sev.text} hover:bg-white/10 transition-colors" data-click="TOC.navigate" data-click-args="['${a.link_tab}']">${_esc(a.link_label || 'Go')} →</button>` : ''}
+            <p class="text-xs text-dc-text mt-0.5 leading-relaxed">${_esc(a.description)}</p>
+            ${a.link_tab ? `<button class="tc-btn mt-2 ${sev.text}" data-click="TOC.navigate" data-click-args="['${a.link_tab}']">${_esc(a.link_label || 'Go')} →</button>` : ''}
           </div>
         </div>`;
     }).join('');
@@ -442,7 +441,7 @@
 
     var stages = (lifecycle && lifecycle.stages) || [];
     if (stages.length === 0) {
-      container.innerHTML = '<p class="text-xs text-dc-text text-center py-6">No lifecycle data.</p>';
+      container.innerHTML = '<p class="text-[13px] text-dc-text text-center py-6">No lifecycle data.</p>';
       return;
     }
 
@@ -451,11 +450,11 @@
     container.innerHTML = `
       <div class="mb-4">
         <div class="flex items-center justify-between mb-1.5">
-          <span class="text-[10px] font-bold text-dc-text uppercase tracking-widest">Overall Progress</span>
-          <span class="text-xs font-mono font-bold text-theme">${progressPct}%</span>
+          <span class="text-xs font-medium text-dc-text">Overall Progress</span>
+          <span class="text-[13px] tabular-nums font-semibold text-theme">${progressPct}%</span>
         </div>
-        <div class="h-2 bg-dc-bg rounded-full overflow-hidden">
-          <div class="h-full bg-gradient-to-r from-theme to-dc-info rounded-full transition-all duration-700" style="width:${progressPct}%"></div>
+        <div class="h-2 bg-dc-panel rounded-full overflow-hidden">
+          <div class="h-full rounded-full transition-all duration-700" style="width:${progressPct}%"></div>
         </div>
       </div>
       <div class="space-y-2">
@@ -464,12 +463,12 @@
           var isActive = s.status === 'active';
           var isCancelled = s.status === 'cancelled';
           var iconName = isDone ? 'check-circle-2' : isActive ? 'circle-dot' : isCancelled ? 'x-circle' : 'circle';
-          var iconColor = isDone ? 'text-dc-success' : isActive ? 'text-theme' : isCancelled ? 'text-dc-danger' : 'text-dc-text/40';
-          var textColor = isDone ? 'text-dc-success' : isActive ? 'text-white font-bold' : isCancelled ? 'text-dc-danger line-through' : 'text-dc-text';
+          var iconColor = isDone ? 'text-dc-success' : isActive ? 'text-theme' : isCancelled ? 'text-dc-danger' : 'text-dc-text';
+          var textColor = isDone ? 'text-dc-success' : isActive ? 'text-dc-textBright font-semibold' : isCancelled ? 'text-dc-danger line-through' : 'text-dc-text';
           return `
             <div class="flex items-center gap-2.5 ${isActive ? 'bg-theme-surface/30 -mx-2 px-2 py-1.5 rounded-lg border border-theme-border/30' : ''}">
-              <i data-lucide="${iconName}" class="w-4 h-4 ${iconColor} shrink-0 ${isActive ? 'animate-pulse' : ''}"></i>
-              <span class="text-xs ${textColor}">${_esc(s.name)}</span>
+              <i data-lucide="${iconName}" class="w-4 h-4 shrink-0 ${iconColor} ${isActive ? 'animate-pulse' : ''}"></i>
+              <span class="text-[13px] ${textColor}">${_esc(s.name)}</span>
             </div>`;
         }).join('')}
       </div>`;
@@ -578,9 +577,9 @@
     if (filterWrap) {
       filterWrap.querySelectorAll('[data-feed-filter]').forEach(function (btn) {
         var isActive = btn.getAttribute('data-feed-filter') === _overviewFeedFilter;
-        btn.classList.toggle('bg-theme/15', isActive);
+        btn.classList.toggle('bg-theme-muted', isActive);
         btn.classList.toggle('text-theme', isActive);
-        btn.classList.toggle('border-theme/30', isActive);
+        btn.classList.toggle('border-theme/40', isActive);
         btn.classList.toggle('border-dc-border', !isActive);
         btn.classList.toggle('text-dc-text', !isActive);
       });
@@ -601,20 +600,20 @@
       var rel = created ? _timeAgo(created) : '';
       var visual = _feedVisual(entry);
       return '' +
-        '<article class="px-4 py-3 hover:bg-white/[0.02] transition-colors">' +
+        '<article class="px-4 py-3 hover:bg-dc-panel transition-colors">' +
           '<div class="flex items-start justify-between gap-3">' +
             '<div class="min-w-0">' +
               '<div class="flex items-center gap-1.5 mb-1 flex-wrap">' +
                 '<span class="text-base leading-none">' + visual.symbol + '</span>' +
-                '<span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase ' + visual.tone + '">' + _esc(visual.label) + '</span>' +
-                (entry.is_pinned ? '<span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-dc-warning/15 border border-dc-warning/25 text-dc-warning">Pinned</span>' : '') +
-                (entry.is_important ? '<span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-dc-danger/15 border border-dc-danger/25 text-dc-danger">Important</span>' : '') +
-                (entry.author ? '<span class="text-[10px] font-mono text-dc-text">' + _esc(entry.author) + '</span>' : '') +
+                '<span class="px-1.5 py-0.5 rounded text-xs font-medium ' + visual.tone + '">' + _esc(visual.label) + '</span>' +
+                (entry.is_pinned ? '<span class="px-1.5 py-0.5 rounded text-xs font-medium bg-dc-warningBg border border-dc-warning/30 text-dc-warning">Pinned</span>' : '') +
+                (entry.is_important ? '<span class="px-1.5 py-0.5 rounded text-xs font-medium bg-dc-dangerBg border border-dc-danger/30 text-dc-danger">Important</span>' : '') +
+                (entry.author ? '<span class="text-xs tabular-nums text-dc-text">' + _esc(entry.author) + '</span>' : '') +
               '</div>' +
-              '<h4 class="text-sm text-white font-bold truncate flex items-center gap-1.5"><i data-lucide="' + _esc(visual.icon) + '" class="w-3.5 h-3.5 text-theme"></i><span>' + _esc(entry.title || 'Update') + '</span></h4>' +
-              '<p class="text-xs text-dc-text mt-1 leading-relaxed">' + _esc(entry.message || '') + '</p>' +
+              '<h4 class="text-sm text-dc-textBright font-semibold truncate flex items-center gap-1.5"><i data-lucide="' + _esc(visual.icon) + '" class="w-3.5 h-3.5 text-theme"></i><span>' + _esc(entry.title || 'Update') + '</span></h4>' +
+              '<p class="text-[13px] text-dc-text mt-1 leading-relaxed">' + _esc(entry.message || '') + '</p>' +
             '</div>' +
-            (rel ? '<span class="text-[10px] font-mono text-theme bg-theme/10 border border-theme/20 rounded px-2 py-0.5 shrink-0">' + rel + '</span>' : '') +
+            (rel ? '<span class="text-xs tabular-nums text-theme bg-theme-muted border border-theme/40 rounded px-2 py-0.5 shrink-0">' + rel + '</span>' : '') +
           '</div>' +
         '</article>';
     }).join('');
@@ -654,18 +653,18 @@
       var user = e.username || 'system';
 
       return `
-        <div class="flex items-start gap-3 px-4 py-3 hover:bg-white/[0.02] transition-colors group">
+        <div class="flex items-start gap-3 px-4 py-3 hover:bg-dc-panel transition-colors group">
           <div class="w-7 h-7 rounded-full bg-dc-surface border border-dc-border flex items-center justify-center shrink-0 mt-0.5">
             <i data-lucide="${_activityIcon(e.action)}" class="w-3.5 h-3.5 text-dc-text"></i>
           </div>
           <div class="flex-1 min-w-0">
-            <p class="text-xs text-white">${_esc(desc)}</p>
+            <p class="text-[13px] text-dc-textBright">${_esc(desc)}</p>
             <div class="flex items-center gap-2 mt-1">
-              <span class="text-[10px] text-dc-text font-mono">${_esc(user)}</span>
-              ${tab ? `<span class="text-[9px] text-dc-text bg-dc-bg px-1.5 py-0.5 rounded">${_esc(tab)}</span>` : ''}
+              <span class="text-xs text-dc-text tabular-nums">${_esc(user)}</span>
+              ${tab ? `<span class="text-xs text-dc-text bg-dc-panel px-1.5 py-0.5 rounded">${_esc(tab)}</span>` : ''}
             </div>
           </div>
-          <span class="text-[10px] text-dc-text font-mono whitespace-nowrap shrink-0">${dateStr} ${timeStr}</span>
+          <span class="text-xs text-dc-text tabular-nums whitespace-nowrap shrink-0">${dateStr} ${timeStr}</span>
         </div>`;
     }).join('');
 
@@ -787,8 +786,8 @@
     if (!gp) {
       container.innerHTML = `
         <div class="flex flex-col items-center justify-center h-24 text-center">
-          <i data-lucide="layout-grid" class="w-6 h-6 text-dc-text/30 mb-2"></i>
-          <p class="text-[10px] text-dc-text font-mono">No group stage configured</p>
+          <i data-lucide="layout-grid" class="w-6 h-6 text-dc-text mb-2"></i>
+          <p class="text-xs text-dc-text tabular-nums">No group stage configured</p>
         </div>`;
       if (badge) badge.classList.add('hidden');
       _reinitIcons();
@@ -806,15 +805,15 @@
     container.innerHTML = `
       <div class="mb-3">
         <div class="flex items-center justify-between mb-1.5">
-          <span class="text-[9px] font-bold text-dc-text uppercase tracking-widest">Group Stage</span>
-          <span class="text-[9px] font-bold ${stateColor} uppercase tracking-widest">${_esc(stateLabel)}</span>
+          <span class="text-xs font-medium text-dc-text">Group Stage</span>
+          <span class="text-xs font-medium ${stateColor}">${_esc(stateLabel)}</span>
         </div>
-        <div class="h-2 bg-dc-bg rounded-full overflow-hidden">
-          <div class="h-full bg-gradient-to-r from-purple-500 to-theme rounded-full transition-all duration-700" style="width:${gp.completion_pct || 0}%"></div>
+        <div class="h-2 bg-dc-panel rounded-full overflow-hidden">
+          <div class="h-full rounded-full transition-all duration-700" style="width:${gp.completion_pct || 0}%"></div>
         </div>
         <div class="flex items-center justify-between mt-1">
-          <span class="text-[9px] font-mono text-dc-text">${gp.completed_matches || 0} / ${gp.total_matches || 0} matches</span>
-          <span class="text-[9px] font-mono text-theme font-bold">${gp.completion_pct || 0}%</span>
+          <span class="text-xs tabular-nums text-dc-text">${gp.completed_matches || 0} / ${gp.total_matches || 0} matches</span>
+          <span class="text-xs tabular-nums text-theme font-semibold">${gp.completion_pct || 0}%</span>
         </div>
       </div>
       <div class="grid grid-cols-2 gap-2">
@@ -823,18 +822,18 @@
           var gLabel = g.matches_total > 0
             ? g.matches_completed + '/' + g.matches_total
             : (g.teams || 0) + ' teams';
-          return '<div class="bg-dc-bg border border-dc-border rounded-lg p-2">' +
+          return '<div class="bg-dc-panel border border-dc-border rounded-lg p-2">' +
             '<div class="flex items-center justify-between mb-1">' +
-            '<p class="text-[9px] font-bold text-white truncate">' + _esc(g.name) + '</p>' +
-            '<span class="text-[8px] text-dc-text font-mono">' + gLabel + '</span></div>' +
+            '<p class="text-xs font-semibold text-dc-textBright truncate">' + _esc(g.name) + '</p>' +
+            '<span class="text-xs text-dc-text tabular-nums">' + gLabel + '</span></div>' +
             (g.matches_total > 0
-              ? '<div class="h-1 bg-dc-panel rounded-full overflow-hidden"><div class="h-full bg-theme rounded-full transition-all" style="width:' + gPct + '%"></div></div>'
+              ? '<div class="h-1 bg-dc-panel rounded-full overflow-hidden"><div class="h-full bg-accent rounded-full transition-all" style="width:' + gPct + '%"></div></div>'
               : '') +
           '</div>';
         }).join('')}
       </div>
       <div class="mt-2 text-center">
-        <button data-click="TOC.navigate" data-click-args="[&quot;brackets&quot;]" class="text-[9px] text-dc-text hover:text-theme transition-colors font-mono uppercase tracking-widest">
+        <button data-click="TOC.navigate" data-click-args="[&quot;brackets&quot;]" class="tc-link">
           View Groups → 
         </button>
       </div>`;
@@ -1045,12 +1044,12 @@
     if (actionBtn) {
       if (data.is_frozen) {
         actionBtn.innerHTML = '<i data-lucide="play" class="w-4 h-4" aria-hidden="true"></i><span>Resume</span>';
-        actionBtn.className = 'flex items-center gap-2 px-4 py-2 rounded-xl bg-dc-success/20 text-dc-success border border-dc-success/30 text-sm font-bold hover:bg-dc-success/30 transition-colors';
+        actionBtn.className = 'flex items-center gap-2 px-4 py-2 rounded-xl bg-dc-successBg text-dc-success border border-dc-success/30 text-sm font-semibold hover:bg-dc-successBg transition-colors';
         actionBtn.removeAttribute('aria-haspopup');
         actionBtn.setAttribute('data-click', 'TOC.overview.executeUnfreeze');
       } else {
         actionBtn.innerHTML = '<i data-lucide="shield-alert" class="w-4 h-4" aria-hidden="true"></i><span>Freeze</span>';
-        actionBtn.className = 'flex items-center gap-2 px-4 py-2 rounded-xl bg-dc-danger/20 text-dc-danger border border-dc-danger/30 text-sm font-bold hover:bg-dc-danger/30 transition-colors';
+        actionBtn.className = 'flex items-center gap-2 px-4 py-2 rounded-xl bg-dc-dangerBg text-dc-danger border border-dc-danger/30 text-sm font-semibold hover:bg-dc-dangerBg transition-colors';
         actionBtn.removeAttribute('data-click-args');
         actionBtn.setAttribute('data-click', 'TOC.overview.openFreeze');
         actionBtn.setAttribute('aria-haspopup', 'dialog');
@@ -1077,7 +1076,7 @@
     const actionBtn = $('#toc-action-btn');
     if (actionBtn) {
       actionBtn.innerHTML = '<i data-lucide="trophy" class="w-4 h-4" aria-hidden="true"></i><span>Results</span>';
-      actionBtn.className = 'flex items-center gap-2 px-4 py-2 rounded-xl bg-theme/15 text-theme border border-theme/30 text-sm font-bold hover:bg-theme/25 transition-colors';
+      actionBtn.className = 'flex items-center gap-2 px-4 py-2 rounded-xl bg-theme-muted text-theme border border-theme/40 text-sm font-semibold hover:bg-theme-muted transition-colors';
       actionBtn.removeAttribute('aria-haspopup');
       actionBtn.setAttribute('data-click', 'TOC.navigate');
       actionBtn.setAttribute('data-click-args', '["results-achievements"]');
@@ -1090,7 +1089,7 @@
     const nextAction = $('#lifecycle-next-action');
     if (nextAction && !nextAction.innerHTML.trim()) {
       nextAction.classList.remove('hidden');
-      nextAction.innerHTML = '<div class="mt-4 rounded-xl border border-amber-300/25 bg-amber-300/5 px-4 py-3"><div class="flex items-start gap-3"><div class="w-7 h-7 rounded-lg bg-amber-300/15 border border-amber-300/30 text-amber-300 flex items-center justify-center shrink-0"><i data-lucide="trophy" class="w-4 h-4"></i></div><div class="min-w-0 flex-1"><p class="text-[9px] uppercase tracking-[0.2em] text-amber-300 font-black">Next Action</p><p class="text-xs text-white mt-1 leading-relaxed">Review results, payouts, archive.</p></div><button class="shrink-0 px-3 py-1.5 rounded-lg bg-amber-300/10 border border-amber-300/30 text-[10px] font-black uppercase tracking-widest text-amber-200 hover:bg-amber-300/20 transition-colors" data-click="TOC.navigate" data-click-args="[&quot;results-achievements&quot;]">Open Results</button></div></div>';
+      nextAction.innerHTML = '<div class="mt-4 rounded-xl border border-dc-warning/30 bg-dc-warningBg px-4 py-3"><div class="flex items-start gap-3"><div class="w-7 h-7 rounded-lg bg-dc-warningBg border border-dc-warning/30 text-dc-warning flex items-center justify-center shrink-0"><i data-lucide="trophy" class="w-4 h-4"></i></div><div class="min-w-0 flex-1"><p class="text-xs text-dc-warning font-medium">Next Action</p><p class="text-[13px] text-dc-textBright mt-1 leading-relaxed">Review results, payouts, archive.</p></div><button class="tc-btn shrink-0" data-click="TOC.navigate" data-click-args="[&quot;results-achievements&quot;]">Open Results</button></div></div>';
     }
     if (typeof lucide !== 'undefined') lucide.createIcons();
   }
@@ -1173,18 +1172,18 @@
     const text = String((entry && entry.title) || '') + ' ' + String((entry && entry.message) || '');
     const t = text.toLowerCase();
     if ((entry && entry.is_important) || t.includes('urgent') || t.includes('critical')) {
-      return { symbol: '🚨', icon: 'siren', label: 'Urgent', tone: 'bg-dc-danger/10 text-dc-danger border border-dc-danger/20' };
+      return { symbol: '🚨', icon: 'siren', label: 'Urgent', tone: 'bg-dc-dangerBg text-dc-danger border border-dc-danger/30' };
     }
     if (t.includes('draw') || t.includes('schedule') || t.includes('time')) {
-      return { symbol: '🗓️', icon: 'calendar-clock', label: 'Schedule', tone: 'bg-dc-warning/10 text-dc-warning border border-dc-warning/20' };
+      return { symbol: '🗓️', icon: 'calendar-clock', label: 'Schedule', tone: 'bg-dc-warningBg text-dc-warning border border-dc-warning/30' };
     }
     if (t.includes('stream') || t.includes('live')) {
-      return { symbol: '📡', icon: 'radio', label: 'Live', tone: 'bg-dc-info/10 text-dc-info border border-dc-info/20' };
+      return { symbol: '📡', icon: 'radio', label: 'Live', tone: 'bg-dc-infoBg text-dc-info border border-dc-info/30' };
     }
     if (t.includes('result') || t.includes('winner') || t.includes('qualified')) {
-      return { symbol: '🏆', icon: 'trophy', label: 'Result', tone: 'bg-dc-success/10 text-dc-success border border-dc-success/20' };
+      return { symbol: '🏆', icon: 'trophy', label: 'Result', tone: 'bg-dc-successBg text-dc-success border border-dc-success/30' };
     }
-    return { symbol: '📣', icon: 'megaphone', label: 'Update', tone: 'bg-theme/10 text-theme border border-theme/20' };
+    return { symbol: '📣', icon: 'megaphone', label: 'Update', tone: 'bg-theme-muted text-theme border border-theme/40' };
   }
 
   function _tabLabel(tab) {
@@ -1218,10 +1217,10 @@
 
     // Map countdown types to colors
     const typeColor = {
-      registration: 'text-dc-info border-dc-info/30 bg-dc-info/5',
-      start: 'text-dc-success border-dc-success/30 bg-dc-success/5',
-      match: 'text-theme border-theme/30 bg-theme/5',
-      checkin: 'text-dc-warning border-dc-warning/30 bg-dc-warning/5',
+      registration: 'text-dc-info border-dc-info/30 bg-dc-infoBg',
+      start: 'text-dc-success border-dc-success/30 bg-dc-successBg',
+      match: 'text-theme border-theme/40 bg-theme-muted',
+      checkin: 'text-dc-warning border-dc-warning/30 bg-dc-warningBg',
     };
     const typeIcon = {
       registration: 'user-plus',
@@ -1233,7 +1232,7 @@
     // Create card for each countdown
     countdowns.forEach((cd, idx) => {
       const cardId = `cd-card-${idx}`;
-      const colorClass = typeColor[cd.type] || 'text-dc-text border-dc-border/30 bg-dc-surface/50';
+      const colorClass = typeColor[cd.type] || 'text-dc-text border-dc-border bg-dc-panel';
       const icon = typeIcon[cd.type] || 'clock';
 
       const card = document.createElement('div');
@@ -1242,8 +1241,8 @@
       card.innerHTML = `
         <i data-lucide="${icon}" class="w-4 h-4 shrink-0"></i>
         <div>
-          <div class="text-[10px] uppercase tracking-widest opacity-70">${cd.label}</div>
-          <div class="text-sm font-bold font-mono" id="cd-time-${idx}">--:--:--</div>
+          <div class="text-xs opacity-70">${cd.label}</div>
+          <div class="text-sm font-semibold tabular-nums" id="cd-time-${idx}">--:--:--</div>
         </div>`;
       container.appendChild(card);
 

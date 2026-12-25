@@ -25,9 +25,9 @@
         const el = document.getElementById(containerId);
         if (!el) return;
         el.innerHTML = Array.from({ length: rows }, () =>
-            `<div class="glass-box rounded-xl p-5 animate-pulse">
-                <div class="h-4 bg-dc-bg rounded w-3/4 mb-3"></div>
-                <div class="h-3 bg-dc-bg rounded w-1/2"></div>
+            `<div class="tc-card rounded-xl p-5 animate-pulse">
+                <div class="h-4 bg-dc-panel rounded w-3/4 mb-3"></div>
+                <div class="h-3 bg-dc-panel rounded w-1/2"></div>
             </div>`
         ).join('');
     }
@@ -37,7 +37,7 @@
         if (!el) return;
         el.innerHTML = `
             <div class="flex items-center justify-center py-12">
-                <div class="w-6 h-6 border-2 border-theme border-t-transparent rounded-full animate-spin"></div>
+                <div class="w-6 h-6 border-2 border-theme/40 border-t-transparent rounded-full animate-spin"></div>
             </div>
         `;
     }
@@ -61,9 +61,9 @@
                 el.innerHTML = `
                     <div class="flex flex-col items-center justify-center py-12 text-center">
                         <i data-lucide="alert-triangle" class="w-10 h-10 text-dc-danger mb-3"></i>
-                        <p class="text-sm font-bold text-dc-danger">Failed to load data</p>
-                        <p class="text-xs text-dc-text mt-1 mb-4">${esc(err.message || 'Something went wrong while loading this section.')}</p>
-                        <button data-click="location.reload" class="px-4 py-2 rounded-lg border border-dc-border text-dc-text text-xs hover:bg-dc-surface transition-all">
+                        <p class="text-sm font-semibold text-dc-danger">Failed to load data</p>
+                        <p class="text-[13px] text-dc-text mt-1 mb-4">${esc(err.message || 'Something went wrong while loading this section.')}</p>
+                        <button data-click="location.reload" class="tc-btn">
                             <i data-lucide="refresh-cw" class="w-3 h-3 inline mr-1"></i> Retry
                         </button>
                     </div>
@@ -97,9 +97,9 @@
 
         el.innerHTML = `
             <div class="flex flex-col items-center justify-center py-10 text-center">
-                <i data-lucide="${cfg.icon}" class="w-12 h-12 text-dc-text/20 mb-3"></i>
-                <p class="text-sm font-bold text-dc-text">${cfg.title}</p>
-                <p class="text-xs text-dc-text/60 mt-1">${cfg.desc}</p>
+                <i data-lucide="${cfg.icon}" class="w-12 h-12 text-dc-text mb-3"></i>
+                <p class="text-sm font-semibold text-dc-text">${cfg.title}</p>
+                <p class="text-[13px] text-dc-text mt-1">${cfg.desc}</p>
             </div>
         `;
         if (typeof lucide !== 'undefined') lucide.createIcons();
@@ -177,8 +177,8 @@
         const main = document.querySelector('main');
         if (main) main.setAttribute('role', 'main');
 
-        // ARIA attributes for glass-box details elements
-        document.querySelectorAll('details.glass-box').forEach(d => {
+        // ARIA attributes for tc-card details elements
+        document.querySelectorAll('details.tc-card').forEach(d => {
             d.setAttribute('role', 'region');
             const summary = d.querySelector('summary');
             if (summary) {
@@ -340,10 +340,10 @@
 
         const bar = document.createElement('div');
         bar.id = 'stale-warning';
-        bar.className = 'fixed top-0 left-0 right-0 z-[300] bg-dc-warning/90 text-dc-bg text-center py-2 text-xs font-bold';
+        bar.className = 'fixed top-0 left-0 right-0 z-[300] bg-dc-warningBg text-onaccent text-center py-2 text-[13px] font-semibold';
         bar.innerHTML = `
-            Data may be stale. <button data-click="location.reload" class="underline ml-2">Refresh now</button>
-            <button data-click="this.parentElement.remove" class="ml-4 opacity-70 hover:opacity-100">✕</button>
+            Data may be stale. <button data-click="location.reload" class="tc-link underline ml-2">Refresh now</button>
+            <button data-click="this.parentElement.remove" class="tc-link ml-4">✕</button>
         `;
         document.body.prepend(bar);
     }

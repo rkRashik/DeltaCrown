@@ -27,18 +27,18 @@
   }
 
   const severityConfig = {
-    critical: { label: 'Critical', cls: 'bg-dc-danger text-white', order: 0 },
-    high:     { label: 'High',     cls: 'bg-dc-danger/30 text-dc-danger border border-dc-danger/40', order: 1 },
-    medium:   { label: 'Medium',   cls: 'bg-dc-warning/20 text-dc-warning border border-dc-warning/30', order: 2 },
+    critical: { label: 'Critical', cls: 'bg-dc-dangerBg text-dc-danger', order: 0 },
+    high:     { label: 'High',     cls: 'bg-dc-dangerBg text-dc-danger border border-dc-danger/30', order: 1 },
+    medium:   { label: 'Medium',   cls: 'bg-dc-warningBg text-dc-warning border border-dc-warning/30', order: 2 },
     low:      { label: 'Low',      cls: 'bg-dc-text/10 text-dc-text border border-dc-border', order: 3 },
   };
 
   const statusConfig = {
-    open:                    { label: 'Open',        cls: 'bg-dc-danger/20 text-dc-danger border-dc-danger/30' },
-    under_review:            { label: 'Reviewing',   cls: 'bg-dc-warning/20 text-dc-warning border-dc-warning/30' },
-    escalated:               { label: 'Escalated',   cls: 'bg-purple-500/20 text-purple-400 border-purple-500/30' },
-    resolved_for_submitter:  { label: 'Resolved',    cls: 'bg-dc-success/20 text-dc-success border-dc-success/30' },
-    resolved_for_opponent:   { label: 'Resolved',    cls: 'bg-dc-success/20 text-dc-success border-dc-success/30' },
+    open:                    { label: 'Open',        cls: 'bg-dc-dangerBg text-dc-danger border-dc-danger/30' },
+    under_review:            { label: 'Reviewing',   cls: 'bg-dc-warningBg text-dc-warning border-dc-warning/30' },
+    escalated:               { label: 'Escalated',   cls: 'bg-theme-muted text-theme border-dc-border' },
+    resolved_for_submitter:  { label: 'Resolved',    cls: 'bg-dc-successBg text-dc-success border-dc-success/30' },
+    resolved_for_opponent:   { label: 'Resolved',    cls: 'bg-dc-successBg text-dc-success border-dc-success/30' },
     cancelled:               { label: 'Cancelled',   cls: 'bg-dc-text/10 text-dc-text border-dc-border' },
   };
 
@@ -147,7 +147,7 @@
     const navBtn = document.querySelector('[data-tab="disputes"]');
     if (navBtn && !badge && count > 0) {
       const b = document.createElement('span');
-      b.className = 'dispute-badge absolute -top-1 -right-1 w-4 h-4 bg-dc-danger text-white text-[8px] font-bold rounded-full flex items-center justify-center';
+      b.className = 'dispute-badge absolute -top-1 -right-1 w-4 h-4 bg-dc-dangerBg text-dc-danger text-xs font-semibold rounded-full flex items-center justify-center';
       b.textContent = count;
       navBtn.style.position = 'relative';
       navBtn.appendChild(b);
@@ -189,28 +189,28 @@
       const safeDesc = escHtml(d.description?.substring(0, 120) || '');
       const safeAssigned = d.resolved_by_user_id ? escHtml(d.resolved_by_user_id) : '';
       const sourceBadge = d.source_type === 'hub_support'
-        ? '<span class="text-[8px] uppercase tracking-wider text-dc-info bg-dc-info/20 border border-dc-info/30 px-1.5 py-0.5 rounded-full">Hub Ticket</span>'
+        ? '<span class="text-xs text-dc-info bg-dc-infoBg border border-dc-info/30 px-1.5 py-0.5 rounded-full">Hub Ticket</span>'
         : '';
       return `
-        <div class="p-4 hover:bg-white/[0.02] transition-colors cursor-pointer flex items-start gap-4" data-click="TOC.disputes.openDetail" data-click-args="['${safeUiId}']">
+        <div class="p-4 hover:bg-dc-panel transition-colors cursor-pointer flex items-start gap-4" data-click="TOC.disputes.openDetail" data-click-args="['${safeUiId}']">
           <div class="flex-shrink-0 mt-1">
-            <span class="text-[8px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${sev.cls}">${sev.label}</span>
+            <span class="text-xs font-medium px-2 py-0.5 rounded-full ${sev.cls}">${sev.label}</span>
           </div>
           <div class="flex-1 min-w-0">
             <div class="flex items-center gap-2 mb-1">
-              <span class="text-xs font-bold text-white">Dispute #${escHtml(d.id)}</span>
-              <span class="text-[8px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${st.cls}">${st.label}</span>
+              <span class="text-[13px] font-semibold text-dc-textBright">Dispute #${escHtml(d.id)}</span>
+              <span class="text-xs font-medium px-2 py-0.5 rounded-full border ${st.cls}">${st.label}</span>
               ${sourceBadge}
-              ${d.match_id ? `<span class="text-[9px] text-dc-text font-mono">Match #${safeMatchId}</span>` : ''}
+              ${d.match_id ? `<span class="text-xs text-dc-text tabular-nums">Match #${safeMatchId}</span>` : ''}
             </div>
-            <p class="text-[10px] text-dc-text truncate">${safeReason}: ${safeDesc}${d.description?.length > 120 ? '...' : ''}</p>
-            <div class="flex items-center gap-3 mt-1 text-[9px] text-dc-text/60">
+            <p class="text-xs text-dc-text truncate">${safeReason}: ${safeDesc}${d.description?.length > 120 ? '...' : ''}</p>
+            <div class="flex items-center gap-3 mt-1 text-xs text-dc-text">
               <span>${escHtml(timeAgo)}</span>
               ${d.resolved_by_user_id ? `<span>Assigned: #${safeAssigned}</span>` : ''}
             </div>
           </div>
           <div class="flex-shrink-0">
-            <i data-lucide="chevron-right" class="w-4 h-4 text-dc-text/30"></i>
+            <i data-lucide="chevron-right" class="w-4 h-4 text-dc-text"></i>
           </div>
         </div>`;
     }).join('');
@@ -241,44 +241,44 @@
         : '';
       const matchText = d.match_id ? `#${d.match_id}` : (d.match_ref || 'N/A');
       const sourceHint = d.source_type === 'hub_support'
-        ? `<div class="text-[9px] font-bold uppercase tracking-widest text-dc-info">Source: HUB Support Ticket</div>`
+        ? `<div class="text-xs font-medium text-dc-info">Source: HUB Support Ticket</div>`
         : '';
 
       const html = `
         <div class="p-6 space-y-4 max-h-[80vh] overflow-y-auto">
           <div class="flex items-center justify-between">
-            <h3 class="font-display font-black text-lg text-white">Dispute #${d.id}</h3>
+            <h3 class="font-semibold text-lg text-dc-textBright">Dispute #${d.id}</h3>
             <div class="flex items-center gap-2">
-              <span class="text-[8px] font-bold uppercase px-2 py-0.5 rounded-full ${sev.cls}">${sev.label}</span>
-              <span class="text-[8px] font-bold uppercase px-2 py-0.5 rounded-full border ${st.cls}">${st.label}</span>
+              <span class="text-xs font-medium px-2 py-0.5 rounded-full ${sev.cls}">${sev.label}</span>
+              <span class="text-xs font-medium px-2 py-0.5 rounded-full border ${st.cls}">${st.label}</span>
             </div>
           </div>
 
-          <div class="space-y-2 text-[10px]">
+          <div class="space-y-2 text-xs">
             <div class="flex justify-between text-dc-text"><span>Reason</span><span class="text-dc-textBright">${escHtml(d.reason_display)}</span></div>
-            <div class="flex justify-between text-dc-text"><span>Match</span><span class="text-dc-textBright font-mono">${escHtml(matchText)}</span></div>
+            <div class="flex justify-between text-dc-text"><span>Match</span><span class="text-dc-textBright tabular-nums">${escHtml(matchText)}</span></div>
             <div class="flex justify-between text-dc-text"><span>Opened By</span><span class="text-dc-textBright">${escHtml(openedByText)}</span></div>
             ${teamText ? `<div class="flex justify-between text-dc-text"><span>Team</span><span class="text-dc-textBright">${escHtml(teamText)}</span></div>` : ''}
-            <div class="flex justify-between text-dc-text"><span>Opened</span><span class="text-dc-textBright font-mono">${escHtml(d.opened_at ? new Date(d.opened_at).toLocaleString() : '—')}</span></div>
+            <div class="flex justify-between text-dc-text"><span>Opened</span><span class="text-dc-textBright tabular-nums">${escHtml(d.opened_at ? new Date(d.opened_at).toLocaleString() : '—')}</span></div>
             ${resolvedByText !== '—' ? `<div class="flex justify-between text-dc-text"><span>Resolved By</span><span class="text-dc-textBright">${escHtml(resolvedByText)}</span></div>` : ''}
-            ${d.resolved_at ? `<div class="flex justify-between text-dc-text"><span>Resolved</span><span class="text-dc-textBright font-mono">${escHtml(new Date(d.resolved_at).toLocaleString())}</span></div>` : ''}
+            ${d.resolved_at ? `<div class="flex justify-between text-dc-text"><span>Resolved</span><span class="text-dc-textBright tabular-nums">${escHtml(new Date(d.resolved_at).toLocaleString())}</span></div>` : ''}
           </div>
 
-          <div class="bg-dc-bg border border-dc-border rounded-lg p-3">
-            <p class="text-[9px] font-bold text-dc-text uppercase tracking-widest mb-1">Description</p>
+          <div class="bg-dc-panel border border-dc-border rounded-lg p-3">
+            <p class="text-xs font-medium text-dc-text mb-1">Description</p>
             ${sourceHint}
-            <p class="text-xs text-dc-textBright leading-relaxed">${escHtml(d.description || 'No description provided.')}</p>
+            <p class="text-[13px] text-dc-textBright leading-relaxed">${escHtml(d.description || 'No description provided.')}</p>
           </div>
 
           ${d.resolution_notes ? `
-          <div class="bg-dc-bg border border-dc-border rounded-lg p-3">
-            <p class="text-[9px] font-bold text-dc-text uppercase tracking-widest mb-1">Resolution Notes</p>
-            <p class="text-xs text-dc-textBright leading-relaxed">${escHtml(d.resolution_notes)}</p>
+          <div class="bg-dc-panel border border-dc-border rounded-lg p-3">
+            <p class="text-xs font-medium text-dc-text mb-1">Resolution Notes</p>
+            <p class="text-[13px] text-dc-textBright leading-relaxed">${escHtml(d.resolution_notes)}</p>
           </div>` : ''}
 
           ${d.evidence?.length ? `
           <div>
-            <p class="text-[9px] font-bold text-dc-text uppercase tracking-widest mb-2">Evidence (${d.evidence.length})</p>
+            <p class="text-xs font-medium text-dc-text mb-2">Evidence (${d.evidence.length})</p>
             <div class="space-y-2">
               ${d.evidence.map(e => {
                 const evidenceUrl = safeUrl(e.url);
@@ -286,22 +286,22 @@
                 const safeEvidenceTextUrl = escHtml(e.url || '');
                 if (!evidenceUrl) {
                   return `
-                <div class="flex items-center gap-2 bg-dc-bg border border-dc-border rounded-lg p-2">
+                <div class="flex items-center gap-2 bg-dc-panel border border-dc-border rounded-lg p-2">
                   <i data-lucide="${e.evidence_type === 'video' ? 'video' : 'image'}" class="w-4 h-4 text-theme flex-shrink-0"></i>
                   <div class="flex-1 min-w-0">
-                    <p class="text-[10px] text-dc-textBright truncate">${safeEvidenceTitle}</p>
-                    <p class="text-[9px] text-dc-text/60 truncate">${safeEvidenceTextUrl || 'Invalid evidence URL'}</p>
+                    <p class="text-xs text-dc-textBright truncate">${safeEvidenceTitle}</p>
+                    <p class="text-xs text-dc-text truncate">${safeEvidenceTextUrl || 'Invalid evidence URL'}</p>
                   </div>
                 </div>`;
                 }
                 return `
-                <a href="${escHtml(evidenceUrl)}" target="_blank" rel="noopener noreferrer" class="flex items-center gap-2 bg-dc-bg border border-dc-border rounded-lg p-2 hover:border-dc-borderLight transition-colors">
+                <a href="${escHtml(evidenceUrl)}" target="_blank" rel="noopener noreferrer" class="tc-icon-btn">
                   <i data-lucide="${e.evidence_type === 'video' ? 'video' : 'image'}" class="w-4 h-4 text-theme flex-shrink-0"></i>
                   <div class="flex-1 min-w-0">
-                    <p class="text-[10px] text-dc-textBright truncate">${safeEvidenceTitle}</p>
-                    <p class="text-[9px] text-dc-text/60 truncate">${safeEvidenceTextUrl}</p>
+                    <p class="text-xs text-dc-textBright truncate">${safeEvidenceTitle}</p>
+                    <p class="text-xs text-dc-text truncate">${safeEvidenceTextUrl}</p>
                   </div>
-                  <i data-lucide="external-link" class="w-3 h-3 text-dc-text/30 flex-shrink-0"></i>
+                  <i data-lucide="external-link" class="w-3 h-3 text-dc-text flex-shrink-0"></i>
                 </a>`;
               }).join('')}
             </div>
@@ -309,14 +309,14 @@
 
           ${isOpen ? `
           <div class="border-t border-dc-border pt-4 space-y-3">
-            <p class="text-[9px] font-bold text-dc-text uppercase tracking-widest">Actions</p>
+            <p class="text-xs font-medium text-dc-text">Actions</p>
             <div class="grid grid-cols-2 gap-2">
-              <button data-click="TOC.disputes.openResolveForm" data-click-args="[${d.id}, '${sourceType}']" data-cap-require="resolve_disputes" class="py-2.5 bg-dc-success/20 border border-dc-success/30 text-dc-success text-[10px] font-bold uppercase rounded-lg hover:bg-dc-success/30">Resolve</button>
-              <button data-click="TOC.disputes.escalate" data-click-args="[${d.id}, '${sourceType}']" data-cap-require="resolve_disputes" class="py-2.5 bg-purple-500/20 border border-purple-500/30 text-purple-400 text-[10px] font-bold uppercase rounded-lg hover:bg-purple-500/30">Escalate</button>
+              <button data-click="TOC.disputes.openResolveForm" data-click-args="[${d.id}, '${sourceType}']" data-cap-require="resolve_disputes" class="tc-btn">Resolve</button>
+              <button data-click="TOC.disputes.escalate" data-click-args="[${d.id}, '${sourceType}']" data-cap-require="resolve_disputes" class="tc-btn">Escalate</button>
             </div>
             <div class="flex gap-2">
-              <input id="assign-staff-id" type="number" placeholder="Staff User ID" class="flex-1 bg-dc-bg border border-dc-border rounded-lg px-3 py-2 text-white text-xs focus:border-theme outline-none">
-              <button data-click="TOC.disputes.assign" data-click-args="[${d.id}, '${sourceType}']" data-cap-require="resolve_disputes" class="px-4 py-2 bg-dc-panel border border-dc-border text-dc-textBright text-[10px] font-bold uppercase rounded-lg hover:bg-white/5">Assign</button>
+              <input id="assign-staff-id" type="number" placeholder="Staff User ID" class="tc-input flex-1">
+              <button data-click="TOC.disputes.assign" data-click-args="[${d.id}, '${sourceType}']" data-cap-require="resolve_disputes" class="tc-btn">Assign</button>
             </div>
           </div>` : ''}
         </div>`;
@@ -332,20 +332,20 @@
     const source = normalizeSourceType(sourceType);
     const html = `
       <div class="p-6 space-y-4">
-        <h3 class="font-display font-black text-lg text-white">Resolve Dispute #${id}</h3>
+        <h3 class="font-semibold text-lg text-dc-textBright">Resolve Dispute #${id}</h3>
         <div>
-          <label class="text-[9px] font-bold text-dc-text uppercase tracking-widest block mb-1">Ruling</label>
-          <select id="resolve-ruling" class="w-full bg-dc-bg border border-dc-border rounded-lg px-3 py-2 text-white text-xs focus:border-theme outline-none">
+          <label class="text-xs font-medium text-dc-text block mb-1">Ruling</label>
+          <select id="resolve-ruling" class="tc-input w-full">
             <option value="submitter_wins">Submitter Wins</option>
             <option value="opponent_wins">Opponent Wins</option>
             <option value="cancelled">Cancel Dispute</option>
           </select>
         </div>
         <div>
-          <label class="text-[9px] font-bold text-dc-text uppercase tracking-widest block mb-1">Resolution Notes</label>
-          <textarea id="resolve-notes" rows="3" class="w-full bg-dc-bg border border-dc-border rounded-lg px-3 py-2 text-white text-xs focus:border-theme outline-none resize-none" placeholder="Explain your ruling..."></textarea>
+          <label class="text-xs font-medium text-dc-text block mb-1">Resolution Notes</label>
+          <textarea id="resolve-notes" rows="3" class="tc-input w-full resize-none" placeholder="Explain your ruling..."></textarea>
         </div>
-        <button data-click="TOC.disputes.confirmResolve" data-click-args="[${id}, '${source}']" data-cap-require="resolve_disputes" class="w-full py-2.5 bg-dc-success text-dc-bg text-xs font-black uppercase tracking-widest rounded-lg hover:opacity-90 transition-opacity">Issue Ruling</button>
+        <button data-click="TOC.disputes.confirmResolve" data-click-args="[${id}, '${source}']" data-cap-require="resolve_disputes" class="tc-btn w-full">Issue Ruling</button>
       </div>`;
     showOverlay('resolve-overlay', html);
   }
@@ -372,17 +372,17 @@
     showOverlay('escalate-overlay', `
       <div class="p-5 space-y-4">
         <div class="flex items-center justify-between">
-          <h3 class="font-display font-black text-base text-white">Escalate Dispute</h3>
-          <button data-click="TOC.disputes.closeOverlay" data-click-args="[&quot;escalate-overlay&quot;]" class="text-dc-text hover:text-white transition"><i data-lucide="x" class="w-4 h-4"></i></button>
+          <h3 class="font-semibold text-base text-dc-textBright">Escalate Dispute</h3>
+          <button data-click="TOC.disputes.closeOverlay" data-click-args="[&quot;escalate-overlay&quot;]" class="tc-link"><i data-lucide="x" class="w-4 h-4"></i></button>
         </div>
-        <p class="text-xs text-dc-text">Escalating will flag this dispute for senior staff review.</p>
+        <p class="text-[13px] text-dc-text">Escalating will flag this dispute for senior staff review.</p>
         <div>
-          <label class="block text-[10px] text-dc-text uppercase tracking-widest mb-1">Reason <span class="normal-case text-dc-text/50">(optional)</span></label>
-          <textarea id="escalate-reason" rows="3" class="w-full bg-dc-bg border border-dc-border/60 rounded-lg px-3 py-2 text-white text-xs focus:border-dc-warning/60 focus:outline-none resize-none placeholder-dc-text/40" placeholder="Describe why this needs escalation..."></textarea>
+          <label class="block text-xs text-dc-text mb-1">Reason <span class="normal-case text-dc-text">(optional)</span></label>
+          <textarea id="escalate-reason" rows="3" class="tc-input w-full resize-none" placeholder="Describe why this needs escalation..."></textarea>
         </div>
         <div class="flex gap-3">
-          <button data-click="TOC.disputes._confirmEscalate" data-click-args="['${id}', '${source}']" class="flex-1 bg-dc-warning hover:opacity-90 text-dc-bg text-xs font-black uppercase tracking-widest py-2 rounded-lg transition">Escalate</button>
-          <button data-click="TOC.disputes.closeOverlay" data-click-args="[&quot;escalate-overlay&quot;]" class="text-dc-text text-xs py-2 px-4 hover:text-white transition">Cancel</button>
+          <button data-click="TOC.disputes._confirmEscalate" data-click-args="['${id}', '${source}']" class="tc-btn flex-1">Escalate</button>
+          <button data-click="TOC.disputes.closeOverlay" data-click-args="[&quot;escalate-overlay&quot;]" class="tc-btn">Cancel</button>
         </div>
       </div>`);
   }
@@ -437,9 +437,9 @@
     modal.id = id;
     modal.className = 'fixed inset-0 z-[110] flex items-center justify-center';
     modal.innerHTML = `
-      <div class="absolute inset-0 bg-black/80 backdrop-blur-md" data-click="TOC.disputes.closeOverlay" data-click-args="['${id}']"></div>
-      <div class="bg-dc-surface border border-dc-borderLight shadow-[0_20px_60px_rgba(0,0,0,0.8)] rounded-xl w-full max-w-lg relative z-10 overflow-hidden">
-        <div class="h-1 w-full bg-theme"></div>
+      <div class="absolute inset-0 bg-scrim" data-click="TOC.disputes.closeOverlay" data-click-args="['${id}']"></div>
+      <div class="bg-dc-surface border border-dc-border rounded-xl w-full max-w-lg relative z-10 overflow-hidden">
+        <div class="h-1 w-full bg-accent"></div>
         ${innerHtml}
       </div>`;
     document.body.appendChild(modal);

@@ -48,11 +48,11 @@
   }
 
   const statusColors = {
-    pending:   'bg-dc-warning/10 text-dc-warning border-dc-warning/20',
-    submitted: 'bg-dc-info/10 text-dc-info border-dc-info/20',
-    verified:  'bg-dc-success/10 text-dc-success border-dc-success/20',
-    rejected:  'bg-dc-danger/10 text-dc-danger border-dc-danger/20',
-    refunded:  'bg-purple-500/10 text-purple-400 border-purple-500/20',
+    pending:   'bg-dc-warningBg text-dc-warning border-dc-warning/30',
+    submitted: 'bg-dc-infoBg text-dc-info border-dc-info/30',
+    verified:  'bg-dc-successBg text-dc-success border-dc-success/30',
+    rejected:  'bg-dc-dangerBg text-dc-danger border-dc-danger/30',
+    refunded:  'bg-theme-muted text-theme border-dc-border',
     waived:    'bg-dc-text/10 text-dc-text border-dc-text/20',
     expired:   'bg-dc-text/10 text-dc-text border-dc-text/20',
   };
@@ -64,12 +64,12 @@
 
   function badge(status) {
     const c = statusColors[status] || statusColors.pending;
-    return `<span class="inline-flex items-center px-2 py-0.5 rounded border text-[9px] font-bold uppercase tracking-widest ${c}">${status}</span>`;
+    return `<span class="inline-flex items-center px-2 py-0.5 rounded border text-xs font-medium ${c}">${status}</span>`;
   }
 
   function money(amount, currency) {
     const c = currency || 'BDT';
-    return `<span class="font-mono text-dc-textBright">৳${Number(amount || 0).toLocaleString()}</span>`;
+    return `<span class="tabular-nums text-dc-textBright">৳${Number(amount || 0).toLocaleString()}</span>`;
   }
 
   function fmtDate(iso) {
@@ -84,14 +84,14 @@
 
   /* ─── S5: Inline proof thumbnail helper ────────────────────── */
   function proofThumb(url) {
-    if (!url) return `<span class="text-[10px] text-dc-text/40">—</span>`;
+    if (!url) return `<span class="text-xs text-dc-text">—</span>`;
     const isPdf = url.toLowerCase().endsWith('.pdf');
     if (isPdf) {
-      return `<button data-click="TOC.payments.viewProof" data-click-args="['${url}']" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-dc-info/10 border border-dc-info/20 text-dc-info hover:bg-dc-info/20 transition-colors" title="View PDF proof">
-        <i data-lucide="file-text" class="w-3 h-3"></i><span class="text-[9px] font-bold">PDF</span>
+      return `<button data-click="TOC.payments.viewProof" data-click-args="['${url}']" class="tc-btn" title="View PDF proof">
+        <i data-lucide="file-text" class="w-3 h-3"></i><span class="text-xs font-semibold">PDF</span>
       </button>`;
     }
-    return `<button data-click="TOC.payments.viewProof" data-click-args="['${url}']" class="group/proof relative" title="Click to enlarge">
+    return `<button data-click="TOC.payments.viewProof" data-click-args="['${url}']" class="tc-link group/proof" title="Click to enlarge">
       <img src="${url}" alt="Proof" class="w-10 h-10 object-cover rounded border border-dc-border group-hover/proof:border-theme transition-colors" loading="lazy" data-fallback-text="err">
     </button>`;
   }
@@ -102,16 +102,16 @@
       const overlay = document.createElement('div');
       overlay.className = 'fixed inset-0 z-[120] flex items-center justify-center';
       overlay.innerHTML = `
-        <div class="absolute inset-0 bg-black/80 backdrop-blur-md" data-dismiss></div>
-        <div class="bg-dc-surface border border-dc-borderLight shadow-[0_20px_60px_rgba(0,0,0,0.8)] rounded-xl w-full max-w-md relative z-10 overflow-hidden">
+        <div class="absolute inset-0 bg-scrim" data-dismiss></div>
+        <div class="bg-dc-surface border border-dc-border rounded-xl w-full max-w-md relative z-10 overflow-hidden">
           <div class="h-1 w-full bg-dc-danger"></div>
           <div class="p-6">
-            <h3 class="font-display font-black text-lg text-white mb-1">Reject Payment</h3>
-            <p class="text-xs text-dc-text mb-4">Provide a reason for rejection. The participant will be notified.</p>
-            <textarea id="reject-reason-input" rows="3" class="w-full bg-dc-bg border border-dc-border rounded-lg px-3 py-2 text-white text-xs focus:border-dc-danger focus:ring-1 focus:ring-dc-danger/40 outline-none resize-none placeholder-dc-text/50" placeholder="e.g. Blurry screenshot, wrong amount, duplicate submission…" autofocus></textarea>
+            <h3 class="font-semibold text-lg text-dc-textBright mb-1">Reject Payment</h3>
+            <p class="text-[13px] text-dc-text mb-4">Provide a reason for rejection. The participant will be notified.</p>
+            <textarea id="reject-reason-input" rows="3" class="tc-input w-full resize-none" placeholder="e.g. Blurry screenshot, wrong amount, duplicate submission…" autofocus></textarea>
             <div class="flex items-center justify-end gap-2 mt-4">
-              <button data-dismiss class="px-4 py-2 text-xs font-bold text-dc-text hover:text-white transition-colors">Cancel</button>
-              <button id="reject-confirm-btn" class="px-4 py-2 bg-dc-danger/20 text-dc-danger border border-dc-danger/30 text-xs font-black uppercase tracking-widest rounded-lg hover:bg-dc-danger/30 transition-colors">Reject</button>
+              <button data-dismiss class="tc-btn">Cancel</button>
+              <button id="reject-confirm-btn" class="tc-btn is-danger">Reject</button>
             </div>
           </div>
         </div>`;
@@ -182,15 +182,15 @@
     ];
 
     container.innerHTML = cards.map(c => `
-      <div class="glass-box rounded-xl p-5 hover:border-dc-borderLight transition-colors group">
+      <div class="tc-card rounded-xl p-5 hover:border-dc-border transition-colors group">
         <div class="flex items-start justify-between mb-4">
-          <p class="text-[9px] font-bold text-dc-text uppercase tracking-widest">${c.label}</p>
-          <div class="w-9 h-9 bg-dc-bg border border-dc-border rounded-xl flex items-center justify-center group-hover:border-dc-borderLight transition-colors">
+          <p class="text-xs font-medium text-dc-text">${c.label}</p>
+          <div class="w-9 h-9 bg-dc-panel border border-dc-border rounded-xl flex items-center justify-center group-hover:border-dc-border transition-colors">
             <i data-lucide="${c.icon}" class="w-4 h-4 ${c.color}"></i>
           </div>
         </div>
-        <p class="font-mono font-black text-2xl text-white mb-1">৳${Number(c.value || 0).toLocaleString()}</p>
-        <p class="text-[10px] text-dc-text font-mono">${c.count || 0} payment${(c.count||0) === 1 ? '' : 's'}</p>
+        <p class="tabular-nums font-semibold text-2xl text-dc-textBright mb-1">৳${Number(c.value || 0).toLocaleString()}</p>
+        <p class="text-xs text-dc-text tabular-nums">${c.count || 0} payment${(c.count||0) === 1 ? '' : 's'}</p>
       </div>
     `).join('');
 
@@ -233,32 +233,32 @@
       const isCheckable = ['pending', 'submitted'].includes(p.status);
       const checked = selectedIds.has(p.id) ? 'checked' : '';
       return `
-        <tr class="border-b border-dc-border/50 hover:bg-white/[0.015] transition-all group" data-id="${p.id}" data-status="${p.status}">
+        <tr class="border-b border-dc-border hover:bg-dc-panel transition-all group" data-id="${p.id}" data-status="${p.status}">
           <td class="px-3 py-3">
-            ${isCheckable ? `<input type="checkbox" class="toc-checkbox pay-row-cb" data-id="${p.id}" ${checked} data-click="TOC.payments.toggleRow" data-click-args="['${p.id}', this]">` : ''}
+            ${isCheckable ? `<input type="checkbox" class="tc-check pay-row-cb" data-id="${p.id}" ${checked} data-click="TOC.payments.toggleRow" data-click-args="['${p.id}', this]">` : ''}
           </td>
           <td class="px-3 py-3">
-            <p class="text-dc-textBright font-semibold text-xs leading-tight">${esc(p.participant_name || 'Unknown')}</p>
-            <p class="text-[10px] text-dc-text font-mono mt-0.5">${esc(p.team_name || '')}</p>
+            <p class="text-dc-textBright font-semibold text-[13px] leading-tight">${esc(p.participant_name || 'Unknown')}</p>
+            <p class="text-xs text-dc-text tabular-nums mt-0.5">${esc(p.team_name || '')}</p>
           </td>
-          <td class="px-3 py-3 text-right font-mono text-dc-textBright font-bold">${money(p.amount, p.currency)}</td>
+          <td class="px-3 py-3 text-right tabular-nums text-dc-textBright font-semibold">${money(p.amount, p.currency)}</td>
           <td class="px-3 py-3">
-            <span class="text-[10px] font-bold uppercase text-dc-text">${(p.method || '—').replace('_', ' ')}</span>
+            <span class="text-xs font-medium text-dc-text">${(p.method || '—').replace('_', ' ')}</span>
           </td>
           <td class="px-3 py-3">
-            <span class="text-[10px] font-mono text-dc-text">${p.transaction_id || '—'}</span>
+            <span class="text-xs tabular-nums text-dc-text">${p.transaction_id || '—'}</span>
           </td>
           <td class="px-3 py-3">${badge(p.status)}</td>
           <td class="px-3 py-3 text-center">${proofThumb(p.proof_url)}</td>
-          <td class="px-3 py-3 text-[10px] text-dc-text font-mono">${fmtDate(p.submitted_at)}</td>
+          <td class="px-3 py-3 text-xs text-dc-text tabular-nums">${fmtDate(p.submitted_at)}</td>
           <td class="px-3 py-3 text-right">
             <div class="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
               ${p.status === 'submitted' || p.status === 'pending' ? `
-                <button data-click="TOC.payments.verify" data-click-args="['${p.id}']" title="Verify" data-cap-require="approve_payments" class="w-7 h-7 rounded-lg bg-dc-success/10 text-dc-success border border-dc-success/20 flex items-center justify-center hover:bg-dc-success/20 transition-colors"><i data-lucide="check" class="w-3 h-3"></i></button>
-                <button data-click="TOC.payments.reject" data-click-args="['${p.id}']" title="Reject" data-cap-require="approve_payments" class="w-7 h-7 rounded-lg bg-dc-danger/10 text-dc-danger border border-dc-danger/20 flex items-center justify-center hover:bg-dc-danger/20 transition-colors"><i data-lucide="x" class="w-3 h-3"></i></button>
+                <button data-click="TOC.payments.verify" data-click-args="['${p.id}']" title="Verify" data-cap-require="approve_payments" class="tc-icon-btn"><i data-lucide="check" class="w-3 h-3"></i></button>
+                <button data-click="TOC.payments.reject" data-click-args="['${p.id}']" title="Reject" data-cap-require="approve_payments" class="tc-icon-btn is-danger"><i data-lucide="x" class="w-3 h-3"></i></button>
               ` : ''}
               ${p.status === 'verified' ? `
-                <button data-click="TOC.payments.openRefund" data-click-args="[&quot;${p.id}&quot;,&quot;${esc((p.participant_name||'').replace(/"/g,'&quot;'))}&quot;,&quot;${p.amount}&quot;]" title="Refund" data-cap-require="approve_payments" class="w-7 h-7 rounded-lg bg-purple-500/10 text-purple-400 border border-purple-500/20 flex items-center justify-center hover:bg-purple-500/20 transition-colors"><i data-lucide="undo-2" class="w-3 h-3"></i></button>
+                <button data-click="TOC.payments.openRefund" data-click-args="[&quot;${p.id}&quot;,&quot;${esc((p.participant_name||'').replace(/"/g,'&quot;'))}&quot;,&quot;${p.amount}&quot;]" title="Refund" data-cap-require="approve_payments" class="tc-icon-btn"><i data-lucide="undo-2" class="w-3 h-3"></i></button>
               ` : ''}
             </div>
           </td>
@@ -284,14 +284,14 @@
 
     let html = '';
     if (currentPage > 1) {
-      html += `<button data-click="TOC.payments.goPage" data-click-args="[${currentPage - 1}]" class="w-7 h-7 rounded bg-dc-panel border border-dc-border text-dc-text hover:text-white flex items-center justify-center"><i data-lucide="chevron-left" class="w-3 h-3"></i></button>`;
+      html += `<button data-click="TOC.payments.goPage" data-click-args="[${currentPage - 1}]" class="tc-icon-btn"><i data-lucide="chevron-left" class="w-3 h-3"></i></button>`;
     }
     for (let i = 1; i <= pages && i <= 5; i++) {
-      const active = i === currentPage ? 'bg-theme/10 text-theme border-theme/20' : 'bg-dc-panel text-dc-text border-dc-border hover:text-white';
-      html += `<button data-click="TOC.payments.goPage" data-click-args="[${i}]" class="w-7 h-7 rounded border text-[10px] font-bold flex items-center justify-center ${active}">${i}</button>`;
+      const active = i === currentPage ? 'bg-theme-muted text-theme border-theme/40' : 'bg-dc-panel text-dc-text border-dc-border hover:text-dc-textBright';
+      html += `<button data-click="TOC.payments.goPage" data-click-args="[${i}]" class="tc-icon-btn ${active}">${i}</button>`;
     }
     if (currentPage < pages) {
-      html += `<button data-click="TOC.payments.goPage" data-click-args="[${currentPage + 1}]" class="w-7 h-7 rounded bg-dc-panel border border-dc-border text-dc-text hover:text-white flex items-center justify-center"><i data-lucide="chevron-right" class="w-3 h-3"></i></button>`;
+      html += `<button data-click="TOC.payments.goPage" data-click-args="[${currentPage + 1}]" class="tc-icon-btn"><i data-lucide="chevron-right" class="w-3 h-3"></i></button>`;
     }
     controls.innerHTML = html;
     if (typeof lucide !== 'undefined') lucide.createIcons();
@@ -462,13 +462,13 @@
   function viewProof(url) {
     // Open in a new lightbox overlay
     const overlay = document.createElement('div');
-    overlay.className = 'fixed inset-0 z-[120] flex items-center justify-center bg-black/90 backdrop-blur-md cursor-pointer';
+    overlay.className = 'fixed inset-0 z-[120] flex items-center justify-center bg-scrim cursor-pointer';
     overlay.onclick = () => overlay.remove();
 
     if (url.toLowerCase().endsWith('.pdf')) {
-      overlay.innerHTML = `<iframe src="${url}" class="w-[90vw] h-[90vh] rounded-xl border border-dc-borderLight"></iframe>`;
+      overlay.innerHTML = `<iframe src="${url}" class="w-[90vw] h-[90vh] rounded-xl border border-dc-border"></iframe>`;
     } else {
-      overlay.innerHTML = `<img src="${url}" class="max-w-[90vw] max-h-[90vh] rounded-xl border border-dc-borderLight shadow-2xl" alt="Payment proof">`;
+      overlay.innerHTML = `<img src="${url}" class="max-w-[90vw] max-h-[90vh] rounded-xl border border-dc-border" alt="Payment proof">`;
     }
     document.body.appendChild(overlay);
   }
@@ -512,42 +512,42 @@
       const barPct = d.net_distributable > 0 ? ((v / d.net_distributable) * 100) : 0;
       return `
         <div class="flex items-center gap-3 group">
-          <span class="text-[10px] font-bold text-dc-text uppercase w-10 shrink-0">${ordinal}</span>
-          <div class="flex-1 bg-dc-bg rounded-full h-3 overflow-hidden border border-dc-border">
-            <div class="h-full rounded-full ${k === '1' ? 'bg-dc-warning' : k === '2' ? 'bg-dc-text' : 'bg-dc-warning/40'}" style="width: ${barPct}%"></div>
+          <span class="text-xs font-medium text-dc-text w-10 shrink-0">${ordinal}</span>
+          <div class="flex-1 bg-dc-panel rounded-full h-3 overflow-hidden border border-dc-border">
+            <div class="h-full rounded-full ${k === '1' ? 'bg-dc-warning' : k === '2' ? 'bg-dc-text' : 'bg-dc-warningBg'}" style="width: ${barPct}%"></div>
           </div>
-          <span class="text-xs font-mono font-bold text-dc-textBright w-20 text-right">৳${Number(v).toLocaleString()}</span>
+          <span class="text-[13px] tabular-nums font-semibold text-dc-textBright w-20 text-right">৳${Number(v).toLocaleString()}</span>
         </div>`;
     }).join('');
 
     container.innerHTML = `
       <div class="grid grid-cols-2 gap-4 mb-4">
-        <div class="bg-dc-bg border border-dc-border rounded-lg p-3 text-center">
-          <p class="text-[9px] font-bold text-dc-text uppercase tracking-widest mb-1">Gross Pool</p>
-          <p class="font-mono font-black text-lg text-white">৳${Number(d.gross_prize_pool || 0).toLocaleString()}</p>
+        <div class="bg-dc-panel border border-dc-border rounded-lg p-3 text-center">
+          <p class="text-xs font-medium text-dc-text mb-1">Gross Pool</p>
+          <p class="tabular-nums font-semibold text-lg text-dc-textBright">৳${Number(d.gross_prize_pool || 0).toLocaleString()}</p>
         </div>
-        <div class="bg-dc-bg border border-dc-border rounded-lg p-3 text-center">
-          <p class="text-[9px] font-bold text-dc-text uppercase tracking-widest mb-1">Net Distributable</p>
-          <p class="font-mono font-black text-lg text-dc-success">৳${Number(d.net_distributable || 0).toLocaleString()}</p>
+        <div class="bg-dc-panel border border-dc-border rounded-lg p-3 text-center">
+          <p class="text-xs font-medium text-dc-text mb-1">Net Distributable</p>
+          <p class="tabular-nums font-semibold text-lg text-dc-success">৳${Number(d.net_distributable || 0).toLocaleString()}</p>
         </div>
       </div>
 
       <div class="flex flex-wrap gap-3 mb-4">
         <div class="bg-dc-panel border border-dc-border rounded-lg px-3 py-2 text-center flex-1">
-          <p class="text-[9px] text-dc-text font-bold uppercase">Platform Fee</p>
-          <p class="font-mono text-xs text-dc-textBright">৳${Number(d.platform_fee || 0).toLocaleString()}</p>
+          <p class="text-xs text-dc-text font-medium">Platform Fee</p>
+          <p class="tabular-nums text-[13px] text-dc-textBright">৳${Number(d.platform_fee || 0).toLocaleString()}</p>
         </div>
         <div class="bg-dc-panel border border-dc-border rounded-lg px-3 py-2 text-center flex-1">
-          <p class="text-[9px] text-dc-text font-bold uppercase">Organizer Fee</p>
-          <p class="font-mono text-xs text-dc-textBright">৳${Number(d.organizer_fee || 0).toLocaleString()}</p>
+          <p class="text-xs text-dc-text font-medium">Organizer Fee</p>
+          <p class="tabular-nums text-[13px] text-dc-textBright">৳${Number(d.organizer_fee || 0).toLocaleString()}</p>
         </div>
         <div class="bg-dc-panel border border-dc-border rounded-lg px-3 py-2 text-center flex-1">
-          <p class="text-[9px] text-dc-text font-bold uppercase">Bounties</p>
-          <p class="font-mono text-xs text-dc-warning">৳${Number(d.bounty_total || 0).toLocaleString()}</p>
+          <p class="text-xs text-dc-text font-medium">Bounties</p>
+          <p class="tabular-nums text-[13px] text-dc-warning">৳${Number(d.bounty_total || 0).toLocaleString()}</p>
         </div>
       </div>
 
-      ${placementRows ? `<div class="space-y-2">${placementRows}</div>` : '<p class="text-dc-text text-xs text-center">No prize distribution configured</p>'}
+      ${placementRows ? `<div class="space-y-2">${placementRows}</div>` : '<p class="text-dc-text text-[13px] text-center">No prize distribution configured</p>'}
     `;
   }
 
@@ -574,36 +574,36 @@
     if (!list.length) {
       container.innerHTML = `
         <div class="flex flex-col items-center justify-center py-8 text-center">
-          <i data-lucide="target" class="w-10 h-10 text-dc-text/20 mb-3"></i>
+          <i data-lucide="target" class="w-10 h-10 text-dc-text mb-3"></i>
           <p class="text-sm text-dc-text">No bounties yet</p>
-          <p class="text-[10px] text-dc-text/60 mt-1">Create custom bounties to reward exceptional plays</p>
+          <p class="text-xs text-dc-text mt-1">Create custom bounties to reward exceptional plays</p>
         </div>`;
       if (typeof lucide !== 'undefined') lucide.createIcons();
       return;
     }
 
     container.innerHTML = list.map(b => `
-      <div class="bg-dc-bg border border-dc-border rounded-xl p-4 hover:border-dc-borderLight transition-colors group">
+      <div class="bg-dc-panel border border-dc-border rounded-xl p-4 hover:border-dc-border transition-colors group">
         <div class="flex items-start justify-between mb-2">
           <div>
-            <h4 class="text-sm font-bold text-white leading-tight">${esc(b.name)}</h4>
-            <span class="text-[9px] font-bold uppercase tracking-widest text-dc-text">${esc(bountyTypeLabels[b.bounty_type] || b.bounty_type)}</span>
+            <h4 class="text-sm font-semibold text-dc-textBright leading-tight">${esc(b.name)}</h4>
+            <span class="text-xs font-medium text-dc-text">${esc(bountyTypeLabels[b.bounty_type] || b.bounty_type)}</span>
           </div>
           <div class="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
             ${!b.is_assigned ? `
-              <button data-click="TOC.payments.openAssignBounty" data-click-args="['${b.id}']" title="Assign winner" class="w-7 h-7 rounded-lg bg-dc-success/10 text-dc-success border border-dc-success/20 flex items-center justify-center hover:bg-dc-success/20 transition-colors"><i data-lucide="user-check" class="w-3 h-3"></i></button>
-              <button data-click="TOC.payments.deleteBounty" data-click-args="['${b.id}']" title="Delete" class="w-7 h-7 rounded-lg bg-dc-danger/10 text-dc-danger border border-dc-danger/20 flex items-center justify-center hover:bg-dc-danger/20 transition-colors"><i data-lucide="trash-2" class="w-3 h-3"></i></button>
+              <button data-click="TOC.payments.openAssignBounty" data-click-args="['${b.id}']" title="Assign winner" class="tc-icon-btn"><i data-lucide="user-check" class="w-3 h-3"></i></button>
+              <button data-click="TOC.payments.deleteBounty" data-click-args="['${b.id}']" title="Delete" class="tc-icon-btn is-danger"><i data-lucide="trash-2" class="w-3 h-3"></i></button>
             ` : `
-              <span class="text-[9px] font-bold text-dc-success uppercase">Assigned</span>
+              <span class="text-xs font-medium text-dc-success">Assigned</span>
             `}
           </div>
         </div>
-        ${b.description ? `<p class="text-[10px] text-dc-text line-clamp-2 mb-2">${esc(b.description)}</p>` : ''}
+        ${b.description ? `<p class="text-xs text-dc-text line-clamp-2 mb-2">${esc(b.description)}</p>` : ''}
         <div class="flex items-center justify-between mt-2">
-          <span class="font-mono font-bold text-theme">${money(b.prize_amount, b.prize_currency)}</span>
+          <span class="tabular-nums font-semibold text-theme">${money(b.prize_amount, b.prize_currency)}</span>
           <div class="flex items-center gap-2">
-            <span class="text-[9px] text-dc-text uppercase">${esc(b.source || '')}</span>
-            ${b.is_assigned && b.assigned_to_name ? `<span class="text-[10px] text-dc-textBright font-semibold">→ ${esc(b.assigned_to_name)}</span>` : ''}
+            <span class="text-xs text-dc-text">${esc(b.source || '')}</span>
+            ${b.is_assigned && b.assigned_to_name ? `<span class="text-xs text-dc-textBright font-semibold">→ ${esc(b.assigned_to_name)}</span>` : ''}
           </div>
         </div>
       </div>
@@ -615,14 +615,14 @@
   function openCreateBountyDrawer() {
     const html = `
       <div class="p-6 space-y-4">
-        <h3 class="font-display font-black text-lg text-white mb-1">Create Bounty</h3>
+        <h3 class="font-semibold text-lg text-dc-textBright mb-1">Create Bounty</h3>
         <div>
-          <label class="text-[9px] font-bold text-dc-text uppercase tracking-widest block mb-1">Name</label>
-          <input id="bounty-name" class="w-full bg-dc-bg border border-dc-border rounded-lg px-3 py-2 text-white text-xs focus:border-theme outline-none" placeholder="e.g. MVP Award">
+          <label class="text-xs font-medium text-dc-text block mb-1">Name</label>
+          <input id="bounty-name" class="tc-input w-full" placeholder="e.g. MVP Award">
         </div>
         <div>
-          <label class="text-[9px] font-bold text-dc-text uppercase tracking-widest block mb-1">Type</label>
-          <select id="bounty-type" class="w-full bg-dc-bg border border-dc-border rounded-lg px-3 py-2 text-white text-xs focus:border-theme outline-none">
+          <label class="text-xs font-medium text-dc-text block mb-1">Type</label>
+          <select id="bounty-type" class="tc-input w-full">
             <option value="mvp">MVP</option>
             <option value="stat_leader">Stat Leader</option>
             <option value="community_vote">Community Vote</option>
@@ -632,12 +632,12 @@
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="text-[9px] font-bold text-dc-text uppercase tracking-widest block mb-1">Amount</label>
-            <input id="bounty-amount" type="number" class="w-full bg-dc-bg border border-dc-border rounded-lg px-3 py-2 text-white text-xs focus:border-theme outline-none" placeholder="0">
+            <label class="text-xs font-medium text-dc-text block mb-1">Amount</label>
+            <input id="bounty-amount" type="number" class="tc-input w-full" placeholder="0">
           </div>
           <div>
-            <label class="text-[9px] font-bold text-dc-text uppercase tracking-widest block mb-1">Source</label>
-            <select id="bounty-source" class="w-full bg-dc-bg border border-dc-border rounded-lg px-3 py-2 text-white text-xs focus:border-theme outline-none">
+            <label class="text-xs font-medium text-dc-text block mb-1">Source</label>
+            <select id="bounty-source" class="tc-input w-full">
               <option value="prize_pool">Prize Pool</option>
               <option value="sponsor">Sponsor</option>
               <option value="platform">Platform</option>
@@ -645,14 +645,14 @@
           </div>
         </div>
         <div>
-          <label class="text-[9px] font-bold text-dc-text uppercase tracking-widest block mb-1">Description</label>
-          <textarea id="bounty-desc" rows="2" class="w-full bg-dc-bg border border-dc-border rounded-lg px-3 py-2 text-white text-xs focus:border-theme outline-none resize-none" placeholder="Optional description..."></textarea>
+          <label class="text-xs font-medium text-dc-text block mb-1">Description</label>
+          <textarea id="bounty-desc" rows="2" class="tc-input w-full resize-none" placeholder="Optional description..."></textarea>
         </div>
         <div>
-          <label class="text-[9px] font-bold text-dc-text uppercase tracking-widest block mb-1">Sponsor Name <span class="text-dc-text/40">(if applicable)</span></label>
-          <input id="bounty-sponsor" class="w-full bg-dc-bg border border-dc-border rounded-lg px-3 py-2 text-white text-xs focus:border-theme outline-none" placeholder="Sponsor name">
+          <label class="text-xs font-medium text-dc-text block mb-1">Sponsor Name <span class="text-dc-text">(if applicable)</span></label>
+          <input id="bounty-sponsor" class="tc-input w-full" placeholder="Sponsor name">
         </div>
-        <button data-click="TOC.payments.confirmCreateBounty" class="w-full py-2.5 bg-theme text-dc-bg text-xs font-black uppercase tracking-widest rounded-lg hover:opacity-90 transition-opacity mt-2">Create Bounty</button>
+        <button data-click="TOC.payments.confirmCreateBounty" class="tc-btn tc-btn-primary w-full mt-2">Create Bounty</button>
       </div>`;
 
     if (window.TOC?.openDrawer) {
@@ -663,9 +663,9 @@
       modal.id = 'bounty-create-overlay';
       modal.className = 'fixed inset-0 z-[110] flex items-center justify-center';
       modal.innerHTML = `
-        <div class="absolute inset-0 bg-black/80 backdrop-blur-md" data-click="__removeById" data-click-args="[&quot;bounty-create-overlay&quot;]"></div>
-        <div class="bg-dc-surface border border-dc-borderLight shadow-[0_20px_60px_rgba(0,0,0,0.8)] rounded-xl w-full max-w-md relative z-10 overflow-hidden">
-          <div class="h-1 w-full bg-theme"></div>
+        <div class="absolute inset-0 bg-scrim" data-click="__removeById" data-click-args="[&quot;bounty-create-overlay&quot;]"></div>
+        <div class="bg-dc-surface border border-dc-border rounded-xl w-full max-w-md relative z-10 overflow-hidden">
+          <div class="h-1 w-full bg-accent"></div>
           ${html}
         </div>`;
       document.body.appendChild(modal);
@@ -698,18 +698,18 @@
   }
 
   function openAssignBounty(bountyId) {
-    const FIELD = 'w-full bg-dc-bg border border-dc-border rounded-lg px-3 py-2 text-white text-xs focus:border-theme outline-none';
+    const FIELD = 'w-full bg-dc-panel border border-dc-border rounded-lg px-3 py-2 text-dc-textBright text-[13px] outline-none';
     const body = `<div class="space-y-4 p-5">
       <div>
-        <label class="text-[9px] font-bold text-dc-text uppercase tracking-widest block mb-1">Registration ID *</label>
-        <input id="assign-reg-id" type="text" class="${FIELD}" placeholder="e.g. 42"></div>
+        <label class="text-xs font-medium text-dc-text block mb-1">Registration ID *</label>
+        <input id="assign-reg-id" type="text" class="tc-input ${FIELD}" placeholder="e.g. 42"></div>
       <div>
-        <label class="text-[9px] font-bold text-dc-text uppercase tracking-widest block mb-1">Reason <span class="text-dc-text/40">(optional)</span></label>
-        <input id="assign-reg-reason" type="text" class="${FIELD}" placeholder="e.g. Tournament MVP"></div>
+        <label class="text-xs font-medium text-dc-text block mb-1">Reason <span class="text-dc-text">(optional)</span></label>
+        <input id="assign-reg-reason" type="text" class="tc-input ${FIELD}" placeholder="e.g. Tournament MVP"></div>
     </div>`;
     const footer = `<div class="flex gap-3 p-4 pt-0">
-      <button data-click="TOC.payments._submitAssignBounty" data-click-args="['${bountyId}']" class="flex-1 bg-theme hover:opacity-90 text-dc-bg text-xs font-black uppercase tracking-widest py-2 rounded-lg transition">Assign Bounty</button>
-      <button data-click="TOC.drawer.close" class="text-dc-text text-xs py-2 px-4 hover:text-white transition">Cancel</button>
+      <button data-click="TOC.payments._submitAssignBounty" data-click-args="['${bountyId}']" class="tc-btn tc-btn-primary flex-1">Assign Bounty</button>
+      <button data-click="TOC.drawer.close" class="tc-btn">Cancel</button>
     </div>`;
     TOC.drawer.open('Assign Bounty', body, footer);
     setTimeout(() => document.getElementById('assign-reg-id')?.focus(), 50);
@@ -788,13 +788,13 @@
       if (!matches.length) {
         _qvCurrentPayment = null;
         resultBox.innerHTML = `
-          <div class="bg-dc-bg border border-dc-border rounded-xl p-4 flex items-center gap-3">
-            <div class="w-10 h-10 rounded-full bg-dc-danger/10 border border-dc-danger/20 flex items-center justify-center shrink-0">
+          <div class="bg-dc-panel border border-dc-border rounded-xl p-4 flex items-center gap-3">
+            <div class="w-10 h-10 rounded-full bg-dc-dangerBg border border-dc-danger/30 flex items-center justify-center shrink-0">
               <i data-lucide="search-x" class="w-5 h-5 text-dc-danger"></i>
             </div>
             <div>
-              <p class="text-xs font-bold text-dc-textBright">No pending payment found</p>
-              <p class="text-[10px] text-dc-text mt-0.5">No unverified payment matches "<span class="text-dc-textBright font-mono">${query}</span>". Check the ID or number and try again.</p>
+              <p class="text-[13px] font-semibold text-dc-textBright">No pending payment found</p>
+              <p class="text-xs text-dc-text mt-0.5">No unverified payment matches "<span class="text-dc-textBright tabular-nums">${query}</span>". Check the ID or number and try again.</p>
             </div>
           </div>`;
         if (typeof lucide !== 'undefined') lucide.createIcons();
@@ -809,16 +809,16 @@
         // Multiple matches — show a picker
         _qvCurrentPayment = null;
         resultBox.innerHTML = `
-          <div class="bg-dc-bg border border-dc-border rounded-xl overflow-hidden">
-            <div class="px-4 py-2 border-b border-dc-border/50 bg-dc-panel/30">
-              <p class="text-[10px] font-bold text-dc-text uppercase tracking-widest">${matches.length} pending matches found — select one</p>
+          <div class="bg-dc-panel border border-dc-border rounded-xl overflow-hidden">
+            <div class="px-4 py-2 border-b border-dc-border bg-dc-panel">
+              <p class="text-xs font-medium text-dc-text">${matches.length} pending matches found — select one</p>
             </div>
-            <div class="divide-y divide-dc-border/30 max-h-[200px] overflow-y-auto">
+            <div class="divide-y divide-dc-border max-h-[200px] overflow-y-auto">
               ${matches.map(p => `
-                <button data-click="TOC.payments._qvSelect" data-click-args="[${p.id}]" class="w-full flex items-center gap-3 px-4 py-3 hover:bg-white/[0.02] transition-colors text-left">
+                <button data-click="TOC.payments._qvSelect" data-click-args="[${p.id}]" class="w-full flex items-center gap-3 px-4 py-3 hover:bg-dc-panel transition-colors text-left">
                   <div class="flex-1 min-w-0">
-                    <p class="text-xs font-bold text-dc-textBright truncate">${p.participant_name || 'Unknown'}</p>
-                    <p class="text-[10px] text-dc-text font-mono">${p.transaction_id || '—'} · ${(p.method || '—').replace('_', ' ')}</p>
+                    <p class="text-[13px] font-semibold text-dc-textBright truncate">${p.participant_name || 'Unknown'}</p>
+                    <p class="text-xs text-dc-text tabular-nums">${p.transaction_id || '—'} · ${(p.method || '—').replace('_', ' ')}</p>
                   </div>
                   <div class="text-right shrink-0">
                     ${money(p.amount, p.currency)}
@@ -861,80 +861,80 @@
   function renderQvCard(p, container) {
     const proofHtml = p.proof_url
       ? (p.proof_url.toLowerCase().endsWith('.pdf')
-          ? `<div class="w-full bg-dc-bg rounded-xl border border-dc-border p-4 flex flex-col items-center gap-2">
+          ? `<div class="w-full bg-dc-panel rounded-xl border border-dc-border p-4 flex flex-col items-center gap-2">
                <i data-lucide="file-text" class="w-8 h-8 text-dc-info"></i>
-               <a href="${p.proof_url}" target="_blank" class="text-xs text-dc-info underline">View PDF Proof</a>
+               <a href="${p.proof_url}" target="_blank" class="text-[13px] text-dc-info underline">View PDF Proof</a>
              </div>`
           : `<div class="relative group/qvproof">
-               <img src="${p.proof_url}" alt="Payment proof" class="w-full max-h-[280px] object-contain rounded-xl border border-dc-border bg-dc-bg cursor-pointer"
+               <img src="${p.proof_url}" alt="Payment proof" class="w-full max-h-[280px] object-contain rounded-xl border border-dc-border bg-dc-panel cursor-pointer"
                     data-click="TOC.payments.viewProof" data-click-args="['${p.proof_url}']" loading="lazy"
                     data-fallback-text="Failed to load proof image">
                <div class="absolute top-2 right-2 opacity-0 group-hover/qvproof:opacity-100 transition-opacity">
-                 <button data-click="TOC.payments.viewProof" data-click-args="['${p.proof_url}']" class="w-7 h-7 rounded-lg bg-black/60 backdrop-blur text-white flex items-center justify-center hover:bg-black/80 transition-colors" title="Enlarge">
+                 <button data-click="TOC.payments.viewProof" data-click-args="['${p.proof_url}']" class="tc-icon-btn" title="Enlarge">
                    <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
                  </button>
                </div>
              </div>`)
-      : `<div class="w-full bg-dc-bg rounded-xl border border-dc-border p-6 flex flex-col items-center gap-2">
-           <i data-lucide="image-off" class="w-8 h-8 text-dc-text/20"></i>
-           <p class="text-[10px] text-dc-text/50">No proof submitted</p>
+      : `<div class="w-full bg-dc-panel rounded-xl border border-dc-border p-6 flex flex-col items-center gap-2">
+           <i data-lucide="image-off" class="w-8 h-8 text-dc-text"></i>
+           <p class="text-xs text-dc-text">No proof submitted</p>
          </div>`;
 
     container.innerHTML = `
-      <div class="bg-dc-bg border border-dc-border rounded-xl overflow-hidden">
+      <div class="bg-dc-panel border border-dc-border rounded-xl overflow-hidden">
         <div class="grid grid-cols-1 md:grid-cols-2 gap-0">
-          <div class="p-5 space-y-4 border-r border-dc-border/50">
+          <div class="p-5 space-y-4 border-r border-dc-border">
             <div class="flex items-start justify-between">
               <div>
-                <p class="text-sm font-bold text-white">${p.participant_name || 'Unknown'}</p>
-                <p class="text-[10px] text-dc-text font-mono mt-0.5">${p.username || ''}</p>
+                <p class="text-sm font-semibold text-dc-textBright">${p.participant_name || 'Unknown'}</p>
+                <p class="text-xs text-dc-text tabular-nums mt-0.5">${p.username || ''}</p>
               </div>
               ${badge(p.status)}
             </div>
 
             <div class="grid grid-cols-2 gap-3">
-              <div class="bg-dc-panel/50 border border-dc-border/50 rounded-lg p-2.5">
-                <p class="text-[8px] font-bold text-dc-text uppercase tracking-widest">Amount</p>
-                <p class="font-mono font-bold text-base text-white mt-0.5">৳${Number(p.amount || 0).toLocaleString()}</p>
+              <div class="bg-dc-panel border border-dc-border rounded-lg p-2.5">
+                <p class="text-xs font-medium text-dc-text">Amount</p>
+                <p class="tabular-nums font-semibold text-base text-dc-textBright mt-0.5">৳${Number(p.amount || 0).toLocaleString()}</p>
               </div>
-              <div class="bg-dc-panel/50 border border-dc-border/50 rounded-lg p-2.5">
-                <p class="text-[8px] font-bold text-dc-text uppercase tracking-widest">Method</p>
-                <p class="text-xs font-bold text-dc-textBright mt-0.5 uppercase">${(p.method || '—').replace('_', ' ')}</p>
+              <div class="bg-dc-panel border border-dc-border rounded-lg p-2.5">
+                <p class="text-xs font-medium text-dc-text">Method</p>
+                <p class="text-[13px] font-medium text-dc-textBright mt-0.5">${(p.method || '—').replace('_', ' ')}</p>
               </div>
             </div>
 
             <div class="space-y-2">
-              <div class="flex items-center justify-between py-1.5 border-b border-dc-border/30">
-                <span class="text-[9px] font-bold text-dc-text uppercase tracking-widest">TXN ID</span>
-                <span class="text-xs font-mono text-dc-textBright">${p.transaction_id || '—'}</span>
+              <div class="flex items-center justify-between py-1.5 border-b border-dc-border">
+                <span class="text-xs font-medium text-dc-text">TXN ID</span>
+                <span class="text-[13px] tabular-nums text-dc-textBright">${p.transaction_id || '—'}</span>
               </div>
-              <div class="flex items-center justify-between py-1.5 border-b border-dc-border/30">
-                <span class="text-[9px] font-bold text-dc-text uppercase tracking-widest">Reg #</span>
-                <span class="text-xs font-mono text-dc-textBright">${p.registration_number || '—'}</span>
+              <div class="flex items-center justify-between py-1.5 border-b border-dc-border">
+                <span class="text-xs font-medium text-dc-text">Reg #</span>
+                <span class="text-[13px] tabular-nums text-dc-textBright">${p.registration_number || '—'}</span>
               </div>
-              <div class="flex items-center justify-between py-1.5 border-b border-dc-border/30">
-                <span class="text-[9px] font-bold text-dc-text uppercase tracking-widest">Submitted</span>
-                <span class="text-xs font-mono text-dc-text">${fmtDate(p.submitted_at)}</span>
+              <div class="flex items-center justify-between py-1.5 border-b border-dc-border">
+                <span class="text-xs font-medium text-dc-text">Submitted</span>
+                <span class="text-[13px] tabular-nums text-dc-text">${fmtDate(p.submitted_at)}</span>
               </div>
               ${p.payer_account_number ? `
-              <div class="flex items-center justify-between py-1.5 border-b border-dc-border/30">
-                <span class="text-[9px] font-bold text-dc-text uppercase tracking-widest">Sender #</span>
-                <span class="text-xs font-mono text-dc-textBright">${p.payer_account_number}</span>
+              <div class="flex items-center justify-between py-1.5 border-b border-dc-border">
+                <span class="text-xs font-medium text-dc-text">Sender #</span>
+                <span class="text-[13px] tabular-nums text-dc-textBright">${p.payer_account_number}</span>
               </div>` : ''}
             </div>
 
             <div class="flex items-center gap-2 pt-2">
-              <button data-click="TOC.payments.qvVerify" data-cap-require="approve_payments" class="flex-1 py-2.5 bg-dc-success/10 border border-dc-success/20 text-dc-success text-xs font-black uppercase tracking-widest rounded-lg hover:bg-dc-success/20 transition-colors flex items-center justify-center gap-2">
+              <button data-click="TOC.payments.qvVerify" data-cap-require="approve_payments" class="tc-btn flex-1">
                 <i data-lucide="check-circle" class="w-4 h-4"></i> Verify
               </button>
-              <button data-click="TOC.payments.qvReject" data-cap-require="approve_payments" class="flex-1 py-2.5 bg-dc-danger/10 border border-dc-danger/20 text-dc-danger text-xs font-black uppercase tracking-widest rounded-lg hover:bg-dc-danger/20 transition-colors flex items-center justify-center gap-2">
+              <button data-click="TOC.payments.qvReject" data-cap-require="approve_payments" class="tc-btn is-danger flex-1">
                 <i data-lucide="x-circle" class="w-4 h-4"></i> Reject
               </button>
             </div>
           </div>
 
           <div class="p-5 flex flex-col">
-            <p class="text-[9px] font-bold text-dc-text uppercase tracking-widest mb-3">Payment Proof</p>
+            <p class="text-xs font-medium text-dc-text mb-3">Payment Proof</p>
             ${proofHtml}
           </div>
         </div>

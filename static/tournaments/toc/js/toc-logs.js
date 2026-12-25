@@ -117,12 +117,12 @@
 
   function toneClassForTab(tab) {
     const t = String(tab || '').toLowerCase();
-    if (t === 'participants') return 'text-dc-success bg-dc-success/10 border-dc-success/30';
-    if (t === 'payments') return 'text-dc-warning bg-dc-warning/10 border-dc-warning/30';
-    if (t === 'matches') return 'text-dc-info bg-dc-info/10 border-dc-info/30';
-    if (t === 'settings') return 'text-dc-danger bg-dc-danger/10 border-dc-danger/30';
-    if (t === 'disputes') return 'text-purple-300 bg-purple-400/10 border-purple-400/30';
-    if (t === 'logs') return 'text-theme bg-theme/10 border-theme/30';
+    if (t === 'participants') return 'text-dc-success bg-dc-successBg border-dc-success/30';
+    if (t === 'payments') return 'text-dc-warning bg-dc-warningBg border-dc-warning/30';
+    if (t === 'matches') return 'text-dc-info bg-dc-infoBg border-dc-info/30';
+    if (t === 'settings') return 'text-dc-danger bg-dc-dangerBg border-dc-danger/30';
+    if (t === 'disputes') return 'text-theme bg-theme-muted border-dc-border';
+    if (t === 'logs') return 'text-theme bg-theme-muted border-theme/40';
     return 'text-dc-text bg-dc-panel border-dc-border';
   }
 
@@ -132,7 +132,7 @@
 
     const rows = state.filteredRows || [];
     if (!rows.length) {
-      feed.innerHTML = '<p class="text-xs text-dc-text italic text-center py-8">No log events found for current filters.</p>';
+      feed.innerHTML = '<p class="text-[13px] text-dc-text text-center py-8">No log events found for current filters.</p>';
       return;
     }
 
@@ -143,19 +143,19 @@
       const diffStr = row.diff ? JSON.stringify(row.diff) : '';
 
       return '' +
-        '<div class="px-4 py-3 hover:bg-dc-panel/60 transition-colors">' +
+        '<div class="px-4 py-3 hover:bg-dc-panel transition-colors">' +
           '<div class="flex items-start gap-3">' +
             '<div class="w-8 h-8 rounded-lg bg-dc-surface border border-dc-border flex items-center justify-center shrink-0 mt-0.5">' +
               '<i data-lucide="activity" class="w-4 h-4 text-theme"></i>' +
             '</div>' +
             '<div class="min-w-0 flex-1">' +
               '<div class="flex items-center gap-2 flex-wrap">' +
-                '<span class="text-xs font-bold text-white">' + esc(row.username || 'system') + '</span>' +
-                '<span class="text-[10px] font-mono text-dc-text">' + esc(row.action || '') + '</span>' +
-                '<span class="text-[9px] uppercase px-1.5 py-0.5 rounded border ' + toneClass + '">' + esc(tab) + '</span>' +
-                '<span class="ml-auto text-[10px] text-dc-text/60 font-mono">' + esc(relative) + '</span>' +
+                '<span class="text-[13px] font-semibold text-dc-textBright">' + esc(row.username || 'system') + '</span>' +
+                '<span class="text-xs tabular-nums text-dc-text">' + esc(row.action || '') + '</span>' +
+                '<span class="text-xs px-1.5 py-0.5 rounded border ' + toneClass + '">' + esc(tab) + '</span>' +
+                '<span class="ml-auto text-xs text-dc-text tabular-nums">' + esc(relative) + '</span>' +
               '</div>' +
-              (diffStr ? '<details class="mt-1.5"><summary class="text-[10px] text-dc-text cursor-pointer">payload</summary><pre class="mt-1 text-[10px] text-dc-textBright/80 bg-black/20 border border-dc-border rounded p-2 overflow-x-auto">' + esc(diffStr.slice(0, 1200)) + '</pre></details>' : '') +
+              (diffStr ? '<details class="mt-1.5"><summary class="text-xs text-dc-text cursor-pointer">payload</summary><pre class="mt-1 text-xs text-dc-textBright bg-dc-panel border border-dc-border rounded p-2 overflow-x-auto">' + esc(diffStr.slice(0, 1200)) + '</pre></details>' : '') +
             '</div>' +
           '</div>' +
         '</div>';
@@ -211,8 +211,8 @@
     if (!wrap || !list || !stateEl) return;
     if (!summary) {
       stateEl.textContent = 'No data';
-      stateEl.className = 'text-[10px] font-mono px-2 py-0.5 rounded border border-dc-border text-dc-text';
-      list.innerHTML = '<p class="text-dc-text/70">No anomaly scan results yet.</p>';
+      stateEl.className = 'text-xs tabular-nums px-2 py-0.5 rounded border border-dc-border text-dc-text';
+      list.innerHTML = '<p class="text-dc-text">No anomaly scan results yet.</p>';
       if (typeof TOC.badge === 'function') TOC.badge('logs', 0);
       return;
     }
@@ -220,10 +220,10 @@
     const criticalCount = parseInt(summary.critical_count || 0, 10) || 0;
     if (criticalCount > 0) {
       stateEl.textContent = criticalCount + ' critical';
-      stateEl.className = 'text-[10px] font-mono px-2 py-0.5 rounded border border-dc-danger/40 text-dc-danger bg-dc-danger/10';
+      stateEl.className = 'text-xs tabular-nums px-2 py-0.5 rounded border border-dc-danger/30 text-dc-danger bg-dc-dangerBg';
     } else {
       stateEl.textContent = 'Clean';
-      stateEl.className = 'text-[10px] font-mono px-2 py-0.5 rounded border border-dc-success/40 text-dc-success bg-dc-success/10';
+      stateEl.className = 'text-xs tabular-nums px-2 py-0.5 rounded border border-dc-success/30 text-dc-success bg-dc-successBg';
     }
 
     const items = Array.isArray(summary.items) ? summary.items : [];
@@ -233,19 +233,19 @@
       list.innerHTML = items.map((item) => {
         const sev = String(item.severity || '').toLowerCase();
         const tone = sev === 'critical'
-          ? 'border-dc-danger/30 bg-dc-danger/10 text-dc-danger'
-          : 'border-dc-warning/30 bg-dc-warning/10 text-dc-warning';
+          ? 'border-dc-danger/30 bg-dc-dangerBg text-dc-danger'
+          : 'border-dc-warning/30 bg-dc-warningBg text-dc-warning';
         const hasRepair = item.code === 'capacity_overflow';
         const repairBtn = hasRepair
-          ? '<button data-click="TOC.logs.repairCapacityOverflow" data-click-args="[false]" class="px-2 py-1 rounded border border-dc-warning/30 text-dc-warning text-[10px] font-bold uppercase tracking-widest hover:bg-dc-warning/10 transition-colors">Dry-run fix</button>'
+          ? '<button data-click="TOC.logs.repairCapacityOverflow" data-click-args="[false]" class="tc-btn">Dry-run fix</button>'
           : '';
         return '' +
           '<div class="rounded-lg border px-3 py-2 ' + tone + '">' +
             '<div class="flex items-center justify-between gap-2 flex-wrap">' +
-              '<p class="font-bold text-xs text-white">' + esc(item.title || 'Anomaly') + '</p>' +
-              '<div class="flex items-center gap-2">' + repairBtn + '<span class="text-[10px] font-mono">' + esc(String(item.count || 0)) + '</span></div>' +
+              '<p class="font-semibold text-[13px] text-dc-textBright">' + esc(item.title || 'Anomaly') + '</p>' +
+              '<div class="flex items-center gap-2">' + repairBtn + '<span class="text-xs tabular-nums">' + esc(String(item.count || 0)) + '</span></div>' +
             '</div>' +
-            '<p class="mt-1 text-[11px] text-dc-textBright/90">' + esc(item.detail || '') + '</p>' +
+            '<p class="mt-1 text-xs text-dc-textBright">' + esc(item.detail || '') + '</p>' +
           '</div>';
       }).join('');
     }
@@ -322,32 +322,32 @@
     modal.id = 'toc-repair-report-modal';
     modal.className = 'fixed inset-0 z-[140] flex items-center justify-center p-4';
     modal.innerHTML = '' +
-      '<div class="absolute inset-0 bg-black/75 backdrop-blur-sm" data-repair-dismiss="1"></div>' +
-      '<div class="relative w-full max-w-lg rounded-2xl border border-dc-border bg-dc-surface shadow-[0_20px_70px_rgba(0,0,0,0.75)] overflow-hidden">' +
+      '<div class="absolute inset-0 bg-scrim" data-repair-dismiss="1"></div>' +
+      '<div class="relative w-full max-w-lg rounded-xl border border-dc-border bg-dc-surface overflow-hidden">' +
         '<div class="px-5 py-4 border-b border-dc-border flex items-center justify-between gap-3">' +
           '<div class="min-w-0">' +
-            '<p class="text-[10px] uppercase tracking-[0.2em] text-dc-text font-bold">Capacity Repair Report</p>' +
-            '<h3 class="text-sm font-black text-white">' + (applied ? 'Repair Applied' : 'Dry-run Preview') + '</h3>' +
+            '<p class="text-xs text-dc-text font-medium">Capacity Repair Report</p>' +
+            '<h3 class="text-sm font-semibold text-dc-textBright">' + (applied ? 'Repair Applied' : 'Dry-run Preview') + '</h3>' +
           '</div>' +
-          '<button type="button" class="h-8 w-8 rounded-lg border border-dc-border text-dc-text hover:text-white hover:border-white/40" data-repair-dismiss="1">' +
+          '<button type="button" class="tc-icon-btn" data-repair-dismiss="1">' +
             '<i data-lucide="x" class="w-4 h-4 mx-auto"></i>' +
           '</button>' +
         '</div>' +
         '<div class="p-5 space-y-4">' +
           '<div class="grid grid-cols-3 gap-2">' +
-            '<div class="rounded-lg border border-dc-border bg-dc-panel/60 p-3 text-center"><p class="text-[9px] text-dc-text uppercase tracking-widest">Before</p><p class="text-lg font-black text-white">' + before + '</p></div>' +
-            '<div class="rounded-lg border border-theme/35 bg-theme/10 p-3 text-center"><p class="text-[9px] text-theme uppercase tracking-widest">Repaired</p><p class="text-lg font-black text-theme">' + repairedCount + '</p></div>' +
-            '<div class="rounded-lg border border-dc-success/35 bg-dc-success/10 p-3 text-center"><p class="text-[9px] text-dc-success uppercase tracking-widest">After</p><p class="text-lg font-black text-dc-success">' + after + '</p></div>' +
+            '<div class="rounded-lg border border-dc-border bg-dc-panel p-3 text-center"><p class="text-xs text-dc-text">Before</p><p class="text-lg font-semibold text-dc-textBright">' + before + '</p></div>' +
+            '<div class="rounded-lg border border-theme/40 bg-theme-muted p-3 text-center"><p class="text-xs text-theme">Repaired</p><p class="text-lg font-semibold text-theme">' + repairedCount + '</p></div>' +
+            '<div class="rounded-lg border border-dc-success/30 bg-dc-successBg p-3 text-center"><p class="text-xs text-dc-success">After</p><p class="text-lg font-semibold text-dc-success">' + after + '</p></div>' +
           '</div>' +
           '<div>' +
-            '<p class="text-[10px] text-dc-text uppercase tracking-widest mb-2">Repaired Usernames</p>' +
+            '<p class="text-xs text-dc-text mb-2">Repaired Usernames</p>' +
             (repairedUsers.length
               ? '<div class="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto">' + repairedUsers.map(function (username) {
-                  return '<span class="px-2 py-1 rounded-md text-[10px] font-mono border border-dc-border bg-dc-bg text-dc-textBright">' + esc(username) + '</span>';
+                  return '<span class="px-2 py-1 rounded-md text-xs tabular-nums border border-dc-border bg-dc-panel text-dc-textBright">' + esc(username) + '</span>';
                 }).join('') + '</div>'
-              : '<p class="text-xs text-dc-text/80">No candidate usernames were returned.</p>') +
+              : '<p class="text-[13px] text-dc-text">No candidate usernames were returned.</p>') +
           '</div>' +
-          '<p class="text-[11px] text-dc-text">' + esc(data.message || '') + '</p>' +
+          '<p class="text-xs text-dc-text">' + esc(data.message || '') + '</p>' +
         '</div>' +
       '</div>';
 
@@ -425,8 +425,8 @@
     btn.innerHTML = state.live
       ? '<i data-lucide="radio" class="w-3 h-3"></i> Live ON'
       : '<i data-lucide="radio" class="w-3 h-3"></i> Live OFF';
-    btn.classList.toggle('bg-theme/10', state.live);
-    btn.classList.toggle('border-theme/50', state.live);
+    btn.classList.toggle('bg-theme-muted', state.live);
+    btn.classList.toggle('border-theme/40', state.live);
     if (typeof lucide !== 'undefined') lucide.createIcons();
   }
 

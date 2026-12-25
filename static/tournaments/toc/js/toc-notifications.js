@@ -43,21 +43,21 @@
     const el = $('#notifications-sync-status');
     if (!el) return;
     if (state === 'loading') {
-      el.className = 'text-[10px] font-mono text-dc-warning mt-1';
+      el.className = 'text-xs tabular-nums text-dc-warning mt-1';
       el.textContent = note || 'Syncing notifications...';
       return;
     }
     if (state === 'error') {
-      el.className = 'text-[10px] font-mono text-dc-danger mt-1';
+      el.className = 'text-xs tabular-nums text-dc-danger mt-1';
       el.textContent = note || 'Sync failed';
       return;
     }
     if (lastFetchedAt > 0) {
-      el.className = 'text-[10px] font-mono text-dc-text mt-1';
+      el.className = 'text-xs tabular-nums text-dc-text mt-1';
       el.textContent = `Last sync ${formatTime(new Date(lastFetchedAt))}`;
       return;
     }
-    el.className = 'text-[10px] font-mono text-dc-text mt-1';
+    el.className = 'text-xs tabular-nums text-dc-text mt-1';
     el.textContent = 'Not synced yet';
   }
 
@@ -74,9 +74,9 @@
       <div class="flex items-start gap-3">
         <i data-lucide="wifi-off" class="w-4 h-4 text-dc-danger shrink-0 mt-0.5"></i>
         <div class="min-w-0 flex-1">
-          <p class="text-xs font-bold text-white">Notifications request failed</p>
-          <p class="text-[11px] text-dc-text mt-1">${esc(message)}</p>
-          <button type="button" class="mt-2 px-2.5 py-1 rounded border border-dc-danger/40 text-[10px] font-bold uppercase tracking-wider text-dc-danger hover:bg-dc-danger/20 transition-colors" data-click="TOC.notifications.refresh" data-click-args="[{&quot;force&quot;:true}]">Retry now</button>
+          <p class="text-[13px] font-semibold text-dc-textBright">Notifications request failed</p>
+          <p class="text-xs text-dc-text mt-1">${esc(message)}</p>
+          <button type="button" class="tc-btn is-danger mt-2" data-click="TOC.notifications.refresh" data-click-args="[{&quot;force&quot;:true}]">Retry now</button>
         </div>
       </div>`;
     refreshIcons();
@@ -113,7 +113,7 @@
     const list = $('#notif-templates-list');
     if (list) {
       list.innerHTML = `
-        <div class="glass-box rounded-xl p-8 text-center">
+        <div class="tc-card rounded-xl p-8 text-center">
           <p class="text-sm text-dc-danger">${esc(message || 'Notifications unavailable')}</p>
         </div>`;
     }
@@ -217,7 +217,7 @@
 
     if (!templates.length) {
       container.innerHTML = `
-        <div class="glass-box rounded-xl p-8 text-center">
+        <div class="tc-card rounded-xl p-8 text-center">
           <i data-lucide="mail" class="w-10 h-10 mx-auto mb-3 text-dc-text opacity-20"></i>
           <p class="text-sm text-dc-text">No templates. Click "New Template" to create one.</p>
         </div>`;
@@ -228,30 +228,30 @@
     let html = '';
     templates.forEach((t, i) => {
       const enabledBadge = t.enabled
-        ? '<span class="text-[10px] px-2 py-0.5 rounded-full bg-dc-success/20 text-dc-success">On</span>'
-        : '<span class="text-[10px] px-2 py-0.5 rounded-full bg-dc-text/20 text-dc-text">Off</span>';
+        ? '<span class="text-xs px-2 py-0.5 rounded-full bg-dc-successBg text-dc-success">On</span>'
+        : '<span class="text-xs px-2 py-0.5 rounded-full bg-dc-text/20 text-dc-text">Off</span>';
 
       html += `
-        <div class="glass-box rounded-xl p-4 space-y-3">
+        <div class="tc-card rounded-xl p-4 space-y-3">
           <div class="flex items-center justify-between">
             <div class="flex items-center gap-3">
-              <div class="w-8 h-8 rounded-lg bg-theme/10 flex items-center justify-center">
+              <div class="w-8 h-8 rounded-lg bg-theme-muted flex items-center justify-center">
                 <i data-lucide="file-text" class="w-4 h-4 text-theme"></i>
               </div>
               <div>
-                <p class="text-sm text-white font-bold">${esc(t.name)}</p>
-                <p class="text-[10px] text-dc-text">${esc(t.trigger)} • ${esc(t.channel || 'platform')}</p>
+                <p class="text-sm text-dc-textBright font-semibold">${esc(t.name)}</p>
+                <p class="text-xs text-dc-text">${esc(t.trigger)} • ${esc(t.channel || 'platform')}</p>
               </div>
             </div>
             <div class="flex items-center gap-2">
               ${enabledBadge}
-              <button data-click="TOC.notifications.editTemplate" data-click-args="[&quot;${esc(t.id || i)}&quot;]" class="text-[10px] text-theme hover:underline">Edit</button>
-              <button data-click="TOC.notifications.deleteTemplate" data-click-args="[&quot;${esc(t.id || i)}&quot;]" class="text-[10px] text-dc-danger hover:underline">Delete</button>
+              <button data-click="TOC.notifications.editTemplate" data-click-args="[&quot;${esc(t.id || i)}&quot;]" class="tc-link hover:underline">Edit</button>
+              <button data-click="TOC.notifications.deleteTemplate" data-click-args="[&quot;${esc(t.id || i)}&quot;]" class="tc-link is-danger hover:underline">Delete</button>
             </div>
           </div>
-          <div class="text-[11px] text-dc-text bg-dc-surface/20 rounded-lg p-2">
-            <p><span class="text-dc-text/70">Subject:</span> ${esc(t.subject)}</p>
-            <p class="mt-1 line-clamp-2"><span class="text-dc-text/70">Body:</span> ${esc(t.body)}</p>
+          <div class="text-xs text-dc-text bg-dc-panel rounded-lg p-2">
+            <p><span class="text-dc-text">Subject:</span> ${esc(t.subject)}</p>
+            <p class="mt-1 line-clamp-2"><span class="text-dc-text">Body:</span> ${esc(t.body)}</p>
           </div>
         </div>`;
     });
@@ -265,7 +265,7 @@
     if (!container) return;
 
     if (!rules.length) {
-      container.innerHTML = '<p class="text-xs text-dc-text text-center py-4 opacity-50">No auto-notification rules configured</p>';
+      container.innerHTML = '<p class="text-[13px] text-dc-text text-center py-4 opacity-50">No auto-notification rules configured</p>';
       return;
     }
 
@@ -276,15 +276,15 @@
         : '<span class="w-2 h-2 rounded-full bg-dc-text/30 inline-block"></span>';
 
       html += `
-        <div class="flex items-center justify-between p-3 bg-dc-surface/20 rounded-lg">
+        <div class="flex items-center justify-between p-3 bg-dc-panel rounded-lg">
           <div class="flex items-center gap-2">
             ${status}
-            <span class="text-xs text-white">${esc(r.name || r.event)}</span>
-            <span class="text-[10px] text-dc-text">→ ${esc(r.event)}</span>
+            <span class="text-[13px] text-dc-textBright">${esc(r.name || r.event)}</span>
+            <span class="text-xs text-dc-text">→ ${esc(r.event)}</span>
           </div>
           <label class="relative inline-flex items-center cursor-pointer">
             <input type="checkbox" ${r.enabled ? 'checked' : ''} data-change="TOC.notifications.toggleAutoRule" data-change-args="['${esc(r.id || r.event)}']" data-change-pass="checked" class="sr-only peer">
-            <div class="w-7 h-4 bg-dc-surface rounded-full peer peer-checked:bg-theme transition"></div>
+            <div class="w-7 h-4 bg-dc-surface rounded-full peer peer-checked:bg-accent transition"></div>
           </label>
         </div>`;
     });
@@ -306,14 +306,14 @@
     let html = '';
     Object.entries(ch).forEach(([name, enabled]) => {
       html += `
-        <div class="flex items-center justify-between p-3 bg-dc-surface/20 rounded-lg">
+        <div class="flex items-center justify-between p-3 bg-dc-panel rounded-lg">
           <div class="flex items-center gap-2">
             <i data-lucide="${name === 'platform' ? 'bell' : name === 'email' ? 'mail' : name === 'discord' ? 'hash' : 'webhook'}" class="w-4 h-4 text-theme"></i>
-            <span class="text-xs text-white capitalize">${name}</span>
+            <span class="text-[13px] text-dc-textBright capitalize">${name}</span>
           </div>
           <label class="relative inline-flex items-center cursor-pointer">
             <input type="checkbox" ${enabled ? 'checked' : ''} data-channel="${name}" class="sr-only peer notif-channel-toggle">
-            <div class="w-7 h-4 bg-dc-surface rounded-full peer peer-checked:bg-theme transition"></div>
+            <div class="w-7 h-4 bg-dc-surface rounded-full peer peer-checked:bg-accent transition"></div>
           </label>
         </div>`;
     });
@@ -327,24 +327,24 @@
     if (!container) return;
 
     if (!log.length) {
-      container.innerHTML = '<p class="text-xs text-dc-text text-center py-4 opacity-50">No notifications sent yet</p>';
+      container.innerHTML = '<p class="text-[13px] text-dc-text text-center py-4 opacity-50">No notifications sent yet</p>';
       return;
     }
 
     let html = '';
     log.slice(0, 50).forEach(entry => {
       const time = entry.sent_at ? new Date(entry.sent_at).toLocaleString() : '';
-      const typeCls = entry.type === 'auto' ? 'bg-blue-500/20 text-blue-400' : 'bg-theme/20 text-theme';
+      const typeCls = entry.type === 'auto' ? 'bg-dc-infoBg text-dc-info' : 'bg-theme-muted text-theme';
 
       html += `
-        <div class="flex items-center justify-between p-2 hover:bg-white/[.02] rounded">
+        <div class="flex items-center justify-between p-2 hover:bg-dc-panel rounded">
           <div class="flex items-center gap-2">
-            <span class="text-[10px] px-1.5 py-0.5 rounded ${typeCls}">${esc(entry.type || 'manual')}</span>
-            <span class="text-xs text-white">${esc(entry.subject || entry.message || 'Notification')}</span>
+            <span class="text-xs px-1.5 py-0.5 rounded ${typeCls}">${esc(entry.type || 'manual')}</span>
+            <span class="text-[13px] text-dc-textBright">${esc(entry.subject || entry.message || 'Notification')}</span>
           </div>
           <div class="flex items-center gap-2">
-            <span class="text-[10px] text-dc-text">${esc(entry.target || 'all')}</span>
-            <span class="text-[10px] text-dc-text/50">${time}</span>
+            <span class="text-xs text-dc-text">${esc(entry.target || 'all')}</span>
+            <span class="text-xs text-dc-text">${time}</span>
           </div>
         </div>`;
     });
@@ -353,8 +353,8 @@
   }
 
   /* ─── Drawer helpers ─────────────────────── */
-  const FIELD = 'w-full bg-dc-surface/50 border border-dc-border/50 rounded-lg px-3 py-2 text-sm text-white placeholder-dc-text/40 focus:outline-none focus:border-theme';
-  const LABEL = 'block text-[10px] text-dc-text uppercase tracking-widest mb-1';
+  const FIELD = 'w-full bg-dc-panel border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright placeholder-dc-text/40';
+  const LABEL = 'block text-xs text-dc-text mb-1';
   const TRIGGERS = ['manual', 'match_ready', 'checkin_open', 'round_start', 'tournament_end'];
   function drawerFooter(submitCall, submitLabel) {
     const scMatch = submitCall.match(/^([\w.]+)\((.*)\)$/s);
@@ -362,8 +362,8 @@
       ? `data-click="${scMatch[1]}"` + (scMatch[2].trim() ? ` data-click-args="[${scMatch[2].trim()}]"` : '')
       : '';
     return `<div class="flex gap-3 p-4 pt-0">
-      <button ${scAttrs} class="flex-1 bg-theme hover:opacity-90 text-white text-sm font-bold py-2 rounded-lg transition">${submitLabel}</button>
-      <button data-click="TOC.drawer.close" class="text-dc-text text-sm py-2 px-4 hover:text-white transition">Cancel</button>
+      <button ${scAttrs} class="tc-btn tc-btn-primary flex-1">${submitLabel}</button>
+      <button data-click="TOC.drawer.close" class="tc-btn">Cancel</button>
     </div>`;
   }
 
@@ -372,13 +372,13 @@
     const triggerOpts = TRIGGERS.map(t => `<option value="${t}">${t}</option>`).join('');
     const body = `<div class="space-y-4 p-5">
       <div><label class="${LABEL}">Template Name *</label>
-        <input id="notif-tpl-name" type="text" class="${FIELD}" placeholder="e.g. Round Start Notification"></div>
+        <input id="notif-tpl-name" type="text" class="tc-input ${FIELD}" placeholder="e.g. Round Start Notification"></div>
       <div><label class="${LABEL}">Subject *</label>
-        <input id="notif-tpl-subject" type="text" class="${FIELD}" placeholder="Subject line"></div>
-      <div><label class="${LABEL}">Body * <span class="normal-case text-dc-text/60">({player}, {team}, {tournament} supported)</span></label>
-        <textarea id="notif-tpl-body" rows="4" class="${FIELD} resize-none" placeholder="Message body..."></textarea></div>
+        <input id="notif-tpl-subject" type="text" class="tc-input ${FIELD}" placeholder="Subject line"></div>
+      <div><label class="${LABEL}">Body * <span class="normal-case text-dc-text">({player}, {team}, {tournament} supported)</span></label>
+        <textarea id="notif-tpl-body" rows="4" class="tc-input resize-none ${FIELD}" placeholder="Message body..."></textarea></div>
       <div><label class="${LABEL}">Trigger Event</label>
-        <select id="notif-tpl-trigger" class="${FIELD}">${triggerOpts}</select></div>
+        <select id="notif-tpl-trigger" class="tc-input ${FIELD}">${triggerOpts}</select></div>
     </div>`;
     TOC.drawer.open('New Notification Template', body, drawerFooter("TOC.notifications._submitCreateTemplate()", 'Create Template'));
     setTimeout(() => document.getElementById('notif-tpl-name')?.focus(), 50);
@@ -406,13 +406,13 @@
     ).join('');
     const body = `<div class="space-y-4 p-5">
       <div><label class="${LABEL}">Template Name *</label>
-        <input id="notif-etpl-name" type="text" value="${esc(t.name)}" class="${FIELD}"></div>
+        <input id="notif-etpl-name" type="text" value="${esc(t.name)}" class="tc-input ${FIELD}"></div>
       <div><label class="${LABEL}">Subject *</label>
-        <input id="notif-etpl-subject" type="text" value="${esc(t.subject)}" class="${FIELD}"></div>
+        <input id="notif-etpl-subject" type="text" value="${esc(t.subject)}" class="tc-input ${FIELD}"></div>
       <div><label class="${LABEL}">Body</label>
-        <textarea id="notif-etpl-body" rows="4" class="${FIELD} resize-none">${esc(t.body)}</textarea></div>
+        <textarea id="notif-etpl-body" rows="4" class="tc-input resize-none ${FIELD}">${esc(t.body)}</textarea></div>
       <div><label class="${LABEL}">Trigger Event</label>
-        <select id="notif-etpl-trigger" class="${FIELD}">${triggerOpts}</select></div>
+        <select id="notif-etpl-trigger" class="tc-input ${FIELD}">${triggerOpts}</select></div>
     </div>`;
     TOC.drawer.open('Edit Template', body, drawerFooter(`TOC.notifications._submitEditTemplate('${id}', ${!!t.enabled})`, 'Save Changes'));
   }
@@ -443,15 +443,15 @@
     const targetOpts = ['all', 'teams', 'staff'].map(t => `<option value="${t}">${t}</option>`).join('');
     const body = `<div class="space-y-4 p-5">
       <div><label class="${LABEL}">Subject *</label>
-        <input id="notif-send-subject" type="text" class="${FIELD}" placeholder="Notification subject"></div>
+        <input id="notif-send-subject" type="text" class="tc-input ${FIELD}" placeholder="Notification subject"></div>
       <div><label class="${LABEL}">Message Body *</label>
-        <textarea id="notif-send-body" rows="4" class="${FIELD} resize-none" placeholder="Notification message..."></textarea></div>
+        <textarea id="notif-send-body" rows="4" class="tc-input resize-none ${FIELD}" placeholder="Notification message..."></textarea></div>
       <div><label class="${LABEL}">Target Audience</label>
-        <select id="notif-send-target" class="${FIELD}">${targetOpts}</select></div>
+        <select id="notif-send-target" class="tc-input ${FIELD}">${targetOpts}</select></div>
     </div>`;
     const footer = `<div class="flex gap-3 p-4 pt-0">
-      <button data-click="TOC.notifications._submitSend" class="flex-1 bg-theme hover:opacity-90 text-white text-sm font-bold py-2 rounded-lg transition">Send Now</button>
-      <button data-click="TOC.drawer.close" class="text-dc-text text-sm py-2 px-4 hover:text-white transition">Cancel</button>
+      <button data-click="TOC.notifications._submitSend" class="tc-btn tc-btn-primary flex-1">Send Now</button>
+      <button data-click="TOC.drawer.close" class="tc-btn">Cancel</button>
     </div>`;
     TOC.drawer.open('Send Notification', body, footer);
     setTimeout(() => document.getElementById('notif-send-subject')?.focus(), 50);
@@ -472,17 +472,17 @@
     const targetOpts = ['all', 'teams', 'staff'].map(t => `<option value="${t}">${t}</option>`).join('');
     const body = `<div class="space-y-4 p-5">
       <div><label class="${LABEL}">Subject *</label>
-        <input id="notif-sched-subject" type="text" class="${FIELD}" placeholder="Notification subject"></div>
+        <input id="notif-sched-subject" type="text" class="tc-input ${FIELD}" placeholder="Notification subject"></div>
       <div><label class="${LABEL}">Message Body *</label>
-        <textarea id="notif-sched-body" rows="4" class="${FIELD} resize-none" placeholder="Notification message..."></textarea></div>
+        <textarea id="notif-sched-body" rows="4" class="tc-input resize-none ${FIELD}" placeholder="Notification message..."></textarea></div>
       <div><label class="${LABEL}">Target Audience</label>
-        <select id="notif-sched-target" class="${FIELD}">${targetOpts}</select></div>
+        <select id="notif-sched-target" class="tc-input ${FIELD}">${targetOpts}</select></div>
       <div><label class="${LABEL}">Schedule For *</label>
-        <input id="notif-sched-dt" type="datetime-local" class="${FIELD}"></div>
+        <input id="notif-sched-dt" type="datetime-local" class="tc-input ${FIELD}"></div>
     </div>`;
     const footer = `<div class="flex gap-3 p-4 pt-0">
-      <button data-click="TOC.notifications._submitSchedule" class="flex-1 bg-theme hover:opacity-90 text-white text-sm font-bold py-2 rounded-lg transition">Schedule</button>
-      <button data-click="TOC.drawer.close" class="text-dc-text text-sm py-2 px-4 hover:text-white transition">Cancel</button>
+      <button data-click="TOC.notifications._submitSchedule" class="tc-btn tc-btn-primary flex-1">Schedule</button>
+      <button data-click="TOC.drawer.close" class="tc-btn">Cancel</button>
     </div>`;
     TOC.drawer.open('Schedule Notification', body, footer);
     setTimeout(() => document.getElementById('notif-sched-subject')?.focus(), 50);
@@ -510,11 +510,11 @@
     const body = `<div class="space-y-4 p-5">
       ${teams.length
         ? `<div><label class="${LABEL}">Team *</label>
-            <select id="notif-team-id" class="${FIELD}">${teamOpts}</select></div>`
+            <select id="notif-team-id" class="tc-input ${FIELD}">${teamOpts}</select></div>`
         : `<div><label class="${LABEL}">Team ID *</label>
-            <input id="notif-team-id" type="number" class="${FIELD}" placeholder="Numeric team ID" value="${esc(targetId)}"></div>`}
+            <input id="notif-team-id" type="number" class="tc-input ${FIELD}" placeholder="Numeric team ID" value="${esc(targetId)}"></div>`}
       <div><label class="${LABEL}">Message *</label>
-        <textarea id="notif-team-msg" rows="4" class="${FIELD} resize-none" placeholder="Message to team..."></textarea></div>
+        <textarea id="notif-team-msg" rows="4" class="tc-input resize-none ${FIELD}" placeholder="Message to team..."></textarea></div>
     </div>`;
     TOC.drawer.open('Send Team Message', body, drawerFooter("TOC.notifications._submitTeamMsg()", 'Send Message'));
     setTimeout(() => document.getElementById('notif-team-msg')?.focus(), 50);

@@ -142,24 +142,24 @@
         if (!el) return;
 
         if (state === 'loading') {
-            el.className = 'text-[10px] font-mono text-dc-warning mt-1';
+            el.className = 'text-xs tabular-nums text-dc-warning mt-1';
             el.textContent = note || 'Syncing settings...';
             return;
         }
 
         if (state === 'error') {
-            el.className = 'text-[10px] font-mono text-dc-danger mt-1';
+            el.className = 'text-xs tabular-nums text-dc-danger mt-1';
             el.textContent = note || 'Sync failed';
             return;
         }
 
         if (_settingsLastInitAt > 0) {
-            el.className = 'text-[10px] font-mono text-dc-text mt-1';
+            el.className = 'text-xs tabular-nums text-dc-text mt-1';
             el.textContent = 'Last sync ' + _formatTime(new Date(_settingsLastInitAt));
             return;
         }
 
-        el.className = 'text-[10px] font-mono text-dc-text mt-1';
+        el.className = 'text-xs tabular-nums text-dc-text mt-1';
         el.textContent = 'Not synced yet';
     }
 
@@ -177,9 +177,9 @@
         el.innerHTML = '<div class="flex items-start gap-3">'
             + '<i data-lucide="wifi-off" class="w-4 h-4 text-dc-danger shrink-0 mt-0.5"></i>'
             + '<div class="min-w-0 flex-1">'
-            + '<p class="text-xs font-bold text-white">Settings refresh failed</p>'
-            + '<p class="text-[11px] text-dc-text mt-1">' + esc(message) + '</p>'
-            + '<button type="button" class="mt-2 px-2.5 py-1 rounded border border-dc-danger/40 text-[10px] font-bold uppercase tracking-wider text-dc-danger hover:bg-dc-danger/20 transition-colors" data-click="TOC.settings.init" data-click-args="[{&quot;force&quot;:true}]">Retry now</button>'
+            + '<p class="text-[13px] font-semibold text-dc-textBright">Settings refresh failed</p>'
+            + '<p class="text-xs text-dc-text mt-1">' + esc(message) + '</p>'
+            + '<button type="button" class="tc-btn is-danger mt-2" data-click="TOC.settings.init" data-click-args="[{&quot;force&quot;:true}]">Retry now</button>'
             + '</div></div>';
         if (typeof lucide !== 'undefined') {
             try { lucide.createIcons(); } catch (e) { /* ok */ }
@@ -227,7 +227,7 @@
             if (!summaryTitle || summaryTitle.querySelector('[data-settings-section-state]')) return;
             const pill = document.createElement('span');
             pill.setAttribute('data-settings-section-state', section.id);
-            pill.className = 'hidden ml-2 px-2 py-0.5 rounded-full text-[9px] uppercase tracking-wider font-bold border';
+            pill.className = 'hidden ml-2 px-2 py-0.5 rounded-full text-xs font-medium border';
             summaryTitle.appendChild(pill);
         });
     }
@@ -243,31 +243,31 @@
         }
 
         pill.classList.remove('hidden');
-        pill.classList.remove('border-dc-warning/40', 'text-dc-warning', 'bg-dc-warning/10');
-        pill.classList.remove('border-dc-success/40', 'text-dc-success', 'bg-dc-success/10');
-        pill.classList.remove('border-theme/40', 'text-theme', 'bg-theme/10');
-        pill.classList.remove('border-dc-danger/40', 'text-dc-danger', 'bg-dc-danger/10');
+        pill.classList.remove('border-dc-warning/30', 'text-dc-warning', 'bg-dc-warningBg');
+        pill.classList.remove('border-dc-success/30', 'text-dc-success', 'bg-dc-successBg');
+        pill.classList.remove('border-theme/40', 'text-theme', 'bg-theme-muted');
+        pill.classList.remove('border-dc-danger/30', 'text-dc-danger', 'bg-dc-dangerBg');
 
         if (state === 'dirty') {
-            pill.classList.add('border-dc-warning/40', 'text-dc-warning', 'bg-dc-warning/10');
+            pill.classList.add('border-dc-warning/30', 'text-dc-warning', 'bg-dc-warningBg');
             pill.textContent = text || 'Unsaved';
             return;
         }
 
         if (state === 'saving') {
-            pill.classList.add('border-theme/40', 'text-theme', 'bg-theme/10');
+            pill.classList.add('border-theme/40', 'text-theme', 'bg-theme-muted');
             pill.textContent = text || 'Saving';
             return;
         }
 
         if (state === 'saved') {
-            pill.classList.add('border-dc-success/40', 'text-dc-success', 'bg-dc-success/10');
+            pill.classList.add('border-dc-success/30', 'text-dc-success', 'bg-dc-successBg');
             pill.textContent = text || 'Saved';
             return;
         }
 
         if (state === 'error') {
-            pill.classList.add('border-dc-danger/40', 'text-dc-danger', 'bg-dc-danger/10');
+            pill.classList.add('border-dc-danger/30', 'text-dc-danger', 'bg-dc-dangerBg');
             pill.textContent = text || 'Fix errors';
         }
     }
@@ -348,7 +348,7 @@
     function _clearFieldErrors () {
         document.querySelectorAll('[data-settings-field-error-for]').forEach(function (el) { el.remove(); });
         document.querySelectorAll('[data-field]').forEach(function (fieldEl) {
-            fieldEl.classList.remove('border-dc-danger', 'ring-1', 'ring-dc-danger/40');
+            fieldEl.classList.remove('border-dc-danger/30', 'ring-1', 'ring-dc-danger/40');
             fieldEl.removeAttribute('aria-invalid');
             fieldEl.removeAttribute('aria-describedby');
         });
@@ -367,7 +367,7 @@
             const input = Array.from(document.querySelectorAll('#view-settings [data-field]')).find(el => el.dataset.field === field);
             if (!input) return;
 
-            input.classList.add('border-dc-danger', 'ring-1', 'ring-dc-danger/40');
+            input.classList.add('border-dc-danger/30', 'ring-1', 'ring-dc-danger/40');
             input.setAttribute('aria-invalid', 'true');
 
             const errId = 'settings-error-' + field;
@@ -376,7 +376,7 @@
             const msgEl = document.createElement('p');
             msgEl.id = errId;
             msgEl.setAttribute('data-settings-field-error-for', field);
-            msgEl.className = 'mt-1 text-[11px] text-dc-danger';
+            msgEl.className = 'mt-1 text-xs text-dc-danger';
             msgEl.textContent = messages[0] || 'Invalid value';
             input.insertAdjacentElement('afterend', msgEl);
 
@@ -563,8 +563,8 @@
             const btn = document.createElement('button');
             btn.type = 'button';
             btn.setAttribute('data-settings-save-detail', detailsId || sectionId || 'generic');
-            btn.className = 'ml-3 px-3 py-1 rounded-md border text-[10px] font-bold uppercase tracking-wider transition-colors '
-                + 'border-theme/35 text-theme hover:text-white hover:border-theme/60 hover:bg-theme/15';
+            btn.className = 'ml-3 px-3 py-1 rounded-md border text-xs font-medium transition-colors '
+                + 'border-theme/40 text-theme hover:text-dc-textBright hover:border-theme/40 hover:bg-theme-muted';
             btn.textContent = 'Save';
 
             if (SETTINGS_SECTION_IDS.includes(sectionId)) {
@@ -1246,18 +1246,18 @@
         const list = document.getElementById('veto-steps-list');
         if (!list) return;
         if (!vetoSequence.length) {
-            list.innerHTML = '<p class="text-xs text-dc-text italic">No steps defined. Add bans/picks above.</p>';
+            list.innerHTML = '<p class="text-[13px] text-dc-text">No steps defined. Add bans/picks above.</p>';
             return;
         }
         list.innerHTML = vetoSequence.map((s, i) => {
-            var badge = s.action === 'ban' ? 'bg-dc-danger/20 text-dc-danger' : s.action === 'pick' ? 'bg-dc-success/20 text-dc-success' : 'bg-dc-warning/20 text-dc-warning';
-            return '<div class="flex items-center gap-2 py-1.5 px-3 bg-dc-surface/50 rounded-lg border border-dc-border">'
-                + '<span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded ' + badge + '">' + esc(s.action) + '</span>'
-                + '<select data-change="TOC.settings.changeVetoTeam" data-change-args="[' + i + ']" data-change-pass="value" class="flex-1 bg-dc-surface border border-dc-border rounded px-2 py-1 text-xs text-dc-textBright">'
+            var badge = s.action === 'ban' ? 'bg-dc-dangerBg text-dc-danger' : s.action === 'pick' ? 'bg-dc-successBg text-dc-success' : 'bg-dc-warningBg text-dc-warning';
+            return '<div class="flex items-center gap-2 py-1.5 px-3 bg-dc-panel rounded-lg border border-dc-border">'
+                + '<span class="text-xs font-medium px-2 py-0.5 rounded ' + badge + '">' + esc(s.action) + '</span>'
+                + '<select data-change="TOC.settings.changeVetoTeam" data-change-args="[' + i + ']" data-change-pass="value" class="tc-input flex-1">'
                 + '<option value="higher_seed"' + (s.team === 'higher_seed' ? ' selected' : '') + '>Higher Seed</option>'
                 + '<option value="lower_seed"' + (s.team === 'lower_seed' ? ' selected' : '') + '>Lower Seed</option>'
                 + '</select>'
-                + '<button data-click="TOC.settings.removeVetoStep" data-click-args="[' + i + ']" class="p-1 text-dc-danger hover:bg-dc-danger/10 rounded" title="Remove">&times;</button>'
+                + '<button data-click="TOC.settings.removeVetoStep" data-click-args="[' + i + ']" class="tc-icon-btn is-danger" title="Remove">&times;</button>'
                 + '</div>';
         }).join('');
     }
@@ -1272,8 +1272,8 @@
             if (!list) return;
             if (!maps || !maps.length) {
                 list.innerHTML = '<div class="text-center py-4">'
-                    + '<p class="text-xs text-dc-text italic">No maps configured for this game yet.</p>'
-                    + '<p class="text-[10px] text-dc-text/60 mt-1">Ask an admin to seed the game\'s map pool via Django admin (apps/games).</p>'
+                    + '<p class="text-[13px] text-dc-text">No maps configured for this game yet.</p>'
+                    + '<p class="text-xs text-dc-text mt-1">Ask an admin to seed the game\'s map pool via Django admin (apps/games).</p>'
                     + '</div>';
                 return;
             }
@@ -1281,24 +1281,24 @@
             // from apps/games (canonical) + per-tournament overrides. The
             // organizer toggles per-tournament; deletion of game-level
             // maps is NOT allowed from TOC.
-            const banner = '<div class="mb-3 p-2.5 rounded-lg bg-dc-info/10 border border-dc-info/30 flex items-start gap-2">'
+            const banner = '<div class="mb-3 p-2.5 rounded-lg bg-dc-infoBg border border-dc-info/30 flex items-start gap-2">'
                 + '<i data-lucide="info" class="w-3.5 h-3.5 text-dc-info mt-0.5 shrink-0"></i>'
                 + '<div class="flex-1">'
-                + '<p class="text-[11px] text-dc-info font-bold">Tournament Map Pool</p>'
-                + '<p class="text-[10px] text-dc-text mt-0.5">These maps come from the game database. Changes here only affect this tournament. Use Enable/Disable to control which maps are available for veto; game-level edits happen in the games admin.</p>'
+                + '<p class="text-xs text-dc-info font-semibold">Tournament Map Pool</p>'
+                + '<p class="text-xs text-dc-text mt-0.5">These maps come from the game database. Changes here only affect this tournament. Use Enable/Disable to control which maps are available for veto; game-level edits happen in the games admin.</p>'
                 + '</div></div>';
 
             // Source → label / badge mapping for clarity.
             function _sourceMeta(source) {
                 switch (source) {
                     case 'tournament_enabled':
-                        return { label: 'Tournament Enabled', cls: 'text-dc-success bg-dc-success/10 border-dc-success/30' };
+                        return { label: 'Tournament Enabled', cls: 'text-dc-success bg-dc-successBg border-dc-success/30' };
                     case 'tournament_disabled':
-                        return { label: 'Tournament Disabled', cls: 'text-amber-400 bg-amber-500/10 border-amber-500/30' };
+                        return { label: 'Tournament Disabled', cls: 'text-dc-warning bg-dc-warningBg border-dc-warning/30' };
                     case 'game_default':
-                        return { label: 'Game Default', cls: 'text-dc-info bg-dc-info/10 border-dc-info/30' };
+                        return { label: 'Game Default', cls: 'text-dc-info bg-dc-infoBg border-dc-info/30' };
                     case 'custom':
-                        return { label: 'Custom Override', cls: 'text-purple-300 bg-purple-500/10 border-purple-500/30' };
+                        return { label: 'Custom Override', cls: 'text-theme bg-theme-muted border-dc-border' };
                     default:
                         return { label: source || '—', cls: 'text-dc-text bg-dc-surface border-dc-border' };
                 }
@@ -1316,18 +1316,18 @@
                 // for game-default rows on first click.
                 const toggleBtn = '<button data-click="TOC.settings.toggleMap" '
                     + 'data-click-args="[&quot;' + esc(idStr) + '&quot;,' + (!m.is_active) + ']" '
-                    + 'class="px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest border rounded transition-colors '
+                    + 'class="tc-btn '
                     + (m.is_active
-                        ? 'border-amber-500/40 text-amber-300 hover:bg-amber-500/10'
-                        : 'border-dc-success/40 text-dc-success hover:bg-dc-success/10')
+                        ? 'border-dc-warning/30 text-dc-warning hover:bg-dc-warningBg'
+                        : 'border-dc-success/30 text-dc-success hover:bg-dc-successBg')
                     + '">' + (m.is_active ? 'Disable' : 'Enable') + '</button>';
 
-                return '<div class="flex items-center justify-between py-2 px-3 bg-dc-surface/50 rounded-lg border border-dc-border ' + rowDimmed + '">'
+                return '<div class="flex items-center justify-between py-2 px-3 bg-dc-panel rounded-lg border border-dc-border ' + rowDimmed + '">'
                     + '<div class="flex items-center gap-2 min-w-0 flex-1">'
-                    + '<span class="w-2 h-2 rounded-full ' + activeDot + ' shrink-0"></span>'
-                    + '<span class="text-sm text-white font-medium truncate">' + esc(m.map_name) + '</span>'
-                    + (m.map_code ? '<span class="text-[10px] text-dc-text font-mono shrink-0">' + esc(m.map_code) + '</span>' : '')
-                    + '<span class="text-[9px] uppercase tracking-widest font-bold border rounded px-1.5 py-0.5 ' + meta.cls + '">' + meta.label + '</span>'
+                    + '<span class="w-2 h-2 rounded-full shrink-0 ' + activeDot + '"></span>'
+                    + '<span class="text-sm text-dc-textBright font-medium truncate">' + esc(m.map_name) + '</span>'
+                    + (m.map_code ? '<span class="text-xs text-dc-text tabular-nums shrink-0">' + esc(m.map_code) + '</span>' : '')
+                    + '<span class="text-xs font-medium border rounded px-1.5 py-0.5 ' + meta.cls + '">' + meta.label + '</span>'
                     + '</div>'
                     + '<div class="flex items-center gap-1 shrink-0 ml-2">' + toggleBtn + '</div>'
                     + '</div>';
@@ -1338,11 +1338,11 @@
 
     function openAddMap () {
         showOverlay('Add Map', '<div class="space-y-4">'
-            + '<div><label class="block text-xs text-dc-text mb-1">Map Name</label>'
-            + '<input id="new-map-name" type="text" class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright focus:outline-none focus:border-theme/50"></div>'
-            + '<div><label class="block text-xs text-dc-text mb-1">Map Code</label>'
-            + '<input id="new-map-code" type="text" class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright focus:outline-none focus:border-theme/50"></div>'
-            + '<button data-click="TOC.settings.confirmAddMap" class="w-full py-2 rounded-lg bg-theme text-black text-sm font-bold hover:opacity-90">Add Map</button>'
+            + '<div><label class="block text-[13px] text-dc-text mb-1">Map Name</label>'
+            + '<input id="new-map-name" type="text" class="tc-input w-full"></div>'
+            + '<div><label class="block text-[13px] text-dc-text mb-1">Map Code</label>'
+            + '<input id="new-map-code" type="text" class="tc-input w-full"></div>'
+            + '<button data-click="TOC.settings.confirmAddMap" class="tc-btn tc-btn-primary w-full">Add Map</button>'
             + '</div>');
     }
 
@@ -1386,14 +1386,14 @@
             const list = document.getElementById('region-list');
             if (!list) return;
             if (!regions || !regions.length) {
-                list.innerHTML = '<p class="text-xs text-dc-text italic text-center py-4">No regions configured.</p>';
+                list.innerHTML = '<p class="text-[13px] text-dc-text text-center py-4">No regions configured.</p>';
                 return;
             }
             list.innerHTML = regions.map(r =>
-                '<div class="flex items-center justify-between py-2 px-3 bg-dc-surface/50 rounded-lg border border-dc-border">'
-                + '<div><span class="text-sm text-white font-medium">' + esc(r.name) + '</span>'
-                + ' <span class="text-[10px] text-dc-text font-mono">' + esc(r.code) + '</span></div>'
-                + '<button data-click="TOC.settings.deleteRegion" data-click-args="[&quot;' + r.id + '&quot;]" class="px-2 py-1 text-[10px] border border-dc-danger/30 text-dc-danger rounded hover:bg-dc-danger/10 transition-colors">Delete</button>'
+                '<div class="flex items-center justify-between py-2 px-3 bg-dc-panel rounded-lg border border-dc-border">'
+                + '<div><span class="text-sm text-dc-textBright font-medium">' + esc(r.name) + '</span>'
+                + ' <span class="text-xs text-dc-text tabular-nums">' + esc(r.code) + '</span></div>'
+                + '<button data-click="TOC.settings.deleteRegion" data-click-args="[&quot;' + r.id + '&quot;]" class="tc-btn is-danger">Delete</button>'
                 + '</div>'
             ).join('');
         } catch (e) { console.warn('[TOC.settings] loadRegions failed', e); }
@@ -1401,11 +1401,11 @@
 
     function openAddRegion () {
         showOverlay('Add Region', '<div class="space-y-4">'
-            + '<div><label class="block text-xs text-dc-text mb-1">Region Name</label>'
-            + '<input id="new-region-name" type="text" class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright focus:outline-none focus:border-theme/50"></div>'
-            + '<div><label class="block text-xs text-dc-text mb-1">Region Code</label>'
-            + '<input id="new-region-code" type="text" class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright focus:outline-none focus:border-theme/50"></div>'
-            + '<button data-click="TOC.settings.confirmAddRegion" class="w-full py-2 rounded-lg bg-theme text-black text-sm font-bold hover:opacity-90">Add Region</button>'
+            + '<div><label class="block text-[13px] text-dc-text mb-1">Region Name</label>'
+            + '<input id="new-region-name" type="text" class="tc-input w-full"></div>'
+            + '<div><label class="block text-[13px] text-dc-text mb-1">Region Code</label>'
+            + '<input id="new-region-code" type="text" class="tc-input w-full"></div>'
+            + '<button data-click="TOC.settings.confirmAddRegion" class="tc-btn tc-btn-primary w-full">Add Region</button>'
             + '</div>');
     }
 
@@ -1433,19 +1433,19 @@
             const list = document.getElementById('rulebook-list');
             if (!list) return;
             if (!rulebookVersions.length) {
-                list.innerHTML = '<p class="text-xs text-dc-text italic text-center py-4">No rulebook versions yet.</p>';
+                list.innerHTML = '<p class="text-[13px] text-dc-text text-center py-4">No rulebook versions yet.</p>';
                 return;
             }
             list.innerHTML = rulebookVersions.map(v =>
-                '<div class="flex items-center justify-between py-2 px-3 bg-dc-surface/50 rounded-lg border border-dc-border">'
+                '<div class="flex items-center justify-between py-2 px-3 bg-dc-panel rounded-lg border border-dc-border">'
                 + '<div class="flex items-center gap-2">'
-                + '<span class="text-sm text-white font-bold">v' + esc(v.version) + '</span>'
-                + (v.is_active ? '<span class="text-xs text-dc-success">' + (v.matches_public ? 'Published' : 'Changes pending') + '</span>' : '')
-                + (v.changelog ? '<span class="text-xs text-dc-text truncate max-w-[200px]">' + esc(v.changelog) + '</span>' : '')
+                + '<span class="text-sm text-dc-textBright font-semibold">v' + esc(v.version) + '</span>'
+                + (v.is_active ? '<span class="text-[13px] text-dc-success">' + (v.matches_public ? 'Published' : 'Changes pending') + '</span>' : '')
+                + (v.changelog ? '<span class="text-[13px] text-dc-text truncate max-w-[200px]">' + esc(v.changelog) + '</span>' : '')
                 + '</div>'
                 + '<div class="flex items-center gap-1">'
-                + '<button data-click="TOC.settings.editRulebook" data-click-args="[&quot;' + v.id + '&quot;]" class="px-2 py-1 text-[10px] border border-dc-border rounded hover:bg-dc-surface transition-colors text-dc-text">Edit</button>'
-                + (!v.matches_public || !v.is_active ? '<button data-click="TOC.settings.publishRulebook" data-click-args="[&quot;' + v.id + '&quot;]" class="px-2 py-1 text-[10px] border border-dc-success/30 text-dc-success rounded hover:bg-dc-success/10 transition-colors">Publish</button>' : '')
+                + '<button data-click="TOC.settings.editRulebook" data-click-args="[&quot;' + v.id + '&quot;]" class="tc-btn">Edit</button>'
+                + (!v.matches_public || !v.is_active ? '<button data-click="TOC.settings.publishRulebook" data-click-args="[&quot;' + v.id + '&quot;]" class="tc-btn">Publish</button>' : '')
                 + '</div></div>'
             ).join('');
         } catch (e) { console.warn('[TOC.settings] loadRulebook failed', e); }
@@ -1460,10 +1460,10 @@
         const args = isNew ? '' : ' data-click-args="[&quot;' + esc(version.id) + '&quot;]"';
         TOC.drawer.open(isNew ? 'New rulebook version' : 'Edit rulebook version ' + version.version,
             '<div class="space-y-4">'
-            + (isNew ? '<label class="block">Version name<input id="rulebook-version-name" class="toc-input w-full" maxlength="30" placeholder="For example, 2.0"></label>' : '')
+            + (isNew ? '<label class="block">Version name<input id="rulebook-version-name" class="tc-input w-full" maxlength="30" placeholder="For example, 2.0"></label>' : '')
             + '<label for="rulebook-version-content" class="block">Rulebook</label>'
-            + '<textarea id="rulebook-version-content" data-richtext="Versioned rulebook" class="toc-input w-full" placeholder="Write the rules for this version."></textarea>'
-            + '<label class="block">Change summary<input id="rulebook-version-summary" class="toc-input w-full" value="' + esc(version?.changelog || '') + '"></label>'
+            + '<textarea id="rulebook-version-content" data-richtext="Versioned rulebook" class="tc-input w-full" placeholder="Write the rules for this version."></textarea>'
+            + '<label class="block">Change summary<input id="rulebook-version-summary" class="tc-input w-full" value="' + esc(version?.changelog || '') + '"></label>'
             + '<p class="text-sm text-dc-text">Publish this version when you want it to replace the public rulebook.</p>'
             + '<p id="rulebook-version-feedback" role="status" class="text-sm text-dc-danger"></p>'
             + '</div>',
@@ -1586,7 +1586,7 @@
             var list = document.getElementById('payment-methods-list');
             if (!list) return;
             if (!paymentMethods.length) {
-                list.innerHTML = '<p class="text-xs text-dc-text italic text-center py-4">No payment methods configured.</p>';
+                list.innerHTML = '<p class="text-[13px] text-dc-text text-center py-4">No payment methods configured.</p>';
                 return;
             }
 
@@ -1614,16 +1614,16 @@
             list.innerHTML = paymentMethods.map(function (m) {
                 var label = methodLabel(m.method);
                 var acct = summarizeAccount(m);
-                return '<div class="flex items-center justify-between py-2 px-3 bg-dc-surface/50 rounded-lg border border-dc-border gap-2">'
+                return '<div class="flex items-center justify-between py-2 px-3 bg-dc-panel rounded-lg border border-dc-border gap-2">'
                     + '<div class="flex items-center gap-2">'
                     + '<span class="w-2 h-2 rounded-full ' + (m.is_enabled ? 'bg-dc-success' : 'bg-dc-text/30') + '"></span>'
-                    + '<span class="text-[11px] px-2 py-0.5 rounded-full border border-dc-border text-dc-textBright bg-dc-bg/70">' + esc(label) + '</span>'
-                    + (acct ? '<span class="text-xs text-dc-text">' + esc(acct) + '</span>' : '')
-                    + '<span class="text-[10px] ' + (m.is_enabled ? 'text-dc-success' : 'text-dc-text') + '">' + (m.is_enabled ? 'Enabled' : 'Disabled') + '</span>'
+                    + '<span class="text-xs px-2 py-0.5 rounded-full border border-dc-border text-dc-textBright bg-dc-panel">' + esc(label) + '</span>'
+                    + (acct ? '<span class="text-[13px] text-dc-text">' + esc(acct) + '</span>' : '')
+                    + '<span class="text-xs ' + (m.is_enabled ? 'text-dc-success' : 'text-dc-text') + '">' + (m.is_enabled ? 'Enabled' : 'Disabled') + '</span>'
                     + '</div>'
                     + '<div class="flex items-center gap-1">'
-                    + '<button data-click="TOC.settings.editPaymentMethod" data-click-args="[' + m.id + ']" class="px-2 py-1 text-[10px] border border-dc-border rounded hover:bg-dc-surface transition-colors text-dc-text">Edit</button>'
-                    + '<button data-click="TOC.settings.deletePaymentMethod" data-click-args="[' + m.id + ']" class="px-2 py-1 text-[10px] border border-dc-danger/30 text-dc-danger rounded hover:bg-dc-danger/10 transition-colors">Delete</button>'
+                    + '<button data-click="TOC.settings.editPaymentMethod" data-click-args="[' + m.id + ']" class="tc-btn">Edit</button>'
+                    + '<button data-click="TOC.settings.deletePaymentMethod" data-click-args="[' + m.id + ']" class="tc-btn is-danger">Delete</button>'
                     + '</div></div>';
             }).join('');
         } catch (e) { console.warn('[TOC.settings] loadPaymentMethods failed', e); }
@@ -1631,14 +1631,14 @@
 
     function openAddPaymentMethod () {
         showOverlay('Add Payment Method', '<div class="space-y-4">'
-            + '<div><label class="block text-xs text-dc-text mb-1">Provider</label>'
-            + '<select id="pm-method" class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright focus:outline-none focus:border-theme/50" data-change="TOC.settings.syncPaymentMethodFields">'
+            + '<div><label class="block text-[13px] text-dc-text mb-1">Provider</label>'
+            + '<select id="pm-method" class="tc-input w-full" data-change="TOC.settings.syncPaymentMethodFields">'
             + '<option value="bkash">bKash</option><option value="nagad">Nagad</option><option value="rocket">Rocket</option>'
             + '<option value="bank_transfer">Bank Transfer</option><option value="deltacoin">Coins</option></select></div>'
             + '<div id="pm-fields"></div>'
             + '<div class="flex items-center gap-2">'
-            + '<button id="pm-submit-add" data-click="TOC.settings.confirmAddPaymentMethod" class="flex-1 py-2 rounded-lg bg-theme text-black text-sm font-bold hover:opacity-90">Add Method</button>'
-            + '<button data-click="TOC.settings.dismissPaymentOverlay" class="px-4 py-2 rounded-lg border border-dc-border text-dc-text text-sm hover:bg-dc-surface transition-colors">Cancel</button>'
+            + '<button id="pm-submit-add" data-click="TOC.settings.confirmAddPaymentMethod" class="tc-btn tc-btn-primary flex-1">Add Method</button>'
+            + '<button data-click="TOC.settings.dismissPaymentOverlay" class="tc-btn">Cancel</button>'
             + '</div>'
             + '</div>');
         syncPaymentMethodFields();
@@ -1661,37 +1661,37 @@
             deltacoin: 'Add short payout notes if you require memo/reference format.',
         };
         var html = '';
-        html += '<div class="mb-2 text-[11px] text-dc-text bg-dc-bg/60 border border-dc-border rounded-lg px-3 py-2">'
+        html += '<div class="mb-2 text-xs text-dc-text bg-dc-panel border border-dc-border rounded-lg px-3 py-2">'
             + '<span class="text-dc-textBright font-semibold">Tip:</span> ' + esc(hint[method] || 'Complete all required fields to avoid failed payments.')
             + '</div>';
         if (method === 'bkash' || method === 'nagad' || method === 'rocket') {
             var prefix = method;
             html += '<div class="space-y-3">'
-                + '<div><label class="block text-xs text-dc-text mb-1">Account Number</label>'
-                + '<input id="pm-account-number" type="text" value="' + esc(s[prefix + '_account_number'] || '') + '" class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright focus:outline-none focus:border-theme/50" placeholder="01XXXXXXXXX" autocomplete="off"></div>'
-                + '<div><label class="block text-xs text-dc-text mb-1">Account Name</label>'
-                + '<input id="pm-account-name" type="text" value="' + esc(s[prefix + '_account_name'] || '') + '" class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright focus:outline-none focus:border-theme/50" autocomplete="name"></div>'
-                + '<div><label class="block text-xs text-dc-text mb-1">Account Type</label>'
-                + '<select id="pm-account-type" class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright focus:outline-none focus:border-theme/50">'
+                + '<div><label class="block text-[13px] text-dc-text mb-1">Account Number</label>'
+                + '<input id="pm-account-number" type="text" value="' + esc(s[prefix + '_account_number'] || '') + '" class="tc-input w-full" placeholder="01XXXXXXXXX" autocomplete="off"></div>'
+                + '<div><label class="block text-[13px] text-dc-text mb-1">Account Name</label>'
+                + '<input id="pm-account-name" type="text" value="' + esc(s[prefix + '_account_name'] || '') + '" class="tc-input w-full" autocomplete="name"></div>'
+                + '<div><label class="block text-[13px] text-dc-text mb-1">Account Type</label>'
+                + '<select id="pm-account-type" class="tc-input w-full">'
                 + '<option value="personal">Personal</option><option value="merchant">Merchant</option><option value="agent">Agent</option></select></div>'
-                + '<div><label class="block text-xs text-dc-text mb-1">Instructions</label>'
-                + '<textarea id="pm-instructions" rows="2" class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright focus:outline-none focus:border-theme/50">' + esc(s[prefix + '_instructions'] || '') + '</textarea></div>'
-                + '<label class="flex items-center gap-2 text-sm text-dc-text cursor-pointer"><input id="pm-ref-required" type="checkbox" ' + ((s[prefix + '_reference_required'] ?? true) ? 'checked' : '') + ' class="rounded border-dc-border bg-dc-surface text-theme"> Reference Required</label>'
+                + '<div><label class="block text-[13px] text-dc-text mb-1">Instructions</label>'
+                + '<textarea id="pm-instructions" rows="2" class="tc-input w-full">' + esc(s[prefix + '_instructions'] || '') + '</textarea></div>'
+                + '<label class="flex items-center gap-2 text-sm text-dc-text cursor-pointer"><input id="pm-ref-required" type="checkbox" ' + ((s[prefix + '_reference_required'] ?? true) ? 'checked' : '') + ' class="tc-check"> Reference Required</label>'
                 + '</div>';
         } else if (method === 'bank_transfer') {
             html += '<div class="space-y-3">'
-                + '<div><label class="block text-xs text-dc-text mb-1">Bank Name</label><input id="pm-bank-name" value="' + esc(s.bank_name || '') + '" type="text" class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright focus:outline-none focus:border-theme/50"></div>'
-                + '<div><label class="block text-xs text-dc-text mb-1">Branch</label><input id="pm-bank-branch" value="' + esc(s.bank_branch || '') + '" type="text" class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright focus:outline-none focus:border-theme/50"></div>'
-                + '<div><label class="block text-xs text-dc-text mb-1">Account Number</label><input id="pm-bank-acct" value="' + esc(s.bank_account_number || '') + '" type="text" class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright focus:outline-none focus:border-theme/50"></div>'
-                + '<div><label class="block text-xs text-dc-text mb-1">Account Name</label><input id="pm-bank-acct-name" value="' + esc(s.bank_account_name || '') + '" type="text" class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright focus:outline-none focus:border-theme/50"></div>'
-                + '<div><label class="block text-xs text-dc-text mb-1">Routing Number</label><input id="pm-bank-routing" value="' + esc(s.bank_routing_number || '') + '" type="text" class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright focus:outline-none focus:border-theme/50"></div>'
-                + '<div><label class="block text-xs text-dc-text mb-1">SWIFT Code</label><input id="pm-bank-swift" value="' + esc(s.bank_swift_code || '') + '" type="text" class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright focus:outline-none focus:border-theme/50"></div>'
-                + '<div><label class="block text-xs text-dc-text mb-1">Instructions</label><textarea id="pm-bank-instructions" rows="2" class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright focus:outline-none focus:border-theme/50">' + esc(s.bank_instructions || '') + '</textarea></div>'
-                + '<label class="flex items-center gap-2 text-sm text-dc-text cursor-pointer"><input id="pm-bank-ref-required" type="checkbox" ' + ((s.bank_reference_required ?? true) ? 'checked' : '') + ' class="rounded border-dc-border bg-dc-surface text-theme"> Reference Required</label>'
+                + '<div><label class="block text-[13px] text-dc-text mb-1">Bank Name</label><input id="pm-bank-name" value="' + esc(s.bank_name || '') + '" type="text" class="tc-input w-full"></div>'
+                + '<div><label class="block text-[13px] text-dc-text mb-1">Branch</label><input id="pm-bank-branch" value="' + esc(s.bank_branch || '') + '" type="text" class="tc-input w-full"></div>'
+                + '<div><label class="block text-[13px] text-dc-text mb-1">Account Number</label><input id="pm-bank-acct" value="' + esc(s.bank_account_number || '') + '" type="text" class="tc-input w-full"></div>'
+                + '<div><label class="block text-[13px] text-dc-text mb-1">Account Name</label><input id="pm-bank-acct-name" value="' + esc(s.bank_account_name || '') + '" type="text" class="tc-input w-full"></div>'
+                + '<div><label class="block text-[13px] text-dc-text mb-1">Routing Number</label><input id="pm-bank-routing" value="' + esc(s.bank_routing_number || '') + '" type="text" class="tc-input w-full"></div>'
+                + '<div><label class="block text-[13px] text-dc-text mb-1">SWIFT Code</label><input id="pm-bank-swift" value="' + esc(s.bank_swift_code || '') + '" type="text" class="tc-input w-full"></div>'
+                + '<div><label class="block text-[13px] text-dc-text mb-1">Instructions</label><textarea id="pm-bank-instructions" rows="2" class="tc-input w-full">' + esc(s.bank_instructions || '') + '</textarea></div>'
+                + '<label class="flex items-center gap-2 text-sm text-dc-text cursor-pointer"><input id="pm-bank-ref-required" type="checkbox" ' + ((s.bank_reference_required ?? true) ? 'checked' : '') + ' class="tc-check"> Reference Required</label>'
                 + '</div>';
         } else {
-            html += '<div><label class="block text-xs text-dc-text mb-1">Instructions</label>'
-                + '<textarea id="pm-dc-instructions" rows="2" class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright focus:outline-none focus:border-theme/50">' + esc(s.deltacoin_instructions || '') + '</textarea></div>';
+            html += '<div><label class="block text-[13px] text-dc-text mb-1">Instructions</label>'
+                + '<textarea id="pm-dc-instructions" rows="2" class="tc-input w-full">' + esc(s.deltacoin_instructions || '') + '</textarea></div>';
         }
         container.innerHTML = html;
         if (method === 'bkash' || method === 'nagad' || method === 'rocket') {
@@ -1730,7 +1730,7 @@
                 toast(message, 'error');
                 return false;
             }
-            el.classList.add('border-dc-danger');
+            el.classList.add('border-dc-danger/30');
             el.focus();
             toast(message, 'error');
             return false;
@@ -1738,7 +1738,7 @@
 
         ['pm-account-number', 'pm-account-name', 'pm-bank-name', 'pm-bank-acct', 'pm-bank-acct-name'].forEach(function (id) {
             var el = document.getElementById(id);
-            if (el) el.classList.remove('border-dc-danger');
+            if (el) el.classList.remove('border-dc-danger/30');
         });
 
         if (method === 'bkash' || method === 'nagad' || method === 'rocket') {
@@ -1801,15 +1801,15 @@
         var labels = { bkash: 'bKash', nagad: 'Nagad', rocket: 'Rocket', bank_transfer: 'Bank Transfer', deltacoin: 'Coins' };
         var label = labels[method] || (method.charAt(0).toUpperCase() + method.slice(1));
         showOverlay('Edit Payment Method: ' + label, '<div class="space-y-4">'
-            + '<div><label class="block text-xs text-dc-text mb-1">Provider</label>'
-            + '<input type="text" readonly value="' + esc(label) + '" class="w-full bg-dc-bg border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-text"></div>'
-            + '<select id="pm-method" class="hidden"><option value="' + esc(method) + '" selected>' + esc(method) + '</option></select>'
+            + '<div><label class="block text-[13px] text-dc-text mb-1">Provider</label>'
+            + '<input type="text" readonly value="' + esc(label) + '" class="tc-input w-full"></div>'
+            + '<select id="pm-method" class="tc-input hidden"><option value="' + esc(method) + '" selected>' + esc(method) + '</option></select>'
             + '<div id="pm-fields"></div>'
             + '<div class="flex items-center justify-between gap-3">'
-            + '<label class="flex items-center gap-2 text-sm text-dc-text cursor-pointer"><input id="pm-is-enabled" type="checkbox" ' + (m.is_enabled ? 'checked' : '') + ' class="rounded border-dc-border bg-dc-surface text-theme"> Enabled</label>'
+            + '<label class="flex items-center gap-2 text-sm text-dc-text cursor-pointer"><input id="pm-is-enabled" type="checkbox" ' + (m.is_enabled ? 'checked' : '') + ' class="tc-check"> Enabled</label>'
             + '<div class="flex items-center gap-2">'
-            + '<button data-click="TOC.settings.dismissPaymentOverlay" class="px-4 py-2 rounded-lg border border-dc-border text-dc-text text-sm hover:bg-dc-surface transition-colors">Cancel</button>'
-            + '<button id="pm-submit-edit" data-click="TOC.settings.confirmEditPaymentMethod" data-click-args="[' + Number(id) + ']" class="px-4 py-2 rounded-lg bg-theme text-black text-sm font-bold hover:opacity-90">Save Changes</button>'
+            + '<button data-click="TOC.settings.dismissPaymentOverlay" class="tc-btn">Cancel</button>'
+            + '<button id="pm-submit-edit" data-click="TOC.settings.confirmEditPaymentMethod" data-click-args="[' + Number(id) + ']" class="tc-btn tc-btn-primary">Save Changes</button>'
             + '</div>'
             + '</div>'
             + '</div>');
@@ -2236,11 +2236,11 @@
             var tb = ALL_TIEBREAKERS.find(function (t) { return t.key === key; });
             var label = tb ? tb.label : key;
             return '<div class="flex items-center gap-2 p-2 bg-dc-surface border border-dc-border rounded-lg group">' +
-                '<span class="text-[10px] font-mono text-dc-text w-5 text-center">' + (idx + 1) + '</span>' +
-                '<span class="text-xs text-dc-textBright flex-1">' + esc(label) + '</span>' +
-                '<button data-click="TOC.settings.moveTiebreaker" data-click-args="[' + idx + ',-1]" class="text-dc-text hover:text-white transition-colors p-0.5' + (idx === 0 ? ' opacity-20 pointer-events-none' : '') + '"><i data-lucide="chevron-up" class="w-3 h-3"></i></button>' +
-                '<button data-click="TOC.settings.moveTiebreaker" data-click-args="[' + idx + ',1]" class="text-dc-text hover:text-white transition-colors p-0.5' + (idx === _currentTiebreakers.length - 1 ? ' opacity-20 pointer-events-none' : '') + '"><i data-lucide="chevron-down" class="w-3 h-3"></i></button>' +
-                '<button data-click="TOC.settings.removeTiebreaker" data-click-args="[' + idx + ']" class="text-dc-text hover:text-dc-danger transition-colors p-0.5 opacity-0 group-hover:opacity-100"><i data-lucide="x" class="w-3 h-3"></i></button>' +
+                '<span class="text-xs tabular-nums text-dc-text w-5 text-center">' + (idx + 1) + '</span>' +
+                '<span class="text-[13px] text-dc-textBright flex-1">' + esc(label) + '</span>' +
+                '<button data-click="TOC.settings.moveTiebreaker" data-click-args="[' + idx + ',-1]" class="tc-btn p-0.5' + (idx === 0 ? ' opacity-20 pointer-events-none' : '') + '"><i data-lucide="chevron-up" class="w-3 h-3"></i></button>' +
+                '<button data-click="TOC.settings.moveTiebreaker" data-click-args="[' + idx + ',1]" class="tc-btn p-0.5' + (idx === _currentTiebreakers.length - 1 ? ' opacity-20 pointer-events-none' : '') + '"><i data-lucide="chevron-down" class="w-3 h-3"></i></button>' +
+                '<button data-click="TOC.settings.removeTiebreaker" data-click-args="[' + idx + ']" class="tc-btn is-danger"><i data-lucide="x" class="w-3 h-3"></i></button>' +
                 '</div>';
         }).join('');
 
@@ -2250,7 +2250,7 @@
         const unused = ALL_TIEBREAKERS.filter(t => !_currentTiebreakers.includes(t.key) &&
             (!preset || preset.tiebreakers.includes(t.key) || general.includes(t.key)));
         if (unused.length > 0) {
-            container.innerHTML += '<div class="mt-2"><select data-change="TOC.settings.addTiebreaker" data-change-pass="value" class="bg-dc-surface border border-dc-border rounded-lg px-3 py-1.5 text-[10px] text-dc-textBright focus:border-theme/50 outline-none">' +
+            container.innerHTML += '<div class="mt-2"><select data-change="TOC.settings.addTiebreaker" data-change-pass="value" class="tc-input">' +
                 '<option value="">+ Add tiebreaker…</option>' +
                 unused.map(function (t) { return '<option value="' + t.key + '">' + esc(t.label) + '</option>'; }).join('') +
                 '</select></div>';
@@ -2288,40 +2288,40 @@
     function cloneTournament() {
         const currentName = document.querySelector('[data-field="name"]')?.value || 'Tournament';
         const defaultName = currentName + ' (Copy)';
-        const FIELD = 'w-full bg-dc-bg border border-dc-border/60 rounded-lg px-3 py-2 text-white text-sm focus:border-theme focus:outline-none';
+        const FIELD = 'w-full bg-dc-panel border border-dc-border rounded-lg px-3 py-2 text-dc-textBright text-sm';
         const FIELD_SM = FIELD;
         const body = `<div class="space-y-5 p-5">
-          <div class="flex items-start gap-3 p-3 rounded-lg bg-theme/5 border border-theme/15">
+          <div class="flex items-start gap-3 p-3 rounded-lg bg-theme-muted border border-theme/40">
             <i data-lucide="copy" class="w-5 h-5 text-theme flex-shrink-0 mt-0.5"></i>
             <div>
-              <p class="text-xs text-dc-textBright font-bold">Clone for Recurring Series</p>
-              <p class="text-[11px] text-dc-text mt-0.5">Copies all settings, format, rules, game config, regions, payment methods, scoring, and automation config. Participants, matches, and results are NOT copied.</p>
+              <p class="text-[13px] text-dc-textBright font-semibold">Clone for Recurring Series</p>
+              <p class="text-xs text-dc-text mt-0.5">Copies all settings, format, rules, game config, regions, payment methods, scoring, and automation config. Participants, matches, and results are NOT copied.</p>
             </div>
           </div>
           <div>
-            <label class="block text-[10px] text-dc-text uppercase tracking-widest mb-1">New Tournament Name *</label>
-            <input id="clone-tournament-name" type="text" value="${defaultName.replace(/"/g, '&amp;quot;')}" class="${FIELD}">
+            <label class="block text-xs text-dc-text mb-1">New Tournament Name *</label>
+            <input id="clone-tournament-name" type="text" value="${defaultName.replace(/"/g, '&amp;quot;')}" class="tc-input ${FIELD}">
           </div>
-          <div class="pt-2 border-t border-dc-border/30">
-            <p class="text-[10px] text-dc-text/60 italic mb-3">Clone will be created as <span class="text-theme font-bold">Draft</span> — publish when ready.</p>
+          <div class="pt-2 border-t border-dc-border">
+            <p class="text-xs text-dc-text mb-3">Clone will be created as <span class="text-theme font-semibold">Draft</span> — publish when ready.</p>
           </div>
-          <div class="pt-2 border-t border-dc-border/30">
-            <p class="text-[10px] text-dc-text/60 uppercase tracking-widest mb-2">What gets copied</p>
-            <div class="grid grid-cols-2 gap-x-4 gap-y-1 text-[11px] text-dc-text">
+          <div class="pt-2 border-t border-dc-border">
+            <p class="text-xs text-dc-text mb-2">What gets copied</p>
+            <div class="grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-dc-text">
               <span>✓ Format &amp; structure</span><span>✓ Game config &amp; scoring</span>
               <span>✓ Map pool &amp; regions</span><span>✓ Rules &amp; terms</span>
               <span>✓ Fee &amp; payment config</span><span>✓ Prize distribution</span>
               <span>✓ Notification config</span><span>✓ Automation rules</span>
             </div>
-            <div class="grid grid-cols-2 gap-x-4 gap-y-1 text-[11px] text-dc-text/40 mt-2">
+            <div class="grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-dc-text mt-2">
               <span>✗ Participants</span><span>✗ Matches &amp; results</span>
               <span>✗ Brackets &amp; groups</span><span>✗ Disputes &amp; logs</span>
             </div>
           </div>
         </div>`;
         const footer = `<div class="flex gap-3 p-4 pt-0">
-          <button id="btn-confirm-clone" data-click="TOC.settings._confirmClone" class="flex-1 bg-theme hover:opacity-90 text-white text-sm font-bold py-2 rounded-lg transition">Clone Tournament</button>
-          <button data-click="TOC.drawer.close" class="text-dc-text text-sm py-2 px-4 hover:text-white transition">Cancel</button>
+          <button id="btn-confirm-clone" data-click="TOC.settings._confirmClone" class="tc-btn tc-btn-primary flex-1">Clone Tournament</button>
+          <button data-click="TOC.drawer.close" class="tc-btn">Cancel</button>
         </div>`;
         TOC.drawer.open('Clone Tournament', body, footer);
         setTimeout(() => {

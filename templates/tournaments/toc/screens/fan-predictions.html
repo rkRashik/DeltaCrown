@@ -1,0 +1,170 @@
+<div id="view-fan-predictions" data-tab-content="fan-predictions" class="hidden-view p-6 lg:p-8 max-w-[1700px] mx-auto space-y-6">
+    <header class="toc-event-settings-header">
+        <div>
+            <h2>Fan predictions</h2>
+            <p>Manage polls that appear on the public event page.</p>
+            <p id="fanpred-sync-status" class="text-[13px] mt-2" role="status">Loading predictions...</p>
+        </div>
+        <div class="toc-event-settings-actions">
+            <div class="toc-fan-metric"><span>Votes</span><strong id="fanpred-total-votes">0</strong></div>
+            <span id="fanpred-status-pill" class="toc-fan-status" data-tone="draft">Draft</span>
+            <a href="{{ toc_detail_page_url }}?focus=fan-predictions#overview" target="_blank" rel="noopener" class="toc-workspace-button">
+                <i data-lucide="external-link" aria-hidden="true"></i> Open public widget
+            </a>
+        </div>
+    </header>
+
+    <div id="fanpred-error-banner" class="hidden rounded-lg border border-dc-danger/30 bg-dc-dangerBg px-4 py-3"></div>
+
+    <div class="grid grid-cols-1 xl:grid-cols-12 gap-6">
+        <div class="xl:col-span-7 space-y-6 min-w-0">
+            <div class="tc-card rounded-xl p-5">
+                <h3 class="text-xs font-medium text-theme mb-4 flex items-center gap-2">
+                    <i data-lucide="palette" class="w-4 h-4"></i>
+                    Widget Display Theme
+                </h3>
+                <div id="fanpred-theme-grid" class="grid grid-cols-2 md:grid-cols-5 gap-3"></div>
+            </div>
+
+            <div class="tc-card rounded-xl p-5 relative overflow-hidden">
+                <div class="absolute top-0 right-0 p-4 opacity-10"><i data-lucide="cpu" class="w-24 h-24"></i></div>
+                <h3 class="text-xs font-medium text-theme mb-4 flex items-center gap-2">
+                    <i data-lucide="sparkles" class="w-4 h-4"></i>
+                    Context-Aware Generator
+                </h3>
+
+                <div class="flex flex-col md:flex-row gap-4 relative z-10">
+                    <div class="md:w-1/3">
+                        <label for="fanpred-game-select" class="block text-xs text-dc-text mb-1">Game</label>
+                        <select id="fanpred-game-select" class="tc-input w-full"></select>
+                    </div>
+                    <div class="md:w-1/3">
+                        <label for="fanpred-phase-select" class="block text-xs text-dc-text mb-1">Phase</label>
+                        <select id="fanpred-phase-select" class="tc-input w-full"></select>
+                    </div>
+                    <div class="md:w-1/3 flex items-end">
+                        <button id="fanpred-generate-btn" class="tc-btn tc-btn-primary w-full h-[38px]">
+                            <i data-lucide="wand-sparkles" class="w-3.5 h-3.5"></i>
+                            Auto-Generate
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="tc-card rounded-xl p-5">
+                <div class="flex items-center justify-between gap-3 mb-4">
+                    <h3 class="text-xs font-medium text-dc-textBright flex items-center gap-2">
+                        <i data-lucide="edit-3" class="w-4 h-4"></i>
+                        Active Poll Data
+                    </h3>
+                    <div class="flex items-center gap-2">
+                        <button id="fanpred-add-question-btn" class="tc-btn">Add Prompt</button>
+                        <button id="fanpred-remove-question-btn" class="tc-btn is-danger">Remove Prompt</button>
+                    </div>
+                </div>
+
+                <div id="fanpred-question-tabs" class="flex flex-wrap gap-2 mb-4"></div>
+
+                <div class="space-y-4">
+                    <div>
+                        <label for="fanpred-question-input" class="block text-xs text-dc-text mb-1">Prompt Question</label>
+                        <textarea id="fanpred-question-input" rows="2" class="tc-input w-full resize-none"></textarea>
+                    </div>
+
+                    <div class="space-y-3 bg-dc-panel p-4 rounded-xl border border-dc-border">
+                        <label class="block text-xs text-dc-text">Response Options</label>
+                        <div id="fanpred-options-list" class="space-y-2.5"></div>
+                        <button id="fanpred-add-option-btn" class="tc-btn w-full mt-1">+ Add Option</button>
+                    </div>
+                </div>
+
+                <div class="mt-5 pt-4 border-t border-dc-border flex flex-wrap items-center gap-4">
+                    <label class="inline-flex items-center gap-2 text-sm text-dc-text cursor-pointer">
+                        <input id="fanpred-enabled-toggle" type="checkbox" class="tc-check">
+                        Widget Visible on Detail Page
+                    </label>
+                    <label class="inline-flex items-center gap-2 text-sm text-dc-text cursor-pointer">
+                        <input id="fanpred-published-toggle" type="checkbox" class="tc-check">
+                        Publish Voting Live
+                    </label>
+                    <button id="fanpred-save-btn" class="tc-btn tc-btn-primary ml-auto">
+                        <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                        Save & Sync
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="xl:col-span-5 min-w-0">
+            <div class="sticky top-6 space-y-4">
+                <h3 class="text-xs font-medium text-dc-text flex items-center gap-2">
+                    <i data-lucide="monitor" class="w-4 h-4"></i>
+                    Live Render Preview
+                </h3>
+
+                <div class="w-full max-w-[420px] mx-auto bg-[#0a0a0d] border border-dc-border rounded-xl p-6 relative min-h-[520px]">
+                    <div class="absolute top-2 left-1/2 -translate-x-1/2 w-16 h-1 bg-dc-panel rounded-full"></div>
+                    <div class="mt-4 space-y-4">
+
+                        <div id="fanpred-preview-cyber" class="hidden relative">
+                            <div class="absolute -inset-0.5 rounded-xl blur opacity-30"></div>
+                            <div class="relative bg-[#09090b] border border-dc-border rounded-xl p-5 overflow-hidden">
+                                <div class="absolute top-0 right-0 w-32 h-32 bg-theme-muted rounded-full"></div>
+                                <div class="relative z-10 flex items-center gap-2 mb-5">
+                                    <div class="w-2 h-2 rounded-full bg-accent animate-pulse"></div>
+                                    <span class="text-lg font-semibold text-dc-textBright">Fan Pulse</span>
+                                </div>
+                                <div class="relative z-10">
+                                    <p id="fanpred-preview-question-cyber" class="text-sm font-semibold text-dc-textBright leading-snug"></p>
+                                    <div id="fanpred-preview-options-cyber" class="space-y-3 mt-4"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="fanpred-preview-tactical" class="hidden bg-[#0f1923] border border-dc-border relative p-5">
+                            <div class="absolute top-0 left-0 w-3 h-3 border-l-2 border-t-2 border-[#ff4655]"></div>
+                            <div class="absolute top-0 right-0 w-3 h-3 border-r-2 border-t-2 border-[#ff4655]"></div>
+                            <div class="absolute bottom-0 left-0 w-3 h-3 border-l-2 border-b-2 border-[#ff4655]"></div>
+                            <div class="absolute bottom-0 right-0 w-3 h-3 border-r-2 border-b-2 border-[#ff4655]"></div>
+                            <p id="fanpred-preview-question-tactical" class="text-sm font-semibold text-[#ece8e1] leading-tight mb-4"></p>
+                            <div id="fanpred-preview-options-tactical" class="space-y-3"></div>
+                        </div>
+
+                        <div id="fanpred-preview-glass" class="hidden bg-dc-panel border border-dc-border rounded-xl p-5 relative overflow-hidden">
+                            <div class="absolute top-[-30px] left-[-30px] w-32 h-32 bg-dc-infoBg rounded-full"></div>
+                            <div class="absolute bottom-[-30px] right-[-30px] w-32 h-32 bg-theme-muted rounded-full"></div>
+                            <div class="relative z-10 flex items-center mb-4">
+                                <div class="bg-dc-panel rounded-full px-3 py-1 flex items-center gap-2">
+                                    <div class="w-2 h-2 rounded-full bg-dc-success animate-pulse"></div>
+                                    <span class="text-xs font-medium text-dc-textBright">Live</span>
+                                </div>
+                            </div>
+                            <div class="relative z-10">
+                                <h4 id="fanpred-preview-question-glass" class="text-base font-medium text-dc-textBright leading-snug"></h4>
+                                <div id="fanpred-preview-options-glass" class="space-y-2.5 mt-4"></div>
+                            </div>
+                        </div>
+
+                        <div id="fanpred-preview-sport" class="hidden border border-dc-border rounded-xl p-5 relative overflow-hidden">
+                            <div class="flex items-center gap-3 mb-4 border-b border-dc-border pb-3">
+                                <div class="w-7 h-7 rounded-lg flex items-center justify-center">
+                                    <i data-lucide="flame" class="w-4 h-4 text-dc-textBright"></i>
+                                </div>
+                                <h3 class="font-semibold text-dc-textBright">FAN ZONE</h3>
+                            </div>
+                            <p id="fanpred-preview-question-sport" class="text-sm font-semibold text-dc-textBright mb-4 leading-tight"></p>
+                            <div id="fanpred-preview-options-sport" class="space-y-3"></div>
+                        </div>
+
+                        <div id="fanpred-preview-native" class="hidden bg-[#111113] border border-dc-border rounded-xl p-5">
+                            <div class="mb-5"><span class="text-xs font-medium text-dc-text">Prediction Engine</span></div>
+                            <h2 id="fanpred-preview-question-native" class="text-base font-semibold text-dc-textBright mb-5"></h2>
+                            <div id="fanpred-preview-options-native" class="space-y-4"></div>
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

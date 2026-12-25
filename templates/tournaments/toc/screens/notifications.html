@@ -1,0 +1,105 @@
+<div id="view-notifications" data-tab-content="notifications" class="hidden-view p-6 lg:p-8 max-w-[1600px] mx-auto space-y-6">
+    <div class="flex items-center gap-3 text-dc-text">
+        <i data-lucide="bell" class="w-5 h-5 opacity-20"></i>
+        <span class="text-[13px] opacity-40">Notifications</span>
+    </div>
+
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+            <h2 class="text-xl font-semibold text-dc-textBright">Notifications Center</h2>
+            <p id="notifications-sync-status" class="text-xs tabular-nums text-dc-text mt-1">Not synced yet</p>
+        </div>
+        <div class="flex items-center gap-2">
+            <button data-click="TOC.notifications.sendNotification" class="tc-btn tc-btn-primary">
+                <i data-lucide="send" class="w-3 h-3"></i> Send Now
+            </button>
+            <button data-click="TOC.notifications.scheduleNotification" class="tc-btn">
+                <i data-lucide="clock" class="w-3 h-3"></i> Schedule
+            </button>
+            <button data-click="TOC.notifications.refresh" class="tc-btn">
+                <i data-lucide="refresh-cw" class="w-3 h-3"></i>
+            </button>
+        </div>
+    </div>
+
+    <div id="notifications-error-banner" class="hidden rounded-lg border border-dc-danger/30 bg-dc-dangerBg px-4 py-3"></div>
+
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-3" id="notif-stats-row">
+        <div class="tc-card rounded-xl p-4 text-center">
+            <div class="text-lg font-semibold text-dc-textBright" id="notif-stat-templates">-</div>
+            <div class="text-xs text-dc-text">Templates</div>
+        </div>
+        <div class="tc-card rounded-xl p-4 text-center">
+            <div class="text-lg font-semibold text-dc-warning" id="notif-stat-pending">-</div>
+            <div class="text-xs text-dc-text">Scheduled</div>
+        </div>
+        <div class="tc-card rounded-xl p-4 text-center">
+            <div class="text-lg font-semibold text-dc-success" id="notif-stat-total">-</div>
+            <div class="text-xs text-dc-text">Sent</div>
+        </div>
+        <div class="tc-card rounded-xl p-4 text-center">
+            <div class="text-lg font-semibold text-theme" id="notif-stat-auto">-</div>
+            <div class="text-xs text-dc-text">Auto Rules</div>
+        </div>
+    </div>
+
+    <div class="tc-card rounded-xl p-5">
+        <div class="flex items-center justify-between mb-4">
+            <h3 class="font-semibold text-dc-textBright text-sm flex items-center gap-2">
+                <i data-lucide="file-text" class="w-4 h-4 text-theme"></i> Templates
+            </h3>
+            <button data-click="TOC.notifications.createTemplate" class="tc-btn">
+                <i data-lucide="plus" class="w-3 h-3"></i> Create
+            </button>
+        </div>
+        <div id="notif-templates-list" class="space-y-2">
+            <div class="flex items-center justify-center h-16"><div class="w-5 h-5 border-2 border-theme/40 border-t-transparent rounded-full animate-spin"></div></div>
+        </div>
+    </div>
+
+    <div class="tc-card rounded-xl p-5">
+        <h3 class="font-semibold text-dc-textBright text-sm mb-4 flex items-center gap-2">
+            <i data-lucide="zap" class="w-4 h-4 text-theme"></i> Auto-notification Rules
+        </h3>
+        <div id="notif-auto-rules" class="space-y-2">
+            <div class="flex items-center justify-center h-16"><div class="w-5 h-5 border-2 border-theme/40 border-t-transparent rounded-full animate-spin"></div></div>
+        </div>
+    </div>
+
+    <details class="tc-card rounded-xl group">
+        <summary class="p-5 cursor-pointer flex items-center justify-between select-none">
+            <span class="font-semibold text-dc-textBright text-sm flex items-center gap-2"><i data-lucide="radio" class="w-4 h-4 text-theme"></i> Delivery Channels</span>
+            <i data-lucide="chevron-down" class="w-4 h-4 text-dc-text group-open:rotate-180 transition-transform"></i>
+        </summary>
+        <div class="px-5 pb-5 space-y-3" id="notif-channels">
+            <label class="flex items-center gap-2 text-sm text-dc-text cursor-pointer">
+                <input id="notif-channel-inapp" type="checkbox" checked class="tc-check"> In-App Notifications
+            </label>
+            <label class="flex items-center gap-2 text-sm text-dc-text cursor-pointer">
+                <input id="notif-channel-email" type="checkbox" class="tc-check"> Email
+            </label>
+            <label class="flex items-center gap-2 text-sm text-dc-text cursor-pointer">
+                <input id="notif-channel-discord" type="checkbox" class="tc-check"> Discord Webhook
+            </label>
+            <div>
+                <label class="block text-[13px] text-dc-text mb-1">Discord Webhook URL</label>
+                <input id="notif-webhook-url" type="url" placeholder="https://discord.com/api/webhooks/..." class="tc-input w-full">
+            </div>
+            <div class="flex justify-end">
+                <button data-click="TOC.notifications.saveChannels" data-busy-label="Saving…" class="tc-btn tc-btn-primary">Save Channels</button>
+            </div>
+        </div>
+    </details>
+
+    <details class="tc-card rounded-xl group">
+        <summary class="p-5 cursor-pointer flex items-center justify-between select-none">
+            <span class="font-semibold text-dc-textBright text-sm flex items-center gap-2"><i data-lucide="scroll-text" class="w-4 h-4 text-theme"></i> Notification Log</span>
+            <i data-lucide="chevron-down" class="w-4 h-4 text-dc-text group-open:rotate-180 transition-transform"></i>
+        </summary>
+        <div class="px-5 pb-5">
+            <div id="notif-log" class="space-y-1.5 max-h-[400px] overflow-y-auto">
+                <p class="text-[13px] text-dc-text text-center py-4 opacity-50">No notifications sent yet</p>
+            </div>
+        </div>
+    </details>
+</div>

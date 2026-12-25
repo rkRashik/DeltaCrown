@@ -36,17 +36,17 @@
 
     function statusBadge(status) {
         const map = {
-            pending:   'bg-dc-warningBg text-dc-warning border-dc-warning/20',
-            approved:  'bg-dc-successBg text-dc-success border-dc-success/20',
-            denied:    'bg-dc-dangerBg text-dc-danger border-dc-danger/20',
-            available: 'bg-dc-infoBg text-dc-info border-dc-info/20',
-            assigned:  'bg-dc-successBg text-dc-success border-dc-success/20',
-            drafted:   'bg-theme-surface text-theme border-theme-border',
-            withdrawn: 'bg-dc-dangerBg text-dc-danger border-dc-danger/20',
+            pending:   'bg-dc-warningBg text-dc-warning border-dc-warning/30',
+            approved:  'bg-dc-successBg text-dc-success border-dc-success/30',
+            denied:    'bg-dc-dangerBg text-dc-danger border-dc-danger/30',
+            available: 'bg-dc-infoBg text-dc-info border-dc-info/30',
+            assigned:  'bg-dc-successBg text-dc-success border-dc-success/30',
+            drafted:   'bg-theme-muted text-theme border-theme/40',
+            withdrawn: 'bg-dc-dangerBg text-dc-danger border-dc-danger/30',
             expired:   'bg-dc-panel text-dc-text border-dc-border',
         };
         const cls = map[status] || 'bg-dc-panel text-dc-text border-dc-border';
-        return `<span class="px-2 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider border ${cls}">${esc(status)}</span>`;
+        return `<span class="px-2 py-0.5 rounded text-xs font-medium border ${cls}">${esc(status)}</span>`;
     }
 
     function timeAgo(iso) {
@@ -91,7 +91,7 @@
 
         if (state.emergencySubs.length === 0) {
             list.innerHTML = `
-                <div class="text-center py-8 text-dc-text text-xs">
+                <div class="text-center py-8 text-dc-text text-[13px]">
                     <i data-lucide="check-circle" class="w-8 h-8 mx-auto mb-2 opacity-30"></i>
                     <p>No substitution requests</p>
                 </div>`;
@@ -100,47 +100,47 @@
         }
 
         list.innerHTML = state.emergencySubs.map(sub => `
-            <div class="bg-dc-bg border border-dc-border rounded-lg p-4 hover:border-dc-borderLight transition-colors">
+            <div class="bg-dc-panel border border-dc-border rounded-lg p-4 hover:border-dc-border transition-colors">
                 <div class="flex items-center justify-between mb-3">
                     <div class="flex items-center gap-2">
                         ${statusBadge(sub.status)}
-                        <span class="text-[9px] text-dc-text font-mono">${timeAgo(sub.created_at)}</span>
+                        <span class="text-xs text-dc-text tabular-nums">${timeAgo(sub.created_at)}</span>
                     </div>
-                    <span class="text-[9px] text-dc-text font-mono">REG #${sub.registration_id}</span>
+                    <span class="text-xs text-dc-text tabular-nums">REG #${sub.registration_id}</span>
                 </div>
                 <div class="flex items-center gap-3 mb-3">
                     <div class="flex items-center gap-2">
-                        <div class="w-7 h-7 rounded-lg bg-dc-dangerBg border border-dc-danger/20 flex items-center justify-center">
+                        <div class="w-7 h-7 rounded-lg bg-dc-dangerBg border border-dc-danger/30 flex items-center justify-center">
                             <i data-lucide="user-minus" class="w-3.5 h-3.5 text-dc-danger"></i>
                         </div>
                         <div>
-                            <p class="text-xs font-bold text-white">${esc(sub.dropping_player || '—')}</p>
-                            <p class="text-[9px] text-dc-text">Dropping</p>
+                            <p class="text-[13px] font-semibold text-dc-textBright">${esc(sub.dropping_player || '—')}</p>
+                            <p class="text-xs text-dc-text">Dropping</p>
                         </div>
                     </div>
                     <i data-lucide="arrow-right" class="w-4 h-4 text-dc-text"></i>
                     <div class="flex items-center gap-2">
-                        <div class="w-7 h-7 rounded-lg bg-dc-successBg border border-dc-success/20 flex items-center justify-center">
+                        <div class="w-7 h-7 rounded-lg bg-dc-successBg border border-dc-success/30 flex items-center justify-center">
                             <i data-lucide="user-plus" class="w-3.5 h-3.5 text-dc-success"></i>
                         </div>
                         <div>
-                            <p class="text-xs font-bold text-white">${esc(sub.substitute_player || '—')}</p>
-                            <p class="text-[9px] text-dc-text">Substitute</p>
+                            <p class="text-[13px] font-semibold text-dc-textBright">${esc(sub.substitute_player || '—')}</p>
+                            <p class="text-xs text-dc-text">Substitute</p>
                         </div>
                     </div>
                 </div>
-                <p class="text-[11px] text-dc-text mb-3 italic">"${esc(sub.reason)}"</p>
+                <p class="text-xs text-dc-text mb-3">"${esc(sub.reason)}"</p>
                 ${sub.status === 'pending' ? `
-                <div class="flex items-center gap-2 pt-2 border-t border-dc-border/50">
-                    <button data-click="TOC.participantsAdv.approveEmergencySub" data-click-args="['${sub.id}']" class="flex-1 px-3 py-1.5 bg-dc-success/10 border border-dc-success/20 text-dc-success text-[10px] font-bold uppercase tracking-widest rounded hover:bg-dc-success/20 transition-colors">
+                <div class="flex items-center gap-2 pt-2 border-t border-dc-border">
+                    <button data-click="TOC.participantsAdv.approveEmergencySub" data-click-args="['${sub.id}']" class="tc-btn flex-1">
                         <i data-lucide="check" class="w-3 h-3 inline-block mr-1"></i> Approve
                     </button>
-                    <button data-click="TOC.participantsAdv.denyEmergencySub" data-click-args="['${sub.id}']" class="flex-1 px-3 py-1.5 bg-dc-danger/10 border border-dc-danger/20 text-dc-danger text-[10px] font-bold uppercase tracking-widest rounded hover:bg-dc-danger/20 transition-colors">
+                    <button data-click="TOC.participantsAdv.denyEmergencySub" data-click-args="['${sub.id}']" class="tc-btn is-danger flex-1">
                         <i data-lucide="x" class="w-3 h-3 inline-block mr-1"></i> Deny
                     </button>
                 </div>` : `
-                <div class="pt-2 border-t border-dc-border/50 text-[10px] text-dc-text">
-                    Reviewed by <span class="text-white font-bold">${esc(sub.reviewed_by || '—')}</span>
+                <div class="pt-2 border-t border-dc-border text-xs text-dc-text">
+                    Reviewed by <span class="text-dc-textBright font-semibold">${esc(sub.reviewed_by || '—')}</span>
                     ${sub.review_notes ? ` — "${esc(sub.review_notes)}"` : ''}
                 </div>`}
             </div>
@@ -202,31 +202,31 @@
         }
 
         if (state.freeAgents.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="6" class="px-3 py-8 text-center text-dc-text text-xs">No free agents registered</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="6" class="px-3 py-8 text-center text-dc-text text-[13px]">No free agents registered</td></tr>`;
             return;
         }
 
         tbody.innerHTML = state.freeAgents.map(fa => `
-            <tr class="border-b border-dc-border/50 hover:bg-dc-panel/50 transition-colors">
+            <tr class="border-b border-dc-border hover:bg-dc-panel transition-colors">
                 <td class="px-3 py-2.5">
                     <div class="flex items-center gap-2">
-                        <div class="w-6 h-6 rounded bg-dc-panel border border-dc-borderLight flex items-center justify-center text-[9px] font-bold text-white">
+                        <div class="w-6 h-6 rounded bg-dc-panel border border-dc-border flex items-center justify-center text-xs font-semibold text-dc-textBright">
                             ${(fa.username || '?')[0].toUpperCase()}
                         </div>
-                        <span class="text-xs font-bold text-white">${fa.username || '—'}</span>
+                        <span class="text-[13px] font-semibold text-dc-textBright">${fa.username || '—'}</span>
                     </div>
                 </td>
-                <td class="px-3 py-2.5 text-xs text-dc-text">${fa.preferred_role || '—'}</td>
-                <td class="px-3 py-2.5 text-xs text-dc-text">${fa.rank_info || '—'}</td>
-                <td class="px-3 py-2.5 text-xs text-dc-text font-mono">${fa.game_id || '—'}</td>
+                <td class="px-3 py-2.5 text-[13px] text-dc-text">${fa.preferred_role || '—'}</td>
+                <td class="px-3 py-2.5 text-[13px] text-dc-text">${fa.rank_info || '—'}</td>
+                <td class="px-3 py-2.5 text-[13px] text-dc-text tabular-nums">${fa.game_id || '—'}</td>
                 <td class="px-3 py-2.5">${statusBadge(fa.status)}</td>
                 <td class="px-3 py-2.5 text-right">
                     ${fa.status === 'available' ? `
-                        <button data-click="TOC.participantsAdv.openAssignDrawer" data-click-args="['${fa.id}', '${fa.username}']" class="px-2 py-1 bg-theme-surface border border-theme-border text-theme text-[9px] font-bold rounded hover:bg-theme hover:text-dc-bg transition-all">
+                        <button data-click="TOC.participantsAdv.openAssignDrawer" data-click-args="['${fa.id}', '${fa.username}']" class="tc-btn">
                             Assign
                         </button>
                     ` : `
-                        <span class="text-[9px] text-dc-text">${fa.assigned_to_team || '—'}</span>
+                        <span class="text-xs text-dc-text">${fa.assigned_to_team || '—'}</span>
                     `}
                 </td>
             </tr>
@@ -239,11 +239,11 @@
         TOC.drawer.open(
             `Assign Free Agent: ${username}`,
             `<div class="space-y-4">
-                <div class="bg-dc-panel border border-dc-borderLight rounded-lg p-3">
-                    <label class="text-[9px] font-bold text-dc-text uppercase tracking-widest block mb-2">Team ID</label>
-                    <input id="fa-assign-team-id" type="number" class="w-full bg-dc-bg border border-dc-border rounded px-3 py-2 text-white text-xs focus:border-theme outline-none" placeholder="Enter team ID">
+                <div class="bg-dc-panel border border-dc-border rounded-lg p-3">
+                    <label class="text-xs font-medium text-dc-text block mb-2">Team ID</label>
+                    <input id="fa-assign-team-id" type="number" class="tc-input w-full" placeholder="Enter team ID">
                 </div>
-                <button data-click="TOC.participantsAdv.confirmAssign" data-click-args="['${faId}']" class="w-full py-2.5 bg-theme text-dc-bg text-xs font-black uppercase tracking-widest rounded-lg hover:brightness-110 transition-all shadow-[0_0_15px_var(--color-primary-muted)]">
+                <button data-click="TOC.participantsAdv.confirmAssign" data-click-args="['${faId}']" class="tc-btn tc-btn-primary w-full">
                     Assign to Team
                 </button>
             </div>`
@@ -292,7 +292,7 @@
 
         if (state.waitlist.length === 0) {
             list.innerHTML = `
-                <div class="text-center py-8 text-dc-text text-xs">
+                <div class="text-center py-8 text-dc-text text-[13px]">
                     <i data-lucide="check-circle" class="w-8 h-8 mx-auto mb-2 opacity-30"></i>
                     <p>Waitlist is empty</p>
                 </div>`;
@@ -301,17 +301,17 @@
         }
 
         list.innerHTML = state.waitlist.map((w, idx) => `
-            <div class="flex items-center justify-between bg-dc-bg border border-dc-border rounded-lg px-4 py-3 hover:border-dc-borderLight transition-colors">
+            <div class="flex items-center justify-between bg-dc-panel border border-dc-border rounded-lg px-4 py-3 hover:border-dc-border transition-colors">
                 <div class="flex items-center gap-3">
-                    <div class="w-7 h-7 rounded-lg bg-dc-panel border border-dc-borderLight flex items-center justify-center text-[10px] font-mono font-bold text-dc-warning">
+                    <div class="w-7 h-7 rounded-lg bg-dc-panel border border-dc-border flex items-center justify-center text-xs tabular-nums font-semibold text-dc-warning">
                         #${w.position || idx + 1}
                     </div>
                     <div>
-                        <p class="text-xs font-bold text-white">${esc(w.participant_name)}</p>
-                        <p class="text-[9px] text-dc-text font-mono">${esc(w.registration_number || '')} · ${timeAgo(w.registered_at)}</p>
+                        <p class="text-[13px] font-semibold text-dc-textBright">${esc(w.participant_name)}</p>
+                        <p class="text-xs text-dc-text tabular-nums">${esc(w.registration_number || '')} · ${timeAgo(w.registered_at)}</p>
                     </div>
                 </div>
-                <button data-click="TOC.participantsAdv.promoteWaitlist" data-click-args="[${w.id}]" class="px-3 py-1.5 bg-dc-success/10 border border-dc-success/20 text-dc-success text-[10px] font-bold uppercase tracking-widest rounded hover:bg-dc-success/20 transition-colors">
+                <button data-click="TOC.participantsAdv.promoteWaitlist" data-click-args="[${w.id}]" class="tc-btn">
                     <i data-lucide="arrow-up" class="w-3 h-3 inline-block mr-1"></i> Promote
                 </button>
             </div>
@@ -374,8 +374,8 @@
         chips.forEach((chip) => {
             const val = chip.getAttribute('data-disq-filter') || '';
             const active = val === state.disqualifiedFilter;
-            chip.classList.toggle('border-theme/30', active);
-            chip.classList.toggle('bg-theme/10', active);
+            chip.classList.toggle('border-theme/40', active);
+            chip.classList.toggle('bg-theme-muted', active);
             chip.classList.toggle('text-theme', active);
             chip.classList.toggle('border-dc-border', !active);
             chip.classList.toggle('text-dc-text', !active);
@@ -397,12 +397,12 @@
         if (state.disqualified.length === 0) {
             list.innerHTML = `
                 <div id="disqualified-filter-chips" class="flex items-center flex-wrap gap-2 mb-3">
-                    <button data-disq-filter="" class="disq-chip px-2 py-1 rounded border text-[10px] font-bold uppercase tracking-widest">All</button>
-                    <button data-disq-filter="rejected" class="disq-chip px-2 py-1 rounded border text-[10px] font-bold uppercase tracking-widest">Rejected</button>
-                    <button data-disq-filter="cancelled" class="disq-chip px-2 py-1 rounded border text-[10px] font-bold uppercase tracking-widest">Cancelled</button>
-                    <button data-disq-filter="no_show" class="disq-chip px-2 py-1 rounded border text-[10px] font-bold uppercase tracking-widest">No-Show</button>
+                    <button data-disq-filter="" class="tc-btn disq-chip">All</button>
+                    <button data-disq-filter="rejected" class="tc-btn disq-chip">Rejected</button>
+                    <button data-disq-filter="cancelled" class="tc-btn disq-chip">Cancelled</button>
+                    <button data-disq-filter="no_show" class="tc-btn disq-chip">No-Show</button>
                 </div>
-                <div class="text-center py-8 text-dc-text text-xs">
+                <div class="text-center py-8 text-dc-text text-[13px]">
                     <i data-lucide="shield-check" class="w-8 h-8 mx-auto mb-2 opacity-30"></i>
                     <p>No disqualified records</p>
                 </div>`;
@@ -413,29 +413,29 @@
         }
 
         list.innerHTML = `<div id="disqualified-filter-chips" class="flex items-center flex-wrap gap-2 mb-3">
-                <button data-disq-filter="" class="disq-chip px-2 py-1 rounded border text-[10px] font-bold uppercase tracking-widest">All</button>
-                <button data-disq-filter="rejected" class="disq-chip px-2 py-1 rounded border text-[10px] font-bold uppercase tracking-widest">Rejected</button>
-                <button data-disq-filter="cancelled" class="disq-chip px-2 py-1 rounded border text-[10px] font-bold uppercase tracking-widest">Cancelled</button>
-                <button data-disq-filter="no_show" class="disq-chip px-2 py-1 rounded border text-[10px] font-bold uppercase tracking-widest">No-Show</button>
+                <button data-disq-filter="" class="tc-btn disq-chip">All</button>
+                <button data-disq-filter="rejected" class="tc-btn disq-chip">Rejected</button>
+                <button data-disq-filter="cancelled" class="tc-btn disq-chip">Cancelled</button>
+                <button data-disq-filter="no_show" class="tc-btn disq-chip">No-Show</button>
             </div>` + state.disqualified.map((row) => {
             const statusTone = row.status === 'cancelled'
-                ? 'bg-zinc-500/10 border-zinc-500/30 text-zinc-300'
-                : 'bg-dc-danger/10 border-dc-danger/30 text-dc-danger';
+                ? 'bg-dc-panel border-dc-border text-dc-textBright'
+                : 'bg-dc-dangerBg border-dc-danger/30 text-dc-danger';
             const reason = row.disqualification_reason || 'No reason provided';
             return `
-                <div class="rounded-lg border border-dc-border bg-dc-bg px-4 py-3 hover:border-dc-borderLight transition-colors">
+                <div class="rounded-lg border border-dc-border bg-dc-panel px-4 py-3 hover:border-dc-border transition-colors">
                     <div class="flex items-start justify-between gap-3">
                         <div class="min-w-0">
                             <div class="flex items-center gap-2 flex-wrap">
-                                <p class="text-xs font-bold text-white truncate">${row.participant_name || 'Unknown'}</p>
-                                <span class="text-[9px] px-2 py-0.5 rounded border font-bold uppercase tracking-wider ${statusTone}">${row.status_display || row.status || 'Inactive'}</span>
-                                ${row.slot_number ? `<span class="text-[9px] px-1.5 py-0.5 rounded border border-dc-warning/30 bg-dc-warning/10 text-dc-warning font-mono">Slot ${row.slot_number}</span>` : ''}
+                                <p class="text-[13px] font-semibold text-dc-textBright truncate">${row.participant_name || 'Unknown'}</p>
+                                <span class="text-xs px-2 py-0.5 rounded border font-medium ${statusTone}">${row.status_display || row.status || 'Inactive'}</span>
+                                ${row.slot_number ? `<span class="text-xs px-1.5 py-0.5 rounded border border-dc-warning/30 bg-dc-warningBg text-dc-warning tabular-nums">Slot ${row.slot_number}</span>` : ''}
                             </div>
-                            <p class="text-[10px] text-dc-text font-mono mt-1">${row.registration_number || ''}</p>
-                            <p class="text-[11px] text-dc-text mt-2">${reason}</p>
+                            <p class="text-xs text-dc-text tabular-nums mt-1">${row.registration_number || ''}</p>
+                            <p class="text-xs text-dc-text mt-2">${reason}</p>
                         </div>
                         <div class="shrink-0 flex items-center gap-2">
-                            <button data-click="TOC.participantsAdv.openMoveToWaitlistPrompt" data-click-args="[${row.id}]" data-cap-require="manage_registrations" class="px-2.5 py-1.5 bg-dc-warning/10 border border-dc-warning/20 text-dc-warning text-[10px] font-bold uppercase tracking-widest rounded hover:bg-dc-warning/20 transition-colors">
+                            <button data-click="TOC.participantsAdv.openMoveToWaitlistPrompt" data-click-args="[${row.id}]" data-cap-require="manage_registrations" class="tc-btn">
                                 Move to Waitlist
                             </button>
                         </div>
@@ -464,14 +464,14 @@
         TOC.drawer.open(
             'Move to Waitlist',
             `<div class="space-y-4">
-                <div class="bg-dc-warning/10 border border-dc-warning/30 rounded-lg p-3 text-xs text-dc-warning">
+                <div class="bg-dc-warningBg border border-dc-warning/30 rounded-lg p-3 text-[13px] text-dc-warning">
                     This action moves the participant from inactive/disqualified state to waitlist for reconsideration.
                 </div>
-                <div class="bg-dc-panel border border-dc-borderLight rounded-lg p-3">
-                    <label class="text-[10px] font-bold text-dc-text uppercase tracking-widest block mb-2">Reason (required)</label>
-                    <textarea id="move-waitlist-reason" rows="4" class="w-full bg-dc-bg border border-dc-border rounded px-3 py-2 text-white text-xs focus:border-theme outline-none resize-none" placeholder="Write why this participant is being reconsidered..."></textarea>
+                <div class="bg-dc-panel border border-dc-border rounded-lg p-3">
+                    <label class="text-xs font-medium text-dc-text block mb-2">Reason (required)</label>
+                    <textarea id="move-waitlist-reason" rows="4" class="tc-input w-full resize-none" placeholder="Write why this participant is being reconsidered..."></textarea>
                 </div>
-                <button data-click="TOC.participantsAdv.confirmMoveToWaitlist" data-click-args="[${regId}]" class="w-full py-2.5 bg-dc-warning text-dc-bg text-xs font-black uppercase tracking-widest rounded-lg hover:brightness-110 transition-all">
+                <button data-click="TOC.participantsAdv.confirmMoveToWaitlist" data-click-args="[${regId}]" class="tc-btn w-full">
                     Confirm Move
                 </button>
             </div>`
@@ -532,16 +532,16 @@
         TOC.drawer.open(
             `Fee Waiver: ${participantName}`,
             `<div class="space-y-4">
-                <div class="bg-dc-warningBg border border-dc-warning/20 rounded-lg p-3 text-center">
+                <div class="bg-dc-warningBg border border-dc-warning/30 rounded-lg p-3 text-center">
                     <i data-lucide="badge-percent" class="w-6 h-6 text-dc-warning mx-auto mb-1"></i>
-                    <p class="text-xs text-dc-warning font-bold">Waive Entry Fee</p>
-                    <p class="text-[10px] text-dc-text mt-1">This will set payment status to WAIVED.</p>
+                    <p class="text-[13px] text-dc-warning font-semibold">Waive Entry Fee</p>
+                    <p class="text-xs text-dc-text mt-1">This will set payment status to WAIVED.</p>
                 </div>
-                <div class="bg-dc-panel border border-dc-borderLight rounded-lg p-3">
-                    <label class="text-[9px] font-bold text-dc-text uppercase tracking-widest block mb-2">Reason (required)</label>
-                    <textarea id="waiver-reason" rows="3" class="w-full bg-dc-bg border border-dc-border rounded px-3 py-2 text-white text-xs focus:border-theme outline-none resize-none" placeholder="e.g., Top-ranked team, sponsor invitation..."></textarea>
+                <div class="bg-dc-panel border border-dc-border rounded-lg p-3">
+                    <label class="text-xs font-medium text-dc-text block mb-2">Reason (required)</label>
+                    <textarea id="waiver-reason" rows="3" class="tc-input w-full resize-none" placeholder="e.g., Top-ranked team, sponsor invitation..."></textarea>
                 </div>
-                <button data-click="TOC.participantsAdv.confirmFeeWaiver" data-click-args="[${regId}]" class="w-full py-2.5 bg-dc-warning text-dc-bg text-xs font-black uppercase tracking-widest rounded-lg hover:brightness-110 transition-all">
+                <button data-click="TOC.participantsAdv.confirmFeeWaiver" data-click-args="[${regId}]" class="tc-btn w-full">
                     Confirm Fee Waiver
                 </button>
             </div>`,

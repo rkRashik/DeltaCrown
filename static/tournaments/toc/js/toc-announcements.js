@@ -105,24 +105,24 @@
     function openCompose() {
         const html = `
             <div class="space-y-4">
-                <h3 class="font-display font-bold text-white text-lg">Compose Announcement</h3>
+                <h3 class="font-semibold text-dc-textBright text-lg">Compose Announcement</h3>
                 <div>
-                    <label for="compose-title" class="block text-xs text-dc-text mb-1">Title</label>
-                    <input id="compose-title" type="text" required autofocus class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright focus:outline-none focus:border-theme/50">
+                    <label for="compose-title" class="block text-[13px] text-dc-text mb-1">Title</label>
+                    <input id="compose-title" type="text" required autofocus class="tc-input w-full">
                 </div>
                 <div>
-                    <label for="compose-message" class="block text-xs text-dc-text mb-1">Message</label>
-                    <textarea id="compose-message" rows="5" class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright focus:outline-none focus:border-theme/50"></textarea>
+                    <label for="compose-message" class="block text-[13px] text-dc-text mb-1">Message</label>
+                    <textarea id="compose-message" rows="5" class="tc-input w-full"></textarea>
                 </div>
                 <div class="flex items-center gap-4">
                     <label class="flex items-center gap-2 text-sm text-dc-text cursor-pointer">
-                        <input id="compose-pinned" type="checkbox" class="rounded border-dc-border bg-dc-surface text-theme"> Pin
+                        <input id="compose-pinned" type="checkbox" class="tc-check"> Pin
                     </label>
                     <label class="flex items-center gap-2 text-sm text-dc-text cursor-pointer">
-                        <input id="compose-important" type="checkbox" class="rounded border-dc-border bg-dc-surface text-theme"> Important
+                        <input id="compose-important" type="checkbox" class="tc-check"> Important
                     </label>
                 </div>
-                <button data-click="TOC.announcements.confirmCompose" class="w-full py-2 rounded-lg bg-theme text-black text-sm font-bold hover:opacity-90">Publish</button>
+                <button data-click="TOC.announcements.confirmCompose" class="tc-btn tc-btn-primary w-full">Publish</button>
             </div>
         `;
         showOverlay(html);
@@ -158,16 +158,16 @@
         if (!a) return;
         const html = `
             <div class="space-y-4">
-                <h3 class="font-display font-bold text-white text-lg">Edit Announcement</h3>
+                <h3 class="font-semibold text-dc-textBright text-lg">Edit Announcement</h3>
                 <div>
-                    <label for="edit-ann-title" class="block text-xs text-dc-text mb-1">Title</label>
-                    <input id="edit-ann-title" type="text" autofocus value="${escapeText(a.title)}" class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright focus:outline-none focus:border-theme/50">
+                    <label for="edit-ann-title" class="block text-[13px] text-dc-text mb-1">Title</label>
+                    <input id="edit-ann-title" type="text" autofocus value="${escapeText(a.title)}" class="tc-input w-full">
                 </div>
                 <div>
-                    <label for="edit-ann-message" class="block text-xs text-dc-text mb-1">Message</label>
-                    <textarea id="edit-ann-message" rows="5" class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright focus:outline-none focus:border-theme/50">${escapeText(a.message)}</textarea>
+                    <label for="edit-ann-message" class="block text-[13px] text-dc-text mb-1">Message</label>
+                    <textarea id="edit-ann-message" rows="5" class="tc-input w-full">${escapeText(a.message)}</textarea>
                 </div>
-                <button data-click="TOC.announcements.confirmEdit" data-click-args="[${id}]" class="w-full py-2 rounded-lg bg-theme text-black text-sm font-bold hover:opacity-90">Save</button>
+                <button data-click="TOC.announcements.confirmEdit" data-click-args="[${id}]" class="tc-btn tc-btn-primary w-full">Save</button>
             </div>
         `;
         showOverlay(html);
@@ -206,19 +206,19 @@
     function broadcast(target) {
         const html = `
             <div class="space-y-4">
-                <h3 class="font-display font-bold text-white text-lg">Broadcast to: <span class="text-theme">${target}</span></h3>
+                <h3 class="font-semibold text-dc-textBright text-lg">Broadcast to: <span class="text-theme">${target}</span></h3>
                 <div>
-                    <label class="block text-xs text-dc-text mb-1">Title *</label>
-                    <input id="broadcast-title" type="text" class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright focus:outline-none focus:border-theme/50">
+                    <label class="block text-[13px] text-dc-text mb-1">Title *</label>
+                    <input id="broadcast-title" type="text" class="tc-input w-full">
                 </div>
                 <div>
-                    <label class="block text-xs text-dc-text mb-1">Message</label>
-                    <textarea id="broadcast-message" rows="4" class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright focus:outline-none focus:border-theme/50"></textarea>
+                    <label class="block text-[13px] text-dc-text mb-1">Message</label>
+                    <textarea id="broadcast-message" rows="4" class="tc-input w-full"></textarea>
                 </div>
                 <label class="flex items-center gap-2 text-sm text-dc-text cursor-pointer">
-                    <input id="broadcast-important" type="checkbox" class="rounded border-dc-border bg-dc-surface text-theme"> Mark as important
+                    <input id="broadcast-important" type="checkbox" class="tc-check"> Mark as important
                 </label>
-                <button data-click="TOC.announcements.confirmBroadcast" data-click-args="['${target}']" class="w-full py-2 rounded-lg bg-theme text-black text-sm font-bold hover:opacity-90">Send Broadcast</button>
+                <button data-click="TOC.announcements.confirmBroadcast" data-click-args="['${target}']" class="tc-btn tc-btn-primary w-full">Send Broadcast</button>
             </div>
         `;
         showOverlay(html);
@@ -257,17 +257,17 @@
         ];
         const html = `
             <div class="space-y-4">
-                <h3 class="font-display font-bold text-white text-lg flex items-center gap-2">
+                <h3 class="font-semibold text-dc-textBright text-lg flex items-center gap-2">
                     <i data-lucide="zap" class="w-5 h-5 text-dc-warning"></i> Quick Comms
                 </h3>
-                <p class="text-xs text-dc-text">One-click + smart parameter templates for faster organizer communication.</p>
+                <p class="text-[13px] text-dc-text">One-click + smart parameter templates for faster organizer communication.</p>
                 <div class="space-y-2">
                     ${templates.map(t => `
                         <button data-click="TOC.announcements.openSmartCard" data-click-args="['${t.key}']" class="w-full p-3 rounded-lg border border-dc-border hover:border-theme/40 transition-colors text-left flex items-center gap-3">
                             <span class="text-base leading-none">${t.symbol || '📣'}</span>
                             <i data-lucide="${t.icon}" class="w-5 h-5 text-theme shrink-0"></i>
-                            <span class="text-sm font-bold text-white">${t.label}</span>
-                            <span class="ml-auto text-[10px] uppercase tracking-wider ${t.mode === 'quick' ? 'text-dc-success' : 'text-dc-warning'}">${t.mode === 'quick' ? 'One Tap' : 'Smart Card'}</span>
+                            <span class="text-sm font-semibold text-dc-textBright">${t.label}</span>
+                            <span class="ml-auto text-xs ${t.mode === 'quick' ? 'text-dc-success' : 'text-dc-warning'}">${t.mode === 'quick' ? 'One Tap' : 'Smart Card'}</span>
                         </button>
                     `).join('')}
                 </div>
@@ -318,16 +318,16 @@
         }
 
         const fieldsHtml = cfg.fields.map(f =>
-            '<div><label class="block text-xs text-dc-text mb-1">' + f.label + '</label>' +
-            '<input id="smart-' + f.id + '" type="text" placeholder="' + f.placeholder + '" class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright focus:outline-none focus:border-theme/50"></div>'
+            '<div><label class="block text-[13px] text-dc-text mb-1">' + f.label + '</label>' +
+            '<input id="smart-' + f.id + '" type="text" placeholder="' + f.placeholder + '" class="tc-input w-full"></div>'
         ).join('');
 
         showOverlay(
             '<div class="space-y-4">' +
-                '<h3 class="font-display font-bold text-white text-lg">Smart Announcement Card</h3>' +
-                '<p class="text-xs text-dc-text">Auto-generate a polished announcement with your input.</p>' +
+                '<h3 class="font-semibold text-dc-textBright text-lg">Smart Announcement Card</h3>' +
+                '<p class="text-[13px] text-dc-text">Auto-generate a polished announcement with your input.</p>' +
                 fieldsHtml +
-                '<button data-click="TOC.announcements.sendSmartCard" data-click-args="[&quot;' + templateKey + '&quot;]" class="w-full py-2 rounded-lg bg-theme text-black text-sm font-bold hover:opacity-90">Publish Smart Card</button>' +
+                '<button data-click="TOC.announcements.sendSmartCard" data-click-args="[&quot;' + templateKey + '&quot;]" class="tc-btn tc-btn-primary w-full">Publish Smart Card</button>' +
             '</div>'
         );
     }
@@ -400,18 +400,18 @@
     function inferAnnouncementVisual(item) {
         const text = String((item?.title || '') + ' ' + (item?.message || '')).toLowerCase();
         if (item?.is_important || text.includes('urgent') || text.includes('critical')) {
-            return { symbol: '🚨', icon: 'siren', label: 'Urgent', status: 'danger', tone: 'bg-dc-danger/10 text-dc-danger' };
+            return { symbol: '🚨', icon: 'siren', label: 'Urgent', status: 'danger', tone: 'bg-dc-dangerBg text-dc-danger' };
         }
         if (text.includes('draw') || text.includes('schedule') || text.includes('time')) {
-            return { symbol: '🗓️', icon: 'calendar-clock', label: 'Schedule', status: 'warning', tone: 'bg-dc-warning/10 text-dc-warning' };
+            return { symbol: '🗓️', icon: 'calendar-clock', label: 'Schedule', status: 'warning', tone: 'bg-dc-warningBg text-dc-warning' };
         }
         if (text.includes('stream') || text.includes('live')) {
-            return { symbol: '📡', icon: 'radio', label: 'Live', status: 'info', tone: 'bg-dc-info/10 text-dc-info' };
+            return { symbol: '📡', icon: 'radio', label: 'Live', status: 'info', tone: 'bg-dc-infoBg text-dc-info' };
         }
         if (text.includes('result') || text.includes('winner') || text.includes('qualified')) {
-            return { symbol: '🏆', icon: 'trophy', label: 'Result', status: 'success', tone: 'bg-dc-success/10 text-dc-success' };
+            return { symbol: '🏆', icon: 'trophy', label: 'Result', status: 'success', tone: 'bg-dc-successBg text-dc-success' };
         }
-        return { symbol: '📣', icon: 'megaphone', label: 'Update', status: 'info', tone: 'bg-theme/10 text-theme' };
+        return { symbol: '📣', icon: 'megaphone', label: 'Update', status: 'info', tone: 'bg-theme-muted text-theme' };
     }
 
     function showOverlay(html) {
@@ -451,26 +451,26 @@
 
     /* Wiring classification for honest UI treatment */
     const WIRING = {
-        fully_wired:       { label: 'Both',           badge: 'bg-emerald-500/15 text-emerald-300 ring-emerald-500/25', icon: 'radio-tower', desc: 'Push notification + feed display' },
-        notification_only: { label: 'Notification',   badge: 'bg-blue-500/15 text-blue-300 ring-blue-500/25',       icon: 'bell',        desc: 'Push notification only' },
-        feed_only:         { label: 'Feed Only',      badge: 'bg-amber-500/15 text-amber-300 ring-amber-500/25',    icon: 'rss',         desc: 'Announcement feed only' },
-        coming_soon:       { label: 'Coming Soon',    badge: 'bg-zinc-700/40 text-zinc-500 ring-zinc-700/30',       icon: 'lock',        desc: 'Not yet implemented' },
+        fully_wired:       { label: 'Both',           badge: 'bg-dc-successBg text-dc-success', icon: 'radio-tower', desc: 'Push notification + feed display' },
+        notification_only: { label: 'Notification',   badge: 'bg-dc-infoBg text-dc-info',       icon: 'bell',        desc: 'Push notification only' },
+        feed_only:         { label: 'Feed Only',      badge: 'bg-dc-warningBg text-dc-warning',    icon: 'rss',         desc: 'Announcement feed only' },
+        coming_soon:       { label: 'Coming Soon',    badge: 'bg-dc-panel text-dc-text',       icon: 'lock',        desc: 'Not yet implemented' },
     };
 
     const CHANNEL = {
-        both:         { label: 'Notification + Feed', icon: 'radio-tower', color: 'text-emerald-400' },
-        notification: { label: 'Notification',        icon: 'bell',        color: 'text-blue-400' },
-        feed:         { label: 'Feed',                icon: 'rss',         color: 'text-amber-400' },
-        none:         { label: 'None',                icon: 'circle-off',  color: 'text-zinc-600' },
+        both:         { label: 'Notification + Feed', icon: 'radio-tower', color: 'text-dc-success' },
+        notification: { label: 'Notification',        icon: 'bell',        color: 'text-dc-info' },
+        feed:         { label: 'Feed',                icon: 'rss',         color: 'text-dc-warning' },
+        none:         { label: 'None',                icon: 'circle-off',  color: 'text-dc-text' },
     };
 
     const AUD = {
-        public:         { label: 'Public',                desc: 'Visible to anyone browsing the tournament page',           color: 'bg-blue-500/15 text-blue-300 ring-blue-500/20',    icon: 'globe' },
-        all:            { label: 'All Participants',      desc: 'Sent to every registered participant',                     color: 'bg-emerald-500/15 text-emerald-300 ring-emerald-500/20', icon: 'users' },
-        personal:       { label: 'Affected Participant',  desc: 'Only the specific player affected by this event',          color: 'bg-amber-500/15 text-amber-300 ring-amber-500/20', icon: 'user' },
-        not_checked_in: { label: 'Not Checked-in',        desc: 'Players who have not yet checked in for their match',      color: 'bg-rose-500/15 text-rose-300 ring-rose-500/20',    icon: 'user-x' },
-        checked_in:     { label: 'Checked-in Only',       desc: 'Players who have already checked in',                      color: 'bg-teal-500/15 text-teal-300 ring-teal-500/20',    icon: 'user-check' },
-        staff:          { label: 'Staff Only',            desc: 'Tournament staff and organizers only',                     color: 'bg-purple-500/15 text-purple-300 ring-purple-500/20', icon: 'shield' },
+        public:         { label: 'Public',                desc: 'Visible to anyone browsing the tournament page',           color: 'bg-dc-infoBg text-dc-info',    icon: 'globe' },
+        all:            { label: 'All Participants',      desc: 'Sent to every registered participant',                     color: 'bg-dc-successBg text-dc-success', icon: 'users' },
+        personal:       { label: 'Affected Participant',  desc: 'Only the specific player affected by this event',          color: 'bg-dc-warningBg text-dc-warning', icon: 'user' },
+        not_checked_in: { label: 'Not Checked-in',        desc: 'Players who have not yet checked in for their match',      color: 'bg-dc-dangerBg text-dc-danger',    icon: 'user-x' },
+        checked_in:     { label: 'Checked-in Only',       desc: 'Players who have already checked in',                      color: 'bg-dc-successBg text-dc-success',    icon: 'user-check' },
+        staff:          { label: 'Staff Only',            desc: 'Tournament staff and organizers only',                     color: 'bg-theme-muted text-theme', icon: 'shield' },
     };
 
     const TRIGGER_HUMANIZE = {
@@ -626,32 +626,32 @@
         root.className = 'fixed inset-0 z-[200] flex items-stretch';
         root.innerHTML = `
             <!-- Backdrop with fade-in -->
-            <div id="auto-backdrop" class="absolute inset-0 bg-black/80 backdrop-blur-md auto-backdrop-enter"></div>
+            <div id="auto-backdrop" class="absolute inset-0 bg-scrim auto-backdrop-enter"></div>
 
             <!-- Panel shell with slide-up -->
-            <div id="auto-panel-shell" class="relative z-10 flex flex-col w-full max-w-[1100px] mx-auto my-2 sm:my-4 md:my-6 rounded-2xl overflow-hidden border border-dc-borderLight/50 auto-panel-enter"
+            <div id="auto-panel-shell" class="relative z-10 flex flex-col w-full max-w-[1100px] mx-auto my-2 sm:my-4 md:my-6 rounded-xl overflow-hidden border border-dc-border auto-panel-enter"
                  style="background: var(--ws-surface); box-shadow: var(--ws-shadow);">
 
                 <!-- HEADER -->
                 ${_autoRenderHeader()}
 
                 <!-- MOBILE GROUP SELECTOR (visible below lg) -->
-                <div id="auto-mobile-nav" class="lg:hidden border-b border-dc-border/40 overflow-x-auto" style="background: var(--ws-raised); scrollbar-width: none;">
+                <div id="auto-mobile-nav" class="lg:hidden border-b border-dc-border overflow-x-auto" style="background: var(--ws-raised); scrollbar-width: none;">
                     ${_autoRenderMobileNav()}
                 </div>
 
                 <!-- MOBILE STATS BAR (visible below xl) -->
-                <div class="xl:hidden flex items-center gap-3 px-4 py-2.5 border-b border-dc-border/30 overflow-x-auto" style="background: var(--ws-raised); scrollbar-width: none;">
+                <div class="xl:hidden flex items-center gap-3 px-4 py-2.5 border-b border-dc-border overflow-x-auto" style="background: var(--ws-raised); scrollbar-width: none;">
                     ${(() => {
                         const s = _autoStats();
                         return `
-                            <span class="flex items-center gap-1.5 text-[11px] text-zinc-400 whitespace-nowrap"><i data-lucide="check-circle" class="w-3 h-3 text-emerald-500"></i> ${s.enabled}/${s.wired} active</span>
-                            <span class="text-zinc-700">·</span>
-                            <span class="flex items-center gap-1.5 text-[11px] text-zinc-500 whitespace-nowrap"><i data-lucide="circle-off" class="w-3 h-3 text-zinc-600"></i> ${s.disabled} off</span>
-                            <span class="text-zinc-700">·</span>
-                            <span class="flex items-center gap-1.5 text-[11px] text-zinc-500 whitespace-nowrap"><i data-lucide="lock" class="w-3 h-3 text-zinc-600"></i> ${s.comingSoon} planned</span>
-                            <span class="text-zinc-700">·</span>
-                            <span class="flex items-center gap-1.5 text-[11px] text-amber-400 whitespace-nowrap"><i data-lucide="pencil" class="w-3 h-3"></i> ${s.customized} custom</span>
+                            <span class="flex items-center gap-1.5 text-xs text-dc-text whitespace-nowrap"><i data-lucide="check-circle" class="w-3 h-3 text-dc-success"></i> ${s.enabled}/${s.wired} active</span>
+                            <span class="text-dc-text">·</span>
+                            <span class="flex items-center gap-1.5 text-xs text-dc-text whitespace-nowrap"><i data-lucide="circle-off" class="w-3 h-3 text-dc-text"></i> ${s.disabled} off</span>
+                            <span class="text-dc-text">·</span>
+                            <span class="flex items-center gap-1.5 text-xs text-dc-text whitespace-nowrap"><i data-lucide="lock" class="w-3 h-3 text-dc-text"></i> ${s.comingSoon} planned</span>
+                            <span class="text-dc-text">·</span>
+                            <span class="flex items-center gap-1.5 text-xs text-dc-warning whitespace-nowrap"><i data-lucide="pencil" class="w-3 h-3"></i> ${s.customized} custom</span>
                         `;
                     })()}
                 </div>
@@ -659,7 +659,7 @@
                 <!-- BODY: Nav + Content + Summary -->
                 <div class="flex flex-1 min-h-0 overflow-hidden">
                     <!-- LEFT NAV (desktop only) -->
-                    <nav id="auto-nav" class="hidden lg:block w-56 flex-shrink-0 border-r border-dc-border/50 overflow-y-auto" style="background: var(--ws-raised);">
+                    <nav id="auto-nav" class="hidden lg:block w-56 flex-shrink-0 border-r border-dc-border overflow-y-auto" style="background: var(--ws-raised);">
                         ${_autoRenderNav()}
                     </nav>
 
@@ -669,7 +669,7 @@
                     </main>
 
                     <!-- RIGHT SUMMARY (desktop only) -->
-                    <aside id="auto-summary" class="w-60 flex-shrink-0 border-l border-dc-border/50 overflow-y-auto p-5 hidden xl:block" style="background: var(--ws-raised);">
+                    <aside id="auto-summary" class="w-60 flex-shrink-0 border-l border-dc-border overflow-y-auto p-5 hidden xl:block" style="background: var(--ws-raised);">
                         ${_autoRenderSummary()}
                     </aside>
                 </div>
@@ -702,21 +702,21 @@
     function _autoRenderHeader() {
         const s = _autoStats();
         return `
-            <header class="flex items-center gap-3 sm:gap-4 px-4 sm:px-6 py-3 sm:py-4 border-b border-dc-border/60" style="background: var(--ws-raised);">
+            <header class="flex items-center gap-3 sm:gap-4 px-4 sm:px-6 py-3 sm:py-4 border-b border-dc-border" style="background: var(--ws-raised);">
                 <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl flex items-center justify-center flex-shrink-0" style="background: var(--ws-amber-bg);">
-                    <i data-lucide="radar" class="w-5 h-5 text-white"></i>
+                    <i data-lucide="radar" class="w-5 h-5 text-dc-textBright"></i>
                 </div>
                 <div class="flex-1 min-w-0">
-                    <h2 class="text-[15px] sm:text-[17px] font-bold text-white tracking-tight leading-tight" style="font-family: 'Outfit','Space Grotesk',system-ui,sans-serif;">Automation Control Center</h2>
-                    <p class="text-[11px] sm:text-xs text-zinc-400 mt-0.5 hidden sm:block">Configure lifecycle notifications across tournament phases.</p>
+                    <h2 class="text-sm sm:text-base font-semibold text-dc-textBright leading-tight" style="font-family: 'Outfit','Space Grotesk',system-ui,sans-serif;">Automation Control Center</h2>
+                    <p class="text-xs sm:text-[13px] text-dc-text mt-0.5 hidden sm:block">Configure lifecycle notifications across tournament phases.</p>
                 </div>
                 <div class="flex items-center gap-2 sm:gap-3 flex-shrink-0">
-                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-full text-[10px] sm:text-[11px] font-bold uppercase tracking-wider ${s.enabled === s.wired ? 'bg-emerald-500/12 text-emerald-400 ring-1 ring-emerald-500/20' : 'bg-amber-500/12 text-amber-400 ring-1 ring-amber-500/20'}">
-                        <span class="w-1.5 h-1.5 rounded-full ${s.enabled === s.wired ? 'bg-emerald-400' : 'bg-amber-400'} animate-pulse"></span>
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-full text-xs sm:text-xs font-medium ${s.enabled === s.wired ? 'bg-dc-successBg text-dc-success' : 'bg-dc-warningBg text-dc-warning'}">
+                        <span class="w-1.5 h-1.5 rounded-full animate-pulse ${s.enabled === s.wired ? 'bg-dc-success' : 'bg-dc-warning'}"></span>
                         ${s.enabled}/${s.wired} active
                     </span>
-                    ${s.comingSoon ? `<span class="hidden sm:inline-flex items-center gap-1 px-2 py-1 rounded-full text-[10px] font-semibold bg-zinc-800/60 text-zinc-500 ring-1 ring-zinc-700/30"><i data-lucide="lock" class="w-2.5 h-2.5"></i> ${s.comingSoon} planned</span>` : ''}
-                    <button id="auto-close-btn" class="w-8 h-8 rounded-lg flex items-center justify-center text-zinc-500 hover:text-white hover:bg-white/8 transition-colors" title="Close (Esc)">
+                    ${s.comingSoon ? `<span class="hidden sm:inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-semibold bg-dc-panel text-dc-text"><i data-lucide="lock" class="w-2.5 h-2.5"></i> ${s.comingSoon} planned</span>` : ''}
+                    <button id="auto-close-btn" class="tc-icon-btn" title="Close (Esc)">
                         <i data-lucide="x" class="w-4.5 h-4.5"></i>
                     </button>
                 </div>
@@ -735,15 +735,14 @@
                     const active = wired.filter(c => c.enabled).length;
                     const isActive = g.key === _autoActiveGroup;
                     return `
-                        <button class="auto-nav-btn flex-shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold whitespace-nowrap transition-all duration-150
-                            ${isActive
-                                ? 'bg-white/10 text-white ring-1 ring-white/15'
-                                : 'text-zinc-500 hover:text-zinc-300 hover:bg-white/5'
+                        <button class="tc-btn auto-nav-btn flex-shrink-0 ${isActive
+                                ? 'bg-dc-panel text-dc-textBright'
+                                : 'text-dc-text hover:text-dc-textBright hover:bg-dc-panel'
                             }"
                             data-group="${g.key}">
                             <i data-lucide="${g.icon}" class="w-3.5 h-3.5"></i>
                             <span>${g.label}</span>
-                            <span class="text-[9px] ${isActive ? 'text-zinc-400' : 'text-zinc-600'}">${wired.length ? active + '/' + wired.length : '—'}</span>
+                            <span class="text-xs ${isActive ? 'text-dc-text' : 'text-dc-text'}">${wired.length ? active + '/' + wired.length : '—'}</span>
                         </button>`;
                 }).join('')}
             </div>`;
@@ -756,7 +755,7 @@
         return `
             <div class="py-3 px-2.5 space-y-0.5">
                 <div class="px-3 pb-2 mb-1">
-                    <span class="text-[9px] font-bold uppercase tracking-[0.15em] text-zinc-600">Phase Groups</span>
+                    <span class="text-xs font-medium text-dc-text">Phase Groups</span>
                 </div>
                 ${groups.map(g => {
                     const cats = _autoLocal.filter(c => c.group === g.key);
@@ -764,18 +763,17 @@
                     const active = wired.filter(c => c.enabled).length;
                     const isActive = g.key === _autoActiveGroup;
                     return `
-                        <button class="auto-nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left transition-all duration-150
-                            ${isActive
-                                ? 'bg-white/8 text-white ring-1 ring-white/10'
-                                : 'text-zinc-400 hover:text-zinc-200 hover:bg-white/4'
+                        <button class="auto-nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left transition-all duration-150 ${isActive
+                                ? 'bg-dc-panel text-dc-textBright'
+                                : 'text-dc-text hover:text-dc-textBright hover:bg-dc-panel'
                             }"
                             data-group="${g.key}">
-                            <div class="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 ${isActive ? 'bg-white/10' : 'bg-white/[0.03]'}">
-                                <i data-lucide="${g.icon}" class="w-4 h-4 ${isActive ? 'text-white' : 'text-zinc-500'}"></i>
+                            <div class="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 ${isActive ? 'bg-dc-panel' : 'bg-dc-panel'}">
+                                <i data-lucide="${g.icon}" class="w-4 h-4 ${isActive ? 'text-dc-textBright' : 'text-dc-text'}"></i>
                             </div>
                             <div class="flex-1 min-w-0">
                                 <div class="text-[13px] font-semibold leading-tight truncate">${g.label}</div>
-                                <div class="text-[10px] ${isActive ? 'text-zinc-400' : 'text-zinc-600'} mt-0.5">${wired.length ? active + '/' + wired.length + ' active' : 'All planned'}</div>
+                                <div class="text-xs mt-0.5 ${isActive ? 'text-dc-text' : 'text-dc-text'}">${wired.length ? active + '/' + wired.length + ' active' : 'All planned'}</div>
                             </div>
                         </button>`;
                 }).join('')}
@@ -786,7 +784,7 @@
 
     function _autoRenderContent() {
         const group = (_autoData.groups || []).find(g => g.key === _autoActiveGroup);
-        if (!group) return '<div class="text-zinc-500 text-sm py-12 text-center">Select a category group</div>';
+        if (!group) return '<div class="text-dc-text text-sm py-12 text-center">Select a category group</div>';
 
         const cats = _autoLocal.filter(c => c.group === _autoActiveGroup);
         const wired = cats.filter(c => c.wiring !== 'coming_soon');
@@ -794,14 +792,14 @@
         return `
             <div class="mb-5">
                 <div class="flex items-center gap-3 mb-1">
-                    <div class="w-8 h-8 rounded-lg flex items-center justify-center bg-white/[0.05]">
-                        <i data-lucide="${group.icon}" class="w-4.5 h-4.5 text-zinc-300"></i>
+                    <div class="w-8 h-8 rounded-lg flex items-center justify-center bg-dc-panel">
+                        <i data-lucide="${group.icon}" class="w-4.5 h-4.5 text-dc-textBright"></i>
                     </div>
                     <div>
-                        <h3 class="text-base font-bold text-white">${group.label}</h3>
-                        <p class="text-[11px] text-zinc-500 leading-relaxed mt-0.5">${groupDesc}</p>
+                        <h3 class="text-base font-semibold text-dc-textBright">${group.label}</h3>
+                        <p class="text-xs text-dc-text leading-relaxed mt-0.5">${groupDesc}</p>
                     </div>
-                    <span class="ml-auto text-[11px] text-zinc-500 tabular-nums">${wired.length ? wired.filter(c => c.enabled).length + ' of ' + wired.length + ' active' : 'All planned'}</span>
+                    <span class="ml-auto text-xs text-dc-text tabular-nums">${wired.length ? wired.filter(c => c.enabled).length + ' of ' + wired.length + ' active' : 'All planned'}</span>
                 </div>
             </div>
             <div class="space-y-3" id="auto-cards-list">
@@ -821,22 +819,21 @@
         // Three clear states with distinct visual weight
         let stateLabel, stateCls, stateIcon;
         if (isComingSoon) {
-            stateLabel = 'Planned'; stateCls = 'bg-zinc-800/80 text-zinc-600 ring-zinc-700/30'; stateIcon = 'lock';
+            stateLabel = 'Planned'; stateCls = 'bg-dc-panel text-dc-text'; stateIcon = 'lock';
         } else if (!cat.enabled) {
-            stateLabel = 'Off'; stateCls = 'bg-zinc-800/80 text-zinc-500 ring-zinc-700/50'; stateIcon = 'circle-off';
+            stateLabel = 'Off'; stateCls = 'bg-dc-panel text-dc-text'; stateIcon = 'circle-off';
         } else if (hasCustom) {
-            stateLabel = 'Custom'; stateCls = 'bg-amber-500/12 text-amber-400 ring-amber-500/25'; stateIcon = 'pencil';
+            stateLabel = 'Custom'; stateCls = 'bg-dc-warningBg text-dc-warning'; stateIcon = 'pencil';
         } else {
-            stateLabel = 'Default'; stateCls = 'bg-emerald-500/12 text-emerald-400 ring-emerald-500/25'; stateIcon = 'check';
+            stateLabel = 'Default'; stateCls = 'bg-dc-successBg text-dc-success'; stateIcon = 'check';
         }
 
         return `
-            <div class="auto-card rounded-xl border transition-all duration-200
-                ${isComingSoon
-                    ? 'border-dc-border/20 opacity-40 pointer-events-auto'
+            <div class="auto-card rounded-xl border transition-all duration-200 ${isComingSoon
+                    ? 'border-dc-border opacity-40 pointer-events-auto'
                     : cat.enabled
-                        ? 'border-dc-border/60 hover:border-zinc-600/70'
-                        : 'border-dc-border/30 opacity-55'
+                        ? 'border-dc-border hover:border-dc-border'
+                        : 'border-dc-border opacity-55'
                 }"
                 style="background: ${isComingSoon ? '#08080d' : cat.enabled ? '#0f0f18' : '#0a0a10'}; border-left: 3px solid ${isComingSoon ? '#1a1a22' : !cat.enabled ? '#27272a' : (hasCustom ? 'rgb(245 158 11 / 0.5)' : 'rgb(16 185 129 / 0.4)')};"
                 data-auto-key="${cat.key}">
@@ -844,27 +841,21 @@
                 <!-- Card Header — who / when / what at a glance -->
                 <div class="flex items-start gap-3 px-4 sm:px-5 py-3.5">
                     <!-- Toggle (disabled for coming_soon) -->
-                    <label class="relative inline-flex items-center ${isComingSoon ? 'cursor-not-allowed' : 'cursor-pointer'} flex-shrink-0 mt-0.5" title="${isComingSoon ? 'Coming soon — not yet implemented' : cat.enabled ? 'Disable' : 'Enable'}">
+                    <label class="relative inline-flex items-center flex-shrink-0 mt-0.5 ${isComingSoon ? 'cursor-not-allowed' : 'cursor-pointer'}" title="${isComingSoon ? 'Coming soon — not yet implemented' : cat.enabled ? 'Disable' : 'Enable'}">
                         <input type="checkbox" class="sr-only peer auto-toggle" data-key="${cat.key}" ${cat.enabled && !isComingSoon ? 'checked' : ''} ${isComingSoon ? 'disabled' : ''}>
-                        <div class="w-10 h-[22px] rounded-full transition-colors duration-200
-                            ${isComingSoon ? 'bg-zinc-900 cursor-not-allowed' : 'bg-zinc-800 peer-checked:bg-emerald-600'}
-                            peer-focus-visible:ring-2 peer-focus-visible:ring-emerald-500/40 peer-focus-visible:ring-offset-1 peer-focus-visible:ring-offset-black
-                            after:content-[''] after:absolute after:top-[3px] after:left-[3px]
-                            ${isComingSoon ? 'after:bg-zinc-700' : 'after:bg-zinc-400'}
-                            after:rounded-full after:h-4 after:w-4 after:transition-all after:duration-200
-                            peer-checked:after:translate-x-[18px] peer-checked:after:bg-white"></div>
+                        <div class="w-10 h-[22px] rounded-full transition-colors duration-200 peer-focus-visible:ring-2 peer-focus-visible:ring-emerald-500/40 peer-focus-visible:ring-offset-1 peer-focus-visible:ring-offset-black after:content-[''] after:absolute after:top-[3px] after:left-[3px] after:rounded-full after:h-4 after:w-4 after:transition-all after:duration-200 peer-checked:after:translate-x-[18px] peer-checked:after:bg-white ${isComingSoon ? 'bg-dc-panel cursor-not-allowed' : 'bg-dc-panel peer-checked:bg-dc-success'} ${isComingSoon ? 'after:bg-zinc-700' : 'after:bg-zinc-400'}"></div>
                     </label>
 
                     <!-- Event Info -->
                     <div class="flex-1 min-w-0">
                         <div class="flex items-center gap-2 flex-wrap">
-                            <span class="text-[13px] font-bold ${isComingSoon ? 'text-zinc-600' : cat.enabled ? 'text-white' : 'text-zinc-500'} leading-tight">${cat.label}</span>
-                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ring-1 ${stateCls}">
+                            <span class="text-[13px] font-semibold leading-tight ${isComingSoon ? 'text-dc-text' : cat.enabled ? 'text-dc-textBright' : 'text-dc-text'}">${cat.label}</span>
+                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold ${stateCls}">
                                 <i data-lucide="${stateIcon}" class="w-2.5 h-2.5"></i>
                                 ${stateLabel}
                             </span>
                             <!-- Delivery channel badge -->
-                            <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold ring-1 ${wire.badge}" title="${wire.desc}">
+                            <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs font-semibold ${wire.badge}" title="${wire.desc}">
                                 <i data-lucide="${chan.icon}" class="w-2.5 h-2.5"></i>
                                 ${chan.label}
                             </span>
@@ -872,30 +863,30 @@
 
                         <!-- Trigger timing -->
                         <div class="flex items-center gap-1.5 mt-1">
-                            <i data-lucide="zap" class="w-3 h-3 ${isComingSoon ? 'text-zinc-700' : 'text-zinc-600'} flex-shrink-0"></i>
-                            <span class="text-[11px] ${isComingSoon ? 'text-zinc-700' : 'text-zinc-400'} leading-snug">${trigger}</span>
+                            <i data-lucide="zap" class="w-3 h-3 flex-shrink-0 ${isComingSoon ? 'text-dc-text' : 'text-dc-text'}"></i>
+                            <span class="text-xs leading-snug ${isComingSoon ? 'text-dc-text' : 'text-dc-text'}">${trigger}</span>
                         </div>
 
                         <!-- Recipients + purpose row -->
                         <div class="flex items-center gap-2 mt-1.5 flex-wrap">
-                            <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold ring-1 ${isComingSoon ? 'bg-zinc-800/30 text-zinc-600 ring-zinc-700/20' : audience.color}" title="${audience.desc}">
+                            <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs font-semibold ${isComingSoon ? 'bg-dc-panel text-dc-text' : audience.color}" title="${audience.desc}">
                                 <i data-lucide="${audience.icon}" class="w-2.5 h-2.5"></i>
                                 ${audience.label}
                             </span>
-                            ${purpose ? `<span class="text-[10px] ${isComingSoon ? 'text-zinc-700' : 'text-zinc-600'} leading-snug hidden sm:inline">— ${purpose}</span>` : ''}
+                            ${purpose ? `<span class="text-xs leading-snug hidden sm:inline ${isComingSoon ? 'text-dc-text' : 'text-dc-text'}">— ${purpose}</span>` : ''}
                         </div>
 
                         ${!isComingSoon ? `
                         <!-- Current message preview (always visible for wired categories) -->
-                        <div class="mt-2 px-2.5 py-1.5 rounded-md text-[11px] leading-relaxed border border-dashed ${hasCustom ? 'border-amber-800/40 text-amber-300/70 bg-amber-500/[0.03]' : 'border-zinc-800/60 text-zinc-500 bg-white/[0.01]'}">
-                            ${hasCustom ? '<span class="text-amber-500/60 font-bold uppercase text-[8px] tracking-wider mr-1">Custom:</span>' : ''}${escapeText(cat.custom_message || cat.default_message)}
+                        <div class="mt-2 px-2.5 py-1.5 rounded-md text-xs leading-relaxed border border-dashed ${hasCustom ? 'border-dc-warning/30 text-dc-warning bg-dc-warningBg' : 'border-dc-border text-dc-text bg-dc-panel'}">
+                            ${hasCustom ? '<span class="text-dc-warning font-medium text-xs mr-1">Custom:</span>' : ''}${escapeText(cat.custom_message || cat.default_message)}
                         </div>
                         ` : ''}
                     </div>
 
                     <!-- Expand toggle (hidden for coming_soon) -->
                     ${!isComingSoon ? `
-                    <button class="auto-expand-btn w-7 h-7 rounded-lg flex items-center justify-center text-zinc-600 hover:text-zinc-300 hover:bg-white/5 transition-colors flex-shrink-0 mt-0.5" data-key="${cat.key}" title="Edit message">
+                    <button class="tc-icon-btn auto-expand-btn flex-shrink-0 mt-0.5" data-key="${cat.key}" title="Edit message">
                         <i data-lucide="chevron-down" class="w-4 h-4 transition-transform duration-200"></i>
                     </button>
                     ` : ''}
@@ -903,28 +894,25 @@
 
                 ${!isComingSoon ? `
                 <!-- Expandable Configuration Section (animated) -->
-                <div class="auto-card-body auto-card-body-anim auto-card-body-collapsed border-t border-dc-border/30" data-body-key="${cat.key}" style="max-height: 0;">
+                <div class="auto-card-body auto-card-body-anim auto-card-body-collapsed border-t border-dc-border" data-body-key="${cat.key}" style="max-height: 0;">
                     <div class="px-4 sm:px-5 py-4 space-y-4" style="background: rgba(0,0,0,0.2);">
                         <!-- Default message -->
                         <div>
-                            <label class="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-zinc-500 mb-2">
+                            <label class="flex items-center gap-1.5 text-xs font-medium text-dc-text mb-2">
                                 <i data-lucide="file-text" class="w-3 h-3"></i> Default Message
                             </label>
-                            <div class="px-3 py-2.5 rounded-lg text-[12px] text-zinc-400 leading-relaxed border border-dashed border-zinc-800" style="background: rgba(255,255,255,0.015);">
+                            <div class="px-3 py-2.5 rounded-lg text-[13px] text-dc-text leading-relaxed border border-dashed border-dc-border" style="background: rgba(255,255,255,0.015);">
                                 ${cat.default_message}
                             </div>
                         </div>
 
                         <!-- Custom override -->
                         <div>
-                            <label class="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-zinc-500 mb-2">
+                            <label class="flex items-center gap-1.5 text-xs font-medium text-dc-text mb-2">
                                 <i data-lucide="pencil" class="w-3 h-3"></i> Custom Override
-                                <span class="normal-case font-normal text-zinc-600 ml-1">— leave empty to use default</span>
+                                <span class="normal-case font-normal text-dc-text ml-1">— leave empty to use default</span>
                             </label>
-                            <textarea class="auto-custom-msg w-full rounded-lg px-3.5 py-2.5 text-[13px] leading-relaxed resize-none transition-colors duration-200
-                                bg-zinc-900/80 border border-zinc-700/60 text-zinc-200
-                                placeholder-zinc-600
-                                focus:outline-none focus:border-blue-500/50 focus:ring-1 focus:ring-blue-500/20"
+                            <textarea class="tc-input auto-custom-msg w-full resize-none"
                                 data-key="${cat.key}"
                                 rows="2"
                                 placeholder="Write a custom message that participants will see…">${escapeText(cat.custom_message)}</textarea>
@@ -932,25 +920,25 @@
 
                         <!-- Live preview — shows what participants actually receive -->
                         <div>
-                            <label class="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-zinc-500 mb-2">
+                            <label class="flex items-center gap-1.5 text-xs font-medium text-dc-text mb-2">
                                 <i data-lucide="eye" class="w-3 h-3"></i> What participants will see
                             </label>
-                            <div class="rounded-lg border border-zinc-800/80 overflow-hidden" style="background: var(--ws-surface);">
-                                <div class="flex items-center gap-2.5 px-3.5 py-2.5 border-b border-zinc-800/40">
-                                    <div class="w-6 h-6 rounded-md bg-blue-500/15 flex items-center justify-center">
-                                        <i data-lucide="bell" class="w-3 h-3 text-blue-400"></i>
+                            <div class="rounded-lg border border-dc-border overflow-hidden" style="background: var(--ws-surface);">
+                                <div class="flex items-center gap-2.5 px-3.5 py-2.5 border-b border-dc-border">
+                                    <div class="w-6 h-6 rounded-md bg-dc-infoBg flex items-center justify-center">
+                                        <i data-lucide="bell" class="w-3 h-3 text-dc-info"></i>
                                     </div>
                                     <div class="flex-1 min-w-0">
-                                        <span class="text-xs font-bold text-zinc-200">${cat.label}</span>
-                                        <span class="ml-2 text-[9px] text-zinc-600">Tournament Notification</span>
+                                        <span class="text-[13px] font-semibold text-dc-textBright">${cat.label}</span>
+                                        <span class="ml-2 text-xs text-dc-text">Tournament Notification</span>
                                     </div>
-                                    <span class="text-[9px] text-zinc-600 tabular-nums">just now</span>
+                                    <span class="text-xs text-dc-text tabular-nums">just now</span>
                                 </div>
-                                <div class="px-3.5 py-3 text-[12px] text-zinc-300 leading-relaxed auto-preview-text" data-preview-key="${cat.key}">
+                                <div class="px-3.5 py-3 text-[13px] text-dc-textBright leading-relaxed auto-preview-text" data-preview-key="${cat.key}">
                                     ${escapeText(cat.custom_message || cat.default_message)}
                                 </div>
                                 <div class="px-3.5 pb-2.5 flex items-center gap-2">
-                                    <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[8px] font-bold ring-1 ${audience.color}">
+                                    <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs font-semibold ${audience.color}">
                                         <i data-lucide="${audience.icon}" class="w-2 h-2"></i> Sent to: ${audience.label}
                                     </span>
                                 </div>
@@ -969,45 +957,45 @@
         return `
             <div class="space-y-5">
                 <div>
-                    <span class="text-[9px] font-bold uppercase tracking-[0.15em] text-zinc-600">Configuration Summary</span>
+                    <span class="text-xs font-medium text-dc-text">Configuration Summary</span>
                 </div>
 
                 <div class="space-y-3">
                     <div class="flex items-center justify-between">
-                        <span class="flex items-center gap-1.5 text-xs text-zinc-400"><i data-lucide="check-circle" class="w-3 h-3 text-emerald-500"></i> Active</span>
-                        <span class="text-sm font-bold text-emerald-400 tabular-nums" id="auto-sum-active">${s.enabled}</span>
+                        <span class="flex items-center gap-1.5 text-[13px] text-dc-text"><i data-lucide="check-circle" class="w-3 h-3 text-dc-success"></i> Active</span>
+                        <span class="text-sm font-semibold text-dc-success tabular-nums" id="auto-sum-active">${s.enabled}</span>
                     </div>
-                    <div class="w-full h-1.5 rounded-full bg-zinc-800 overflow-hidden">
-                        <div class="h-full rounded-full bg-emerald-500 transition-all duration-300" id="auto-sum-bar" style="width: ${s.wired ? (s.enabled / s.wired * 100) : 0}%"></div>
-                    </div>
-                    <div class="flex items-center justify-between">
-                        <span class="flex items-center gap-1.5 text-xs text-zinc-400"><i data-lucide="circle-off" class="w-3 h-3 text-zinc-600"></i> Disabled</span>
-                        <span class="text-sm font-bold text-zinc-500 tabular-nums" id="auto-sum-disabled">${s.disabled}</span>
+                    <div class="w-full h-1.5 rounded-full bg-dc-panel overflow-hidden">
+                        <div class="h-full rounded-full bg-dc-success transition-all duration-300" id="auto-sum-bar" style="width: ${s.wired ? (s.enabled / s.wired * 100) : 0}%"></div>
                     </div>
                     <div class="flex items-center justify-between">
-                        <span class="flex items-center gap-1.5 text-xs text-zinc-400"><i data-lucide="lock" class="w-3 h-3 text-zinc-600"></i> Coming Soon</span>
-                        <span class="text-sm font-bold text-zinc-600 tabular-nums">${s.comingSoon}</span>
+                        <span class="flex items-center gap-1.5 text-[13px] text-dc-text"><i data-lucide="circle-off" class="w-3 h-3 text-dc-text"></i> Disabled</span>
+                        <span class="text-sm font-semibold text-dc-text tabular-nums" id="auto-sum-disabled">${s.disabled}</span>
                     </div>
                     <div class="flex items-center justify-between">
-                        <span class="flex items-center gap-1.5 text-xs text-zinc-400"><i data-lucide="pencil" class="w-3 h-3 text-amber-500"></i> Custom</span>
-                        <span class="text-sm font-bold text-amber-400 tabular-nums" id="auto-sum-custom">${s.customized}</span>
+                        <span class="flex items-center gap-1.5 text-[13px] text-dc-text"><i data-lucide="lock" class="w-3 h-3 text-dc-text"></i> Coming Soon</span>
+                        <span class="text-sm font-semibold text-dc-text tabular-nums">${s.comingSoon}</span>
                     </div>
-                    <div class="flex items-center justify-between border-t border-zinc-800/60 pt-2">
-                        <span class="text-xs text-zinc-400">Wired events</span>
-                        <span class="text-sm font-bold text-zinc-300 tabular-nums">${s.wired} of ${s.total}</span>
+                    <div class="flex items-center justify-between">
+                        <span class="flex items-center gap-1.5 text-[13px] text-dc-text"><i data-lucide="pencil" class="w-3 h-3 text-dc-warning"></i> Custom</span>
+                        <span class="text-sm font-semibold text-dc-warning tabular-nums" id="auto-sum-custom">${s.customized}</span>
+                    </div>
+                    <div class="flex items-center justify-between border-t border-dc-border pt-2">
+                        <span class="text-[13px] text-dc-text">Wired events</span>
+                        <span class="text-sm font-semibold text-dc-textBright tabular-nums">${s.wired} of ${s.total}</span>
                     </div>
                 </div>
 
-                <div class="border-t border-zinc-800/80 pt-4">
-                    <span class="text-[9px] font-bold uppercase tracking-[0.15em] text-zinc-600">Unsaved Changes</span>
+                <div class="border-t border-dc-border pt-4">
+                    <span class="text-xs font-medium text-dc-text">Unsaved Changes</span>
                     <div class="mt-2 flex items-center gap-2" id="auto-dirty-indicator">
-                        <span class="w-2 h-2 rounded-full bg-zinc-700"></span>
-                        <span class="text-[11px] text-zinc-600">No changes</span>
+                        <span class="w-2 h-2 rounded-full bg-dc-panel"></span>
+                        <span class="text-xs text-dc-text">No changes</span>
                     </div>
                 </div>
 
-                <div class="border-t border-zinc-800/80 pt-4">
-                    <span class="text-[9px] font-bold uppercase tracking-[0.15em] text-zinc-600">Phase Breakdown</span>
+                <div class="border-t border-dc-border pt-4">
+                    <span class="text-xs font-medium text-dc-text">Phase Breakdown</span>
                     <div class="mt-3 space-y-2.5">
                         ${(_autoData.groups || []).map(g => {
                             const cats = _autoLocal.filter(c => c.group === g.key);
@@ -1016,12 +1004,12 @@
                             const pct = wired.length ? (active / wired.length * 100) : 0;
                             return `
                                 <div>
-                                    <div class="flex items-center justify-between text-[11px] mb-1">
-                                        <span class="text-zinc-500">${g.label}</span>
-                                        <span class="${!wired.length ? 'text-zinc-700' : active === wired.length ? 'text-emerald-400' : (active === 0 ? 'text-zinc-600' : 'text-amber-400')} tabular-nums">${wired.length ? active + '/' + wired.length : '—'}</span>
+                                    <div class="flex items-center justify-between text-xs mb-1">
+                                        <span class="text-dc-text">${g.label}</span>
+                                        <span class="tabular-nums ${!wired.length ? 'text-dc-text' : active === wired.length ? 'text-dc-success' : (active === 0 ? 'text-dc-text' : 'text-dc-warning')}">${wired.length ? active + '/' + wired.length : '—'}</span>
                                     </div>
-                                    <div class="w-full h-1 rounded-full bg-zinc-800 overflow-hidden">
-                                        <div class="h-full rounded-full transition-all duration-300 ${!wired.length ? 'bg-zinc-800' : active === wired.length ? 'bg-emerald-500/60' : (active === 0 ? 'bg-zinc-700' : 'bg-amber-500/50')}" style="width: ${pct}%"></div>
+                                    <div class="w-full h-1 rounded-full bg-dc-panel overflow-hidden">
+                                        <div class="h-full rounded-full transition-all duration-300 ${!wired.length ? 'bg-dc-panel' : active === wired.length ? 'bg-dc-successBg' : (active === 0 ? 'bg-dc-panel' : 'bg-dc-warningBg')}" style="width: ${pct}%"></div>
                                     </div>
                                 </div>`;
                         }).join('')}
@@ -1034,15 +1022,15 @@
 
     function _autoRenderFooter() {
         return `
-            <footer class="flex items-center justify-between gap-3 px-4 sm:px-6 py-3 sm:py-3.5 border-t border-dc-border/60" style="background: var(--ws-raised);">
-                <button id="auto-btn-reset" class="px-3 sm:px-4 py-2 rounded-lg text-[12px] sm:text-[13px] font-semibold text-zinc-400 hover:text-white border border-zinc-700/60 hover:border-zinc-600 bg-transparent hover:bg-white/5 transition-all duration-150">
+            <footer class="flex items-center justify-between gap-3 px-4 sm:px-6 py-3 sm:py-3.5 border-t border-dc-border" style="background: var(--ws-raised);">
+                <button id="auto-btn-reset" class="tc-btn">
                     <span class="hidden sm:inline">Reset to Defaults</span><span class="sm:hidden">Reset</span>
                 </button>
                 <div class="flex items-center gap-2">
-                    <button id="auto-btn-cancel" class="px-4 sm:px-5 py-2 rounded-lg text-[12px] sm:text-[13px] font-semibold text-zinc-400 hover:text-white hover:bg-white/5 transition-all duration-150">
+                    <button id="auto-btn-cancel" class="tc-btn">
                         Cancel
                     </button>
-                    <button id="auto-btn-save" class="px-4 sm:px-6 py-2 rounded-lg text-[12px] sm:text-[13px] font-bold text-white transition-all duration-150"
+                    <button id="auto-btn-save" class="tc-btn"
                         style="background: var(--ws-accent); color: var(--ws-on-accent);">
                         <span class="hidden sm:inline">Save Configuration</span><span class="sm:hidden">Save</span>
                     </button>
@@ -1156,8 +1144,8 @@
         const el = document.getElementById('auto-dirty-indicator');
         if (el) {
             el.innerHTML = dirty
-                ? '<span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span><span class="text-[11px] text-amber-400 font-semibold">Unsaved changes</span>'
-                : '<span class="w-2 h-2 rounded-full bg-zinc-700"></span><span class="text-[11px] text-zinc-600">No changes</span>';
+                ? '<span class="w-2 h-2 rounded-full bg-dc-warning animate-pulse"></span><span class="text-xs text-dc-warning font-semibold">Unsaved changes</span>'
+                : '<span class="w-2 h-2 rounded-full bg-dc-panel"></span><span class="text-xs text-dc-text">No changes</span>';
         }
         const s = _autoStats();
         const setTx = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };

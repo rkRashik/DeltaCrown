@@ -30,15 +30,15 @@
 
   /* --- State Config ---------------------------------------- */
   const stateConfig = {
-    scheduled:      { label: 'Scheduled',  cls: 'bg-dc-info/20 text-dc-info border-dc-info/30' },
-    check_in:       { label: 'Check-in',   cls: 'bg-dc-warning/20 text-dc-warning border-dc-warning/30' },
-    ready:          { label: 'Ready',       cls: 'bg-dc-success/20 text-dc-success border-dc-success/30' },
-    live:           { label: 'Live',        cls: 'bg-dc-success/20 text-dc-success border-dc-success/30' },
-    pending_result: { label: 'Pending',     cls: 'bg-dc-warning/20 text-dc-warning border-dc-warning/30' },
+    scheduled:      { label: 'Scheduled',  cls: 'bg-dc-infoBg text-dc-info border-dc-info/30' },
+    check_in:       { label: 'Check-in',   cls: 'bg-dc-warningBg text-dc-warning border-dc-warning/30' },
+    ready:          { label: 'Ready',       cls: 'bg-dc-successBg text-dc-success border-dc-success/30' },
+    live:           { label: 'Live',        cls: 'bg-dc-successBg text-dc-success border-dc-success/30' },
+    pending_result: { label: 'Pending',     cls: 'bg-dc-warningBg text-dc-warning border-dc-warning/30' },
     completed:      { label: 'Completed',   cls: 'bg-dc-text/10 text-dc-text border-dc-border' },
-    disputed:       { label: 'Disputed',    cls: 'bg-dc-danger/20 text-dc-danger border-dc-danger/30' },
-    forfeit:        { label: 'Forfeit',     cls: 'bg-dc-danger/10 text-dc-danger/60 border-dc-danger/20' },
-    cancelled:      { label: 'Cancelled',   cls: 'bg-dc-danger/10 text-dc-text/50 border-dc-border' },
+    disputed:       { label: 'Disputed',    cls: 'bg-dc-dangerBg text-dc-danger border-dc-danger/30' },
+    forfeit:        { label: 'Forfeit',     cls: 'bg-dc-dangerBg text-dc-danger/60 border-dc-danger/30' },
+    cancelled:      { label: 'Cancelled',   cls: 'bg-dc-dangerBg text-dc-text border-dc-border' },
   };
 
   function toast(msg, type) { if (window.TOC?.toast) window.TOC.toast(msg, type); }
@@ -129,21 +129,21 @@
 
   function renderParticipantIdentity(name, logoUrl, side, isWinner) {
     var label = name || 'TBD';
-    var textClass = isWinner ? 'text-dc-success font-bold' : 'text-dc-textBright';
+    var textClass = isWinner ? 'text-dc-success font-semibold' : 'text-dc-textBright';
     var avatar = logoUrl
-      ? '<span class="inline-flex h-6 w-6 items-center justify-center overflow-hidden rounded-full border border-white/15 bg-dc-bg shrink-0"><img src="' + esc(logoUrl) + '" alt="" class="h-full w-full object-cover"></span>'
-      : '<span class="inline-flex h-6 w-6 items-center justify-center rounded-full border border-white/15 bg-dc-bg text-[10px] font-black text-dc-textBright shrink-0">' + esc(nameInitials(label)) + '</span>';
+      ? '<span class="inline-flex h-6 w-6 items-center justify-center overflow-hidden rounded-full border border-dc-border bg-dc-panel shrink-0"><img src="' + esc(logoUrl) + '" alt="" class="h-full w-full object-cover"></span>'
+      : '<span class="inline-flex h-6 w-6 items-center justify-center rounded-full border border-dc-border bg-dc-panel text-xs font-semibold text-dc-textBright shrink-0">' + esc(nameInitials(label)) + '</span>';
 
     if (side === 'left') {
       return '<span class="flex-1 min-w-0 flex items-center gap-2 justify-end">'
-        + '<span class="text-sm ' + textClass + ' truncate text-right">' + esc(label) + '</span>'
+        + '<span class="text-sm truncate text-right ' + textClass + '">' + esc(label) + '</span>'
         + avatar
         + '</span>';
     }
 
     return '<span class="flex-1 min-w-0 flex items-center gap-2 justify-start">'
       + avatar
-      + '<span class="text-sm ' + textClass + ' truncate text-left">' + esc(label) + '</span>'
+      + '<span class="text-sm truncate text-left ' + textClass + '">' + esc(label) + '</span>'
       + '</span>';
   }
 
@@ -352,9 +352,9 @@
       <div class="flex items-start gap-3">
         <i data-lucide="wifi-off" class="w-4 h-4 text-dc-danger shrink-0 mt-0.5"></i>
         <div class="min-w-0 flex-1">
-          <p class="text-xs font-bold text-white">Matches request failed</p>
-          <p class="text-[11px] text-dc-text mt-1">${esc(message)}</p>
-          <button type="button" class="mt-2 px-2.5 py-1 rounded border border-dc-danger/40 text-[10px] font-bold uppercase tracking-wider text-dc-danger hover:bg-dc-danger/20 transition-colors" data-click="TOC.matches.refresh" data-click-args="[{&quot;force&quot;:true}]">Retry now</button>
+          <p class="text-[13px] font-semibold text-dc-textBright">Matches request failed</p>
+          <p class="text-xs text-dc-text mt-1">${esc(message)}</p>
+          <button type="button" class="tc-btn is-danger mt-2" data-click="TOC.matches.refresh" data-click-args="[{&quot;force&quot;:true}]">Retry now</button>
         </div>
       </div>`;
     if (typeof lucide !== 'undefined') lucide.createIcons();
@@ -1305,8 +1305,8 @@
     var defu  = (p && p.defuses != null) ? p.defuses : '';
 
     var pickerCls = locked
-      ? 'w-full bg-dc-panel border border-emerald-500/30 text-white text-xs rounded px-2 py-1.5 focus:border-theme outline-none'
-      : 'w-full bg-dc-bg border border-amber-500/40 text-white text-xs rounded px-2 py-1.5 focus:border-theme outline-none';
+      ? 'w-full bg-dc-panel border border-dc-success/30 text-dc-textBright text-[13px] rounded px-2 py-1.5 outline-none'
+      : 'w-full bg-dc-panel border border-dc-warning/30 text-dc-textBright text-[13px] rounded px-2 py-1.5 outline-none';
 
     // Platform-name sub-line — shown under the picker when locked AND the
     // platform name differs from the Game Passport IGN (otherwise redundant).
@@ -1316,22 +1316,22 @@
       var platName = (lockedCand && lockedCand.platform_name) || (p && p.matched_platform_name) || '';
       var ignName  = (lockedCand && lockedCand.passport_ign)  || (p && p.matched_label)         || '';
       if (platName && platName.toLowerCase() !== (ignName || '').toLowerCase()) {
-        platformSub = '<div class="text-[9px] text-dc-text/50 mt-0.5 truncate" title="Platform: ' + _team5v5Escape(platName) + '">Platform: <span class="text-dc-text/70">' + _team5v5Escape(platName) + '</span></div>';
+        platformSub = '<div class="text-xs text-dc-text mt-0.5 truncate" title="Platform: ' + _team5v5Escape(platName) + '">Platform: <span class="text-dc-text">' + _team5v5Escape(platName) + '</span></div>';
       }
     }
     // AI raw IGN hint — shown only when no auto-match (admin needs context).
     var ignHint = (!locked && aiIgn)
-      ? '<div class="text-[9px] font-mono text-amber-400/80 mt-0.5 truncate" title="' + _team5v5Escape(aiIgn) + '">Detected: ' + _team5v5Escape(aiIgn) + '</div>'
+      ? '<div class="text-xs tabular-nums text-dc-warning mt-0.5 truncate" title="' + _team5v5Escape(aiIgn) + '">Detected: ' + _team5v5Escape(aiIgn) + '</div>'
       : '';
 
     var numCell = function (val, statKey, ph, max) {
-      return '<td class="px-1 py-2"><input type="number" min="0" max="' + max + '" value="' + _team5v5Escape(val) + '" data-team5v5-stat="' + statKey + '" class="w-12 bg-dc-bg border border-dc-border rounded px-1.5 py-1 text-white text-xs text-center focus:border-theme outline-none" placeholder="' + ph + '"></td>';
+      return '<td class="px-1 py-2"><input type="number" min="0" max="' + max + '" value="' + _team5v5Escape(val) + '" data-team5v5-stat="' + statKey + '" class="tc-input w-12 text-center" placeholder="' + ph + '"></td>';
     };
 
-    return '<tr class="border-t border-dc-border/30" data-team5v5-row data-team5v5-side="' + side + '" data-team5v5-idx="' + idx + '">'
+    return '<tr class="border-t border-dc-border" data-team5v5-row data-team5v5-side="' + side + '" data-team5v5-idx="' + idx + '">'
       // Player column — wider, sticky-feeling so the IGN stays visible while scrolling stats
       + '<td class="px-2 py-2 align-top min-w-[180px]">'
-      +   '<select class="' + pickerCls + '" data-team5v5-player>'
+      +   '<select class="tc-input ' + pickerCls + '" data-team5v5-player>'
       +     _team5v5OptionsFor(candidates, lockedUserId)
       +   '</select>'
       +   platformSub
@@ -1339,13 +1339,13 @@
       + '</td>'
       // Agent column — short text input
       + '<td class="px-1 py-2 align-top min-w-[80px]">'
-      +   '<input type="text" maxlength="24" value="' + _team5v5Escape(agent) + '" data-team5v5-stat="agent" class="w-full bg-dc-bg border border-dc-border rounded px-1.5 py-1 text-white text-xs focus:border-theme outline-none" placeholder="Agent">'
+      +   '<input type="text" maxlength="24" value="' + _team5v5Escape(agent) + '" data-team5v5-stat="agent" class="tc-input w-full" placeholder="Agent">'
       + '</td>'
       // KDA + ACS
       + numCell(k,   'kills',   'K',   99)
       + numCell(d,   'deaths',  'D',   99)
       + numCell(a,   'assists', 'A',   99)
-      + '<td class="px-1 py-2"><input type="number" min="0" max="200000" value="' + _team5v5Escape(acs) + '" data-team5v5-stat="acs" class="w-16 bg-dc-bg border border-dc-border rounded px-1.5 py-1 text-white text-xs text-center focus:border-theme outline-none" placeholder="0"></td>'
+      + '<td class="px-1 py-2"><input type="number" min="0" max="200000" value="' + _team5v5Escape(acs) + '" data-team5v5-stat="acs" class="tc-input w-16 text-center" placeholder="0"></td>'
       // V2: Econ, FB, Plants, Defuses
       + numCell(econ,  'econ',    'Econ', 99)
       + numCell(fb,    'fb',      'FB',   99)
@@ -1365,22 +1365,22 @@
       rows += _team5v5BuildRow(side, i, candidates, lockedUserId, ign, p);
     }
     var emptyRosterBanner = (!candidates || !candidates.length)
-      ? '<div class="px-3 py-1.5 text-[10px] text-amber-300 bg-amber-500/10 border-b border-amber-500/30">No locked roster — pick each player manually after extraction.</div>'
+      ? '<div class="px-3 py-1.5 text-xs text-dc-warning bg-dc-warningBg border-b border-dc-warning/30">No locked roster — pick each player manually after extraction.</div>'
       : '';
     var headerSide = side === 'a' ? 'A' : 'B';
     // 10-column V2 header. The whole table scrolls horizontally inside its
     // overflow-x-auto parent on narrow viewports.
-    return '<div class="px-3 py-2 bg-dc-panel/60 border-b border-dc-border/40 flex items-center justify-between">'
+    return '<div class="px-3 py-2 bg-dc-panel border-b border-dc-border flex items-center justify-between">'
       +   '<div class="flex items-center gap-2">'
-      +     '<span class="text-[9px] font-mono text-dc-text/60 uppercase tracking-widest">Team ' + headerSide + '</span>'
-      +     '<span class="text-xs font-bold text-white truncate">' + _team5v5Escape(teamName || ('Team ' + headerSide)) + '</span>'
+      +     '<span class="text-xs tabular-nums text-dc-text">Team ' + headerSide + '</span>'
+      +     '<span class="text-[13px] font-semibold text-dc-textBright truncate">' + _team5v5Escape(teamName || ('Team ' + headerSide)) + '</span>'
       +   '</div>'
-      +   '<span class="text-[9px] font-mono text-dc-text/40">' + (candidates ? candidates.length : 0) + ' starter(s)</span>'
+      +   '<span class="text-xs tabular-nums text-dc-text">' + (candidates ? candidates.length : 0) + ' starter(s)</span>'
       + '</div>'
       + emptyRosterBanner
-      + '<div class="overflow-x-auto"><table class="text-xs" style="min-width:100%;">'
-      +   '<thead class="bg-dc-bg/50">'
-      +     '<tr class="text-[9px] font-bold text-dc-text/70 uppercase tracking-widest">'
+      + '<div class="overflow-x-auto"><table class="text-[13px]" style="min-width:100%;">'
+      +   '<thead class="bg-dc-panel">'
+      +     '<tr class="text-xs font-medium text-dc-text">'
       +       '<th class="px-2 py-1.5 text-left">Player</th>'
       +       '<th class="px-1 py-1.5 text-center">Agent</th>'
       +       '<th class="px-1 py-1.5 text-center">K</th>'
@@ -1729,8 +1729,8 @@
       picker.innerHTML = '';
       picker.classList.add('hidden');
       picker.classList.remove(
-        'border-amber-500/40', 'bg-amber-500/[0.08]',
-        'border-emerald-500/35', 'bg-emerald-500/[0.07]'
+        'border-dc-warning/30', 'bg-dc-warningBg',
+        'border-dc-success/30', 'bg-dc-successBg'
       );
     }
   }
@@ -2007,22 +2007,22 @@
     var p2Stats = direction === 'swapped' ? resp.home_stats : resp.away_stats;
     var statsSummary = _formatSportsStatsSummary(p1Stats, p2Stats);
 
-    picker.classList.remove('hidden', 'border-amber-500/40', 'bg-amber-500/[0.08]');
-    picker.classList.add('border-emerald-500/35', 'bg-emerald-500/[0.07]');
+    picker.classList.remove('hidden', 'border-dc-warning/30', 'bg-dc-warningBg');
+    picker.classList.add('border-dc-success/30', 'bg-dc-successBg');
     picker.innerHTML =
       '<div class="flex items-start justify-between gap-2 flex-wrap">' +
         '<div class="space-y-0.5 min-w-0">' +
-          '<div class="text-[11px] font-bold text-emerald-300">' +
+          '<div class="text-xs font-semibold text-dc-success">' +
             'Applied: ' + esc(names.p1) + ' (' + esc(p1Team) + ': ' + esc(String(p1Score)) + ') vs ' +
             esc(names.p2) + ' (' + esc(p2Team) + ': ' + esc(String(p2Score)) + ')' +
           '</div>' +
           (statsSummary
-            ? '<div class="text-[10px] text-dc-text/80 font-mono">' + esc(statsSummary) + '</div>'
+            ? '<div class="text-xs text-dc-text tabular-nums">' + esc(statsSummary) + '</div>'
             : '') +
         '</div>' +
         '<div class="flex items-center gap-1.5 shrink-0">' +
-          '<button type="button" data-click="TOC.matches.swapSportsSides" class="px-2.5 py-1 rounded bg-dc-bg border border-dc-border hover:border-amber-400/50 text-[10px] font-bold text-amber-200 uppercase tracking-wider transition-colors">Swap sides</button>' +
-          '<button type="button" data-click="TOC.matches.dismissSportsSidePicker" class="px-2 py-1 rounded bg-dc-bg border border-dc-border hover:border-white/30 text-[10px] text-dc-text hover:text-white transition-colors">Dismiss</button>' +
+          '<button type="button" data-click="TOC.matches.swapSportsSides" class="tc-btn">Swap sides</button>' +
+          '<button type="button" data-click="TOC.matches.dismissSportsSidePicker" class="tc-btn">Dismiss</button>' +
         '</div>' +
       '</div>';
   }
@@ -2037,30 +2037,30 @@
     var as = resp.away_score;
     var statsSummary = _formatSportsStatsSummary(resp.home_stats, resp.away_stats);
 
-    picker.classList.remove('hidden', 'border-emerald-500/35', 'bg-emerald-500/[0.07]');
-    picker.classList.add('border-amber-500/40', 'bg-amber-500/[0.08]');
+    picker.classList.remove('hidden', 'border-dc-success/30', 'bg-dc-successBg');
+    picker.classList.add('border-dc-warning/30', 'bg-dc-warningBg');
     picker.innerHTML =
       '<div class="flex items-start justify-between gap-2">' +
         '<div class="space-y-1 min-w-0">' +
-          '<div class="text-[11px] font-bold text-amber-300 uppercase tracking-wider">Confirm Team Sides</div>' +
-          '<div class="text-xs text-white font-semibold">' +
-            'Detected: <span class="text-amber-200">' + esc(hName) + ' ' + esc(String(hs)) + '</span> – <span class="text-amber-200">' + esc(String(as)) + ' ' + esc(aName) + '</span>' +
+          '<div class="text-xs font-medium text-dc-warning">Confirm Team Sides</div>' +
+          '<div class="text-[13px] text-dc-textBright font-semibold">' +
+            'Detected: <span class="text-dc-warning">' + esc(hName) + ' ' + esc(String(hs)) + '</span> – <span class="text-dc-warning">' + esc(String(as)) + ' ' + esc(aName) + '</span>' +
           '</div>' +
           (statsSummary
-            ? '<div class="text-[10px] text-dc-text/80 font-mono">' + esc(statsSummary) + '</div>'
+            ? '<div class="text-xs text-dc-text tabular-nums">' + esc(statsSummary) + '</div>'
             : '') +
-          '<p class="text-[11px] text-dc-text">In-game team names don\'t match OwnLobby usernames. Select which side is <strong class="text-white">' + esc(names.p1) + '</strong> so scores &amp; stats are placed accurately:</p>' +
+          '<p class="text-xs text-dc-text">In-game team names don\'t match OwnLobby usernames. Select which side is <strong class="text-dc-textBright">' + esc(names.p1) + '</strong> so scores &amp; stats are placed accurately:</p>' +
         '</div>' +
-        '<button type="button" data-click="TOC.matches.dismissSportsSidePicker" class="px-2 py-1 rounded bg-dc-bg border border-dc-border hover:border-white/30 text-[10px] text-dc-text hover:text-white shrink-0 transition-colors">Dismiss</button>' +
+        '<button type="button" data-click="TOC.matches.dismissSportsSidePicker" class="tc-btn shrink-0">Dismiss</button>' +
       '</div>' +
       '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">' +
-        '<button type="button" data-click="TOC.matches.applySportsSideDirect" class="text-left px-3 py-2 rounded-lg bg-dc-bg border border-amber-500/30 hover:border-amber-400 hover:bg-amber-500/10 transition-colors">' +
-          '<div class="text-[11px] font-bold text-white">' + esc(hName) + ' (' + esc(String(hs)) + ') = ' + esc(names.p1) + '</div>' +
-          '<div class="text-[10px] text-dc-text/80 mt-0.5">' + esc(aName) + ' (' + esc(String(as)) + ') = ' + esc(names.p2) + '</div>' +
+        '<button type="button" data-click="TOC.matches.applySportsSideDirect" class="tc-btn">' +
+          '<div class="text-xs font-semibold text-dc-textBright">' + esc(hName) + ' (' + esc(String(hs)) + ') = ' + esc(names.p1) + '</div>' +
+          '<div class="text-xs text-dc-text mt-0.5">' + esc(aName) + ' (' + esc(String(as)) + ') = ' + esc(names.p2) + '</div>' +
         '</button>' +
-        '<button type="button" data-click="TOC.matches.applySportsSideSwapped" class="text-left px-3 py-2 rounded-lg bg-dc-bg border border-amber-500/30 hover:border-amber-400 hover:bg-amber-500/10 transition-colors">' +
-          '<div class="text-[11px] font-bold text-white">' + esc(aName) + ' (' + esc(String(as)) + ') = ' + esc(names.p1) + '</div>' +
-          '<div class="text-[10px] text-dc-text/80 mt-0.5">' + esc(hName) + ' (' + esc(String(hs)) + ') = ' + esc(names.p2) + '</div>' +
+        '<button type="button" data-click="TOC.matches.applySportsSideSwapped" class="tc-btn">' +
+          '<div class="text-xs font-semibold text-dc-textBright">' + esc(aName) + ' (' + esc(String(as)) + ') = ' + esc(names.p1) + '</div>' +
+          '<div class="text-xs text-dc-text mt-0.5">' + esc(hName) + ' (' + esc(String(hs)) + ') = ' + esc(names.p2) + '</div>' +
         '</button>' +
       '</div>';
   }
@@ -2256,10 +2256,10 @@
       if (!btn) return;
       btn.setAttribute('aria-pressed', bo === bestOf ? 'true' : 'false');
       if (bo === bestOf) {
-        btn.classList.add('border-theme', 'text-theme', 'bg-theme/10');
+        btn.classList.add('border-theme/40', 'text-theme', 'bg-theme-muted');
         btn.classList.remove('border-dc-border', 'text-dc-text', 'bg-dc-surface');
       } else {
-        btn.classList.remove('border-theme', 'text-theme', 'bg-theme/10');
+        btn.classList.remove('border-theme/40', 'text-theme', 'bg-theme-muted');
         btn.classList.add('border-dc-border', 'text-dc-text', 'bg-dc-surface');
       }
     });
@@ -2292,7 +2292,7 @@
     if (!gamesList) return;
 
     if (!games.length) {
-      gamesList.innerHTML = '<p class="text-xs text-dc-text/50 text-center py-2">No games recorded yet</p>';
+      gamesList.innerHTML = '<p class="text-[13px] text-dc-text text-center py-2">No games recorded yet</p>';
       return;
     }
 
@@ -2302,11 +2302,11 @@
     gamesList.innerHTML = games.map(function (g) {
       var w1 = g.winner_slot === 1;
       var w2 = g.winner_slot === 2;
-      return '<div class="flex items-center gap-3 px-3 py-2 rounded-lg bg-dc-bg border border-dc-border/40">' +
-        '<span class="text-xs text-dc-text/50 font-mono w-12 shrink-0">G' + g.game + '</span>' +
-        '<span class="flex-1 text-right text-xs ' + (w1 ? 'text-dc-success font-bold' : 'text-dc-textBright') + ' truncate">' + esc(p1Name) + '</span>' +
-        '<span class="font-mono font-black text-sm text-white px-3 py-0.5 rounded bg-dc-panel border border-dc-border">' + g.p1 + ' – ' + g.p2 + '</span>' +
-        '<span class="flex-1 text-left text-xs ' + (w2 ? 'text-dc-success font-bold' : 'text-dc-textBright') + ' truncate">' + esc(p2Name) + '</span>' +
+      return '<div class="flex items-center gap-3 px-3 py-2 rounded-lg bg-dc-panel border border-dc-border">' +
+        '<span class="text-[13px] text-dc-text tabular-nums w-12 shrink-0">G' + g.game + '</span>' +
+        '<span class="flex-1 text-right text-[13px] truncate ' + (w1 ? 'text-dc-success font-semibold' : 'text-dc-textBright') + '">' + esc(p1Name) + '</span>' +
+        '<span class="tabular-nums font-semibold text-sm text-dc-textBright px-3 py-0.5 rounded bg-dc-panel border border-dc-border">' + g.p1 + ' – ' + g.p2 + '</span>' +
+        '<span class="flex-1 text-left text-[13px] truncate ' + (w2 ? 'text-dc-success font-semibold' : 'text-dc-textBright') + '">' + esc(p2Name) + '</span>' +
         '</div>';
     }).join('');
   }
@@ -2337,21 +2337,21 @@
     var p2Name = (m && m.participant2_name) || 'Team B';
 
     var html = '<div class="bg-dc-panel border border-dc-border rounded-xl p-6 max-w-sm w-full mx-4 space-y-4">' +
-      '<h3 class="text-base font-bold text-white">Record Game ' + nextGame + '</h3>' +
+      '<h3 class="text-base font-semibold text-dc-textBright">Record Game ' + nextGame + '</h3>' +
       '<div class="grid grid-cols-2 gap-3">' +
-      '<div><label class="text-xs text-dc-text uppercase tracking-widest block mb-1.5">' + esc(p1Name) + '</label>' +
-      '<input id="add-game-p1" type="number" min="0" value="0" class="w-full bg-dc-bg border border-dc-border text-white text-2xl font-mono text-center rounded-lg px-3 py-3 focus:border-theme outline-none"></div>' +
-      '<div><label class="text-xs text-dc-text uppercase tracking-widest block mb-1.5">' + esc(p2Name) + '</label>' +
-      '<input id="add-game-p2" type="number" min="0" value="0" class="w-full bg-dc-bg border border-dc-border text-white text-2xl font-mono text-center rounded-lg px-3 py-3 focus:border-theme outline-none"></div>' +
+      '<div><label class="text-[13px] text-dc-text block mb-1.5">' + esc(p1Name) + '</label>' +
+      '<input id="add-game-p1" type="number" min="0" value="0" class="tc-input w-full text-center"></div>' +
+      '<div><label class="text-[13px] text-dc-text block mb-1.5">' + esc(p2Name) + '</label>' +
+      '<input id="add-game-p2" type="number" min="0" value="0" class="tc-input w-full text-center"></div>' +
       '</div>' +
       '<div class="flex gap-2 pt-2">' +
-      '<button data-click="TOC.matches.confirmAddGameScore" data-click-args="[' + nextGame + ']" class="flex-1 py-2.5 bg-dc-success/10 border border-dc-success/20 text-dc-success text-xs font-bold rounded-lg hover:bg-dc-success/20 transition-colors">Save Game ' + nextGame + '</button>' +
-      '<button data-click="TOC.matches.closeGameScoreModal" class="px-4 py-2.5 bg-dc-panel border border-dc-border text-dc-text text-xs font-bold rounded-lg hover:bg-white/5 transition-colors">Cancel</button>' +
+      '<button data-click="TOC.matches.confirmAddGameScore" data-click-args="[' + nextGame + ']" class="tc-btn flex-1">Save Game ' + nextGame + '</button>' +
+      '<button data-click="TOC.matches.closeGameScoreModal" class="tc-btn">Cancel</button>' +
       '</div></div>';
 
     var backdrop = document.createElement('div');
     backdrop.id = 'game-score-modal';
-    backdrop.className = 'fixed inset-0 z-[200] flex items-center justify-center bg-black/70 backdrop-blur-sm';
+    backdrop.className = 'fixed inset-0 z-[200] flex items-center justify-center bg-scrim';
     backdrop.innerHTML = html;
     backdrop.addEventListener('click', function (e) { if (e.target === backdrop) closeGameScoreModal(); });
     document.body.appendChild(backdrop);
@@ -2420,20 +2420,20 @@
    */
   function _evidenceStatusBadge(status) {
     var s = String(status || '').toLowerCase();
-    if (s === 'finalized') return { cls: 'bg-emerald-500/20 text-emerald-300 border-emerald-400/30', label: 'Finalized' };
-    if (s === 'confirmed') return { cls: 'bg-dc-success/20 text-dc-success border-dc-success/30', label: 'Confirmed' };
-    if (s === 'disputed')  return { cls: 'bg-dc-danger/20 text-dc-danger border-dc-danger/30', label: 'Disputed' };
-    if (s === 'rejected')  return { cls: 'bg-zinc-500/20 text-zinc-400 border-zinc-500/30', label: 'Rejected' };
-    if (s === 'pending')   return { cls: 'bg-dc-warning/20 text-dc-warning border-dc-warning/30', label: 'Pending' };
-    return { cls: 'bg-zinc-500/20 text-zinc-400 border-zinc-500/30', label: s || 'Unknown' };
+    if (s === 'finalized') return { cls: 'bg-dc-successBg text-dc-success border-dc-success/30', label: 'Finalized' };
+    if (s === 'confirmed') return { cls: 'bg-dc-successBg text-dc-success border-dc-success/30', label: 'Confirmed' };
+    if (s === 'disputed')  return { cls: 'bg-dc-dangerBg text-dc-danger border-dc-danger/30', label: 'Disputed' };
+    if (s === 'rejected')  return { cls: 'bg-dc-panel text-dc-text border-dc-border', label: 'Rejected' };
+    if (s === 'pending')   return { cls: 'bg-dc-warningBg text-dc-warning border-dc-warning/30', label: 'Pending' };
+    return { cls: 'bg-dc-panel text-dc-text border-dc-border', label: s || 'Unknown' };
   }
 
   function _evidenceSourceLabel(source) {
     var s = String(source || '').toLowerCase();
     if (s === 'manual' || s === '') return null;
-    if (s === 'admin_override') return { cls: 'text-yellow-300', label: 'Admin Override' };
-    if (s === 'ocr')            return { cls: 'text-purple-300', label: 'OCR' };
-    if (s === 'auto')           return { cls: 'text-blue-300', label: 'Auto' };
+    if (s === 'admin_override') return { cls: 'text-dc-warning', label: 'Admin Override' };
+    if (s === 'ocr')            return { cls: 'text-theme', label: 'OCR' };
+    if (s === 'auto')           return { cls: 'text-dc-info', label: 'Auto' };
     return { cls: 'text-dc-text', label: s };
   }
 
@@ -2452,25 +2452,25 @@
 
   function _evidenceCard(side, sub, teamName) {
     var sideLabel = side === 1 ? 'SIDE 1' : 'SIDE 2';
-    var sideCls = side === 1 ? 'text-blue-300 border-blue-400/30 bg-blue-500/5'
-                              : 'text-purple-300 border-purple-400/30 bg-purple-500/5';
-    var dotCls = side === 1 ? 'bg-blue-400 shadow-[0_0_8px_rgba(96,165,250,0.6)]'
-                             : 'bg-purple-400 shadow-[0_0_8px_rgba(192,132,252,0.6)]';
+    var sideCls = side === 1 ? 'text-dc-info border-dc-info/30 bg-dc-infoBg'
+                              : 'text-theme border-dc-border bg-theme-muted';
+    var dotCls = side === 1 ? 'bg-dc-info'
+                             : 'bg-accent';
 
     if (!sub) {
-      return '<div class="rounded-xl border ' + sideCls + ' p-4">' +
+      return '<div class="rounded-xl border p-4 ' + sideCls + '">' +
         '<div class="flex items-center justify-between mb-3">' +
           '<div class="flex items-center gap-2">' +
             '<span class="w-2 h-2 rounded-full ' + dotCls + '"></span>' +
-            '<span class="text-[10px] font-black uppercase tracking-widest">' + sideLabel + '</span>' +
+            '<span class="text-xs font-medium">' + sideLabel + '</span>' +
           '</div>' +
-          '<span class="text-[10px] font-bold uppercase tracking-widest text-dc-text/50">Awaiting</span>' +
+          '<span class="text-xs font-medium text-dc-text">Awaiting</span>' +
         '</div>' +
-        '<p class="text-sm font-bold text-white truncate">' + esc(teamName || 'Side ' + side) + '</p>' +
-        '<div class="mt-3 flex items-center justify-center h-32 rounded-lg border border-dashed border-dc-border/40 bg-dc-bg/40">' +
+        '<p class="text-sm font-semibold text-dc-textBright truncate">' + esc(teamName || 'Side ' + side) + '</p>' +
+        '<div class="mt-3 flex items-center justify-center h-32 rounded-lg border border-dashed border-dc-border bg-dc-panel">' +
           '<div class="text-center">' +
-            '<i data-lucide="clock" class="w-6 h-6 text-dc-text/40 mx-auto mb-1"></i>' +
-            '<p class="text-[11px] text-dc-text/50">Waiting for submission</p>' +
+            '<i data-lucide="clock" class="w-6 h-6 text-dc-text mx-auto mb-1"></i>' +
+            '<p class="text-xs text-dc-text">Waiting for submission</p>' +
           '</div>' +
         '</div>' +
       '</div>';
@@ -2488,21 +2488,21 @@
     // Screenshot block — thumbnail-with-click or "no screenshot" state.
     var screenshotBlock;
     if (primaryUrl) {
-      screenshotBlock = '<button type="button" class="w-full mt-3 rounded-lg overflow-hidden border border-dc-border/40 hover:border-theme transition-colors group" ' +
+      screenshotBlock = '<button type="button" class="tc-btn w-full mt-3" ' +
         'data-click="TOC.matches.openEvidenceLightbox" data-click-args="[&quot;' + esc(primaryUrl) + '&quot;,&quot;' + esc(teamName || 'Side ' + side) + '&quot;]">' +
-        '<div class="relative bg-dc-bg" style="aspect-ratio:16/9;">' +
+        '<div class="relative bg-dc-panel" style="aspect-ratio:16/9;">' +
           '<img src="' + esc(primaryUrl) + '" alt="Evidence side ' + side + '" class="w-full h-full object-cover" loading="lazy" ' +
           'onerror="this.parentNode.innerHTML=\'<div class=&quot;w-full h-full flex items-center justify-center text-dc-text/40 text-[11px] font-mono&quot;>Image unavailable</div>\';">' +
-          '<div class="absolute inset-0 bg-black/0 group-hover:bg-black/30 transition-colors flex items-center justify-center">' +
-            '<i data-lucide="zoom-in" class="w-6 h-6 text-white opacity-0 group-hover:opacity-100 transition-opacity"></i>' +
+          '<div class="absolute inset-0 bg-scrim group-hover:bg-dc-panel transition-colors flex items-center justify-center">' +
+            '<i data-lucide="zoom-in" class="w-6 h-6 text-dc-textBright opacity-0 group-hover:opacity-100 transition-opacity"></i>' +
           '</div>' +
         '</div>' +
       '</button>';
     } else {
-      screenshotBlock = '<div class="mt-3 flex items-center justify-center h-32 rounded-lg border border-dashed border-amber-400/30 bg-amber-500/5">' +
+      screenshotBlock = '<div class="mt-3 flex items-center justify-center h-32 rounded-lg border border-dashed border-dc-warning/30 bg-dc-warningBg">' +
         '<div class="text-center">' +
-          '<i data-lucide="image-off" class="w-6 h-6 text-amber-300/60 mx-auto mb-1"></i>' +
-          '<p class="text-[11px] text-amber-200/80 font-bold">Score submitted — no screenshot</p>' +
+          '<i data-lucide="image-off" class="w-6 h-6 text-dc-warning mx-auto mb-1"></i>' +
+          '<p class="text-xs text-dc-warning font-semibold">Score submitted — no screenshot</p>' +
         '</div>' +
       '</div>';
     }
@@ -2510,9 +2510,9 @@
     var notesBlock = '';
     var notes = String(sub.submitter_notes || '').trim();
     if (notes) {
-      notesBlock = '<div class="mt-3 pt-3 border-t border-dc-border/30">' +
-        '<p class="text-[9px] font-black uppercase tracking-widest text-dc-text/50 mb-1">Note</p>' +
-        '<p class="text-[11px] text-dc-text leading-relaxed">' + esc(notes) + '</p>' +
+      notesBlock = '<div class="mt-3 pt-3 border-t border-dc-border">' +
+        '<p class="text-xs font-medium text-dc-text mb-1">Note</p>' +
+        '<p class="text-xs text-dc-text leading-relaxed">' + esc(notes) + '</p>' +
       '</div>';
     }
 
@@ -2520,28 +2520,28 @@
     // "Scan Evidence" admin action when a screenshot is available.
     var ocrBlock = _evidenceOcrBlock(sub, primaryUrl);
 
-    return '<div class="rounded-xl border ' + sideCls + ' p-4">' +
+    return '<div class="rounded-xl border p-4 ' + sideCls + '">' +
       '<div class="flex items-center justify-between mb-3">' +
         '<div class="flex items-center gap-2">' +
           '<span class="w-2 h-2 rounded-full ' + dotCls + '"></span>' +
-          '<span class="text-[10px] font-black uppercase tracking-widest">' + sideLabel + '</span>' +
+          '<span class="text-xs font-medium">' + sideLabel + '</span>' +
         '</div>' +
-        '<span class="text-[10px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded border ' + status.cls + '">' + esc(status.label) + '</span>' +
+        '<span class="text-xs font-medium px-1.5 py-0.5 rounded border ' + status.cls + '">' + esc(status.label) + '</span>' +
       '</div>' +
-      '<p class="text-sm font-bold text-white truncate" title="' + esc(teamName || 'Side ' + side) + '">' + esc(teamName || 'Side ' + side) + '</p>' +
+      '<p class="text-sm font-semibold text-dc-textBright truncate" title="' + esc(teamName || 'Side ' + side) + '">' + esc(teamName || 'Side ' + side) + '</p>' +
       // Submitted score
       '<div class="mt-2 flex items-baseline gap-2">' +
-        '<span class="font-mono font-black text-white text-3xl tabular-nums">' + esc(String(scoreFor)) + '</span>' +
-        '<span class="text-dc-text/40 text-sm">vs</span>' +
-        '<span class="font-mono font-bold text-dc-text text-xl tabular-nums">' + esc(String(scoreAgainst)) + '</span>' +
-        (sourceTag ? '<span class="ml-auto text-[10px] font-bold uppercase tracking-widest ' + sourceTag.cls + '">' + esc(sourceTag.label) + '</span>' : '') +
+        '<span class="tabular-nums font-semibold text-dc-textBright text-3xl">' + esc(String(scoreFor)) + '</span>' +
+        '<span class="text-dc-text text-sm">vs</span>' +
+        '<span class="tabular-nums font-semibold text-dc-text text-xl">' + esc(String(scoreAgainst)) + '</span>' +
+        (sourceTag ? '<span class="ml-auto text-xs font-medium ' + sourceTag.cls + '">' + esc(sourceTag.label) + '</span>' : '') +
       '</div>' +
       screenshotBlock +
       // Timestamps
-      '<div class="mt-3 grid grid-cols-1 gap-1 text-[10px] text-dc-text/60 font-mono">' +
+      '<div class="mt-3 grid grid-cols-1 gap-1 text-xs text-dc-text tabular-nums">' +
         (submittedAt ? '<div class="flex items-center justify-between"><span>Submitted</span><span class="text-dc-text">' + esc(submittedAt) + '</span></div>' : '') +
         (confirmedAt ? '<div class="flex items-center justify-between"><span>Confirmed</span><span class="text-dc-success">' + esc(confirmedAt) + '</span></div>' : '') +
-        (finalizedAt ? '<div class="flex items-center justify-between"><span>Finalized</span><span class="text-emerald-300">' + esc(finalizedAt) + '</span></div>' : '') +
+        (finalizedAt ? '<div class="flex items-center justify-between"><span>Finalized</span><span class="text-dc-success">' + esc(finalizedAt) + '</span></div>' : '') +
       '</div>' +
       ocrBlock +
       notesBlock +
@@ -2562,17 +2562,17 @@
     // Map status to badge styles + label.
     var badge;
     if (!status || status === '') {
-      badge = { cls: 'bg-zinc-500/15 text-zinc-400 border-zinc-500/30', label: 'Not Scanned' };
+      badge = { cls: 'bg-dc-panel text-dc-text border-dc-border', label: 'Not Scanned' };
     } else if (status === 'pending' || status === 'running') {
-      badge = { cls: 'bg-blue-500/15 text-blue-300 border-blue-400/30', label: 'Scanning…' };
+      badge = { cls: 'bg-dc-infoBg text-dc-info border-dc-info/30', label: 'Scanning…' };
     } else if (status === 'completed') {
-      badge = { cls: 'bg-emerald-500/15 text-emerald-300 border-emerald-400/30', label: 'OCR Complete' };
+      badge = { cls: 'bg-dc-successBg text-dc-success border-dc-success/30', label: 'OCR Complete' };
     } else if (status === 'failed') {
-      badge = { cls: 'bg-rose-500/15 text-rose-300 border-rose-400/30', label: 'OCR Failed' };
+      badge = { cls: 'bg-dc-dangerBg text-dc-danger border-dc-danger/30', label: 'OCR Failed' };
     } else if (status === 'skipped') {
-      badge = { cls: 'bg-zinc-500/15 text-zinc-400 border-zinc-500/30', label: 'Not Supported' };
+      badge = { cls: 'bg-dc-panel text-dc-text border-dc-border', label: 'Not Supported' };
     } else {
-      badge = { cls: 'bg-zinc-500/15 text-zinc-400 border-zinc-500/30', label: status };
+      badge = { cls: 'bg-dc-panel text-dc-text border-dc-border', label: status };
     }
 
     // Extracted-score summary (when present).
@@ -2593,10 +2593,10 @@
     if (status === 'completed' && extScoreA != null && extScoreB != null) {
       var extScore = extScoreA + '–' + extScoreB;
       var matchClass = (String(extScoreA) === String(sub.score_for) && String(extScoreB) === String(sub.score_against))
-        ? 'text-emerald-300'
-        : 'text-amber-300';
-      extractedRow = '<div class="mt-1.5 flex items-center justify-between text-[10px] font-mono">' +
-        '<span class="text-dc-text/70">Submitted: <span class="text-dc-text">' + esc(subScore) + '</span></span>' +
+        ? 'text-dc-success'
+        : 'text-dc-warning';
+      extractedRow = '<div class="mt-1.5 flex items-center justify-between text-xs tabular-nums">' +
+        '<span class="text-dc-text">Submitted: <span class="text-dc-text">' + esc(subScore) + '</span></span>' +
         '<span class="' + matchClass + '">Extracted: ' + esc(extScore) + '</span>' +
       '</div>';
     }
@@ -2605,12 +2605,12 @@
     var confidenceRow = '';
     if (status === 'completed' && conf != null) {
       var pct = Math.max(0, Math.min(1, Number(conf))) * 100;
-      var confColor = pct >= 80 ? 'bg-emerald-400' : (pct >= 50 ? 'bg-amber-400' : 'bg-rose-400');
+      var confColor = pct >= 80 ? 'bg-dc-success' : (pct >= 50 ? 'bg-dc-warning' : 'bg-dc-danger');
       confidenceRow = '<div class="mt-1.5">' +
-        '<div class="flex items-center justify-between text-[9px] font-bold uppercase tracking-widest text-dc-text/60 mb-1">' +
+        '<div class="flex items-center justify-between text-xs font-medium text-dc-text mb-1">' +
           '<span>Confidence</span><span>' + Math.round(pct) + '%</span>' +
         '</div>' +
-        '<div class="h-1 bg-black/40 rounded-full overflow-hidden">' +
+        '<div class="h-1 bg-dc-panel rounded-full overflow-hidden">' +
           '<div class="h-full ' + confColor + '" style="width:' + pct.toFixed(1) + '%;"></div>' +
         '</div>' +
       '</div>';
@@ -2618,11 +2618,11 @@
 
     var errorRow = '';
     if (status === 'failed' && err) {
-      errorRow = '<p class="mt-1.5 text-[10px] text-rose-300/90 font-mono leading-snug">' + esc(err) + '</p>';
+      errorRow = '<p class="mt-1.5 text-xs text-dc-danger tabular-nums leading-snug">' + esc(err) + '</p>';
     }
 
     var processedRow = processedAt
-      ? '<p class="mt-1 text-[9px] text-dc-text/50 font-mono">Last scan: ' + esc(processedAt) + '</p>'
+      ? '<p class="mt-1 text-xs text-dc-text tabular-nums">Last scan: ' + esc(processedAt) + '</p>'
       : '';
 
     // Scan button — only when a screenshot exists and submission has an id.
@@ -2636,22 +2636,22 @@
       // ``data-scan-btn-sub`` lets the scanning-overlay renderer find this
       // button reliably without DOM traversal heuristics.
       scanBtn = '<button type="button" data-scan-btn-sub="' + esc(subId) + '" data-click="TOC.matches.scanEvidence" data-click-args="[' + subId + ',' + force + ']" ' +
-        'class="mt-2 w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-md border border-theme/40 bg-theme/10 hover:bg-theme/20 text-theme text-[10px] font-black uppercase tracking-widest transition-colors active:scale-95">' +
+        'class="tc-btn mt-2 w-full">' +
         '<i data-lucide="scan-line" class="w-3 h-3"></i>' + label +
       '</button>';
       // P3.5 — 5v5 grid population from OCR (only when extraction available).
       if (status === 'completed' && extracted && extracted.participant1_players) {
         scanBtn += '<button type="button" data-click="TOC.matches.populateGridFromOCR" data-click-args="[' + subId + ']" ' +
-          'class="mt-1 w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-md border border-purple-400/40 bg-purple-500/10 hover:bg-purple-500/20 text-purple-200 text-[10px] font-black uppercase tracking-widest transition-colors active:scale-95">' +
+          'class="tc-btn mt-1 w-full">' +
           '<i data-lucide="grid-3x3" class="w-3 h-3"></i>Populate Scorecard' +
         '</button>';
       }
     }
 
-    return '<div class="mt-3 pt-3 border-t border-dc-border/30">' +
+    return '<div class="mt-3 pt-3 border-t border-dc-border">' +
       '<div class="flex items-center justify-between">' +
-        '<p class="text-[9px] font-black uppercase tracking-widest text-dc-text/50">OCR Status</p>' +
-        '<span class="text-[9px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded border ' + badge.cls + '">' + esc(badge.label) + '</span>' +
+        '<p class="text-xs font-medium text-dc-text">OCR Status</p>' +
+        '<span class="text-xs font-medium px-1.5 py-0.5 rounded border ' + badge.cls + '">' + esc(badge.label) + '</span>' +
       '</div>' +
       extractedRow +
       confidenceRow +
@@ -2684,37 +2684,37 @@
 
     var bannerCls, iconName, iconCls;
     if (code === 'finalized') {
-      bannerCls = 'border-emerald-400/30 bg-emerald-500/5'; iconName = 'check-circle-2'; iconCls = 'text-emerald-300';
+      bannerCls = 'border-dc-success/30 bg-dc-successBg'; iconName = 'check-circle-2'; iconCls = 'text-dc-success';
     } else if (code === 'mismatch') {
-      bannerCls = 'border-dc-danger/30 bg-dc-danger/5'; iconName = 'alert-triangle'; iconCls = 'text-dc-danger';
+      bannerCls = 'border-dc-danger/30 bg-dc-dangerBg'; iconName = 'alert-triangle'; iconCls = 'text-dc-danger';
     } else if (code === 'match') {
-      bannerCls = 'border-dc-success/30 bg-dc-success/5'; iconName = 'check-circle-2'; iconCls = 'text-dc-success';
+      bannerCls = 'border-dc-success/30 bg-dc-successBg'; iconName = 'check-circle-2'; iconCls = 'text-dc-success';
     } else if (oneSide) {
-      bannerCls = 'border-dc-warning/30 bg-dc-warning/5'; iconName = 'clock'; iconCls = 'text-dc-warning';
+      bannerCls = 'border-dc-warning/30 bg-dc-warningBg'; iconName = 'clock'; iconCls = 'text-dc-warning';
       label = label || 'Waiting for opponent';
       detail = detail || 'Only one side has submitted so far.';
     } else {
-      bannerCls = 'border-dc-border/40 bg-dc-bg/40'; iconName = 'info'; iconCls = 'text-dc-text/60';
+      bannerCls = 'border-dc-border bg-dc-panel'; iconName = 'info'; iconCls = 'text-dc-text';
       label = label || 'Pending evidence';
       detail = detail || 'No submissions recorded yet.';
     }
 
     var warnings = '';
     if (missingScreenshots) {
-      warnings = '<div class="mt-2 flex items-center gap-2 text-[11px] text-amber-200/90">' +
+      warnings = '<div class="mt-2 flex items-center gap-2 text-xs text-dc-warning">' +
         '<i data-lucide="image-off" class="w-3.5 h-3.5"></i>' +
         '<span>One or both sides submitted without a screenshot.</span>' +
       '</div>';
     }
 
-    return '<div class="rounded-xl border ' + bannerCls + ' p-3">' +
+    return '<div class="rounded-xl border p-3 ' + bannerCls + '">' +
       '<div class="flex items-start gap-2.5">' +
-        '<div class="w-7 h-7 rounded-lg bg-black/30 border border-white/5 flex items-center justify-center shrink-0">' +
+        '<div class="w-7 h-7 rounded-lg bg-dc-panel border border-dc-border flex items-center justify-center shrink-0">' +
           '<i data-lucide="' + iconName + '" class="w-3.5 h-3.5 ' + iconCls + '"></i>' +
         '</div>' +
         '<div class="flex-1 min-w-0">' +
-          '<p class="text-xs font-black uppercase tracking-widest ' + iconCls + '">' + esc(label || 'Status') + '</p>' +
-          (detail ? '<p class="text-[11px] text-dc-text mt-0.5 leading-relaxed">' + esc(detail) + '</p>' : '') +
+          '<p class="text-[13px] font-medium ' + iconCls + '">' + esc(label || 'Status') + '</p>' +
+          (detail ? '<p class="text-xs text-dc-text mt-0.5 leading-relaxed">' + esc(detail) + '</p>' : '') +
         '</div>' +
       '</div>' +
       warnings +
@@ -2728,19 +2728,19 @@
       if (!url) return '';
       var desc = String(m.description || m.media_type || 'Media').trim();
       return '<button type="button" data-click="TOC.matches.openEvidenceLightbox" data-click-args="[&quot;' + esc(url) + '&quot;,&quot;' + esc(desc) + '&quot;]" ' +
-        'class="rounded-lg overflow-hidden border border-dc-border/40 hover:border-theme transition-colors group bg-dc-bg" style="aspect-ratio:16/9;">' +
+        'class="tc-btn" style="aspect-ratio:16/9;">' +
         '<div class="relative w-full h-full">' +
           '<img src="' + esc(url) + '" alt="' + esc(desc) + '" class="w-full h-full object-cover" loading="lazy" ' +
           'onerror="this.parentNode.innerHTML=\'<div class=&quot;w-full h-full flex items-center justify-center text-dc-text/40 text-[11px] font-mono&quot;>Image unavailable</div>\';">' +
-          '<div class="absolute inset-x-0 bottom-0 px-2 py-1 bg-gradient-to-t from-black/80 to-transparent">' +
-            '<p class="text-[10px] font-bold text-white truncate">' + esc(desc) + '</p>' +
+          '<div class="absolute inset-x-0 bottom-0 px-2 py-1">' +
+            '<p class="text-xs font-semibold text-dc-textBright truncate">' + esc(desc) + '</p>' +
           '</div>' +
         '</div>' +
       '</button>';
     }).filter(Boolean).join('');
     if (!items) return '';
     return '<div class="mt-4">' +
-      '<p class="text-[10px] font-black uppercase tracking-widest text-dc-text/60 mb-2">Admin-uploaded Evidence</p>' +
+      '<p class="text-xs font-medium text-dc-text mb-2">Admin-uploaded Evidence</p>' +
       '<div class="grid grid-cols-2 md:grid-cols-3 gap-2">' + items + '</div>' +
     '</div>';
   }
@@ -2851,34 +2851,34 @@
     }
 
     var toneClasses = {
-      green: 'border-emerald-400/40 bg-emerald-500/8',
-      amber: 'border-amber-400/40 bg-amber-500/8',
-      red:   'border-rose-400/40 bg-rose-500/8',
-    }[tone] || 'border-dc-border bg-dc-bg/40';
+      green: 'border-dc-success/30 bg-dc-successBg',
+      amber: 'border-dc-warning/30 bg-dc-warningBg',
+      red:   'border-dc-danger/30 bg-dc-dangerBg',
+    }[tone] || 'border-dc-border bg-dc-panel';
     var iconClasses = {
-      green: 'text-emerald-300',
-      amber: 'text-amber-300',
-      red:   'text-rose-300',
+      green: 'text-dc-success',
+      amber: 'text-dc-warning',
+      red:   'text-dc-danger',
     }[tone] || 'text-dc-text';
 
     // Detail table — Side A vs Side B rows for submitted + extracted.
     function _scoreCell(a, b) {
-      if (a == null || b == null) return '<span class="text-dc-text/40">—</span>';
-      return '<span class="font-mono font-bold text-white tabular-nums">' + esc(String(a)) + '–' + esc(String(b)) + '</span>';
+      if (a == null || b == null) return '<span class="text-dc-text">—</span>';
+      return '<span class="tabular-nums font-semibold text-dc-textBright">' + esc(String(a)) + '–' + esc(String(b)) + '</span>';
     }
     function _matchBadge(matchFlag) {
-      if (matchFlag === true)  return '<span class="text-[9px] uppercase tracking-widest text-emerald-300 font-bold">Match</span>';
-      if (matchFlag === false) return '<span class="text-[9px] uppercase tracking-widest text-rose-300 font-bold">Mismatch</span>';
-      return '<span class="text-[9px] uppercase tracking-widest text-dc-text/40">—</span>';
+      if (matchFlag === true)  return '<span class="text-xs text-dc-success font-medium">Match</span>';
+      if (matchFlag === false) return '<span class="text-xs text-dc-danger font-medium">Mismatch</span>';
+      return '<span class="text-xs text-dc-text">—</span>';
     }
 
     var detailTable =
-      '<div class="mt-3 grid grid-cols-[1fr_auto_auto_auto] gap-x-3 gap-y-1.5 text-[11px]">' +
+      '<div class="mt-3 grid grid-cols-[1fr_auto_auto_auto] gap-x-3 gap-y-1.5 text-xs">' +
         // Header row
-        '<span class="text-[9px] font-black uppercase tracking-widest text-dc-text/50">Comparison</span>' +
-        '<span class="text-[9px] font-black uppercase tracking-widest text-dc-text/50 text-center">Side A</span>' +
-        '<span class="text-[9px] font-black uppercase tracking-widest text-dc-text/50 text-center">Side B</span>' +
-        '<span class="text-[9px] font-black uppercase tracking-widest text-dc-text/50 text-right">Status</span>' +
+        '<span class="text-xs font-medium text-dc-text">Comparison</span>' +
+        '<span class="text-xs font-medium text-dc-text text-center">Side A</span>' +
+        '<span class="text-xs font-medium text-dc-text text-center">Side B</span>' +
+        '<span class="text-xs font-medium text-dc-text text-right">Status</span>' +
         // Submitted row
         '<span class="text-dc-text">Submitted</span>' +
         '<span class="text-center">' + _scoreCell(s1Submitted[0], s1Submitted[1]) + '</span>' +
@@ -2896,14 +2896,14 @@
         '<span class="text-right"></span>' +
       '</div>';
 
-    return '<div class="mt-3 rounded-xl border ' + toneClasses + ' p-3">' +
+    return '<div class="mt-3 rounded-xl border p-3 ' + toneClasses + '">' +
       '<div class="flex items-start gap-2.5">' +
-        '<div class="w-7 h-7 rounded-lg bg-black/30 border border-white/5 flex items-center justify-center shrink-0">' +
+        '<div class="w-7 h-7 rounded-lg bg-dc-panel border border-dc-border flex items-center justify-center shrink-0">' +
           '<i data-lucide="' + icon + '" class="w-3.5 h-3.5 ' + iconClasses + '"></i>' +
         '</div>' +
         '<div class="flex-1 min-w-0">' +
-          '<p class="text-xs font-black uppercase tracking-widest ' + iconClasses + '">' + esc(label) + '</p>' +
-          '<p class="text-[11px] text-dc-text mt-0.5 leading-relaxed">' + esc(reason) + '</p>' +
+          '<p class="text-[13px] font-medium ' + iconClasses + '">' + esc(label) + '</p>' +
+          '<p class="text-xs text-dc-text mt-0.5 leading-relaxed">' + esc(reason) + '</p>' +
         '</div>' +
       '</div>' +
       detailTable +
@@ -2936,8 +2936,8 @@
       var disabledCls  = disabled ? ' opacity-50 cursor-not-allowed' : '';
       return '<button type="button"' + (disabled ? '' : ' data-click="TOC.matches.evidenceAction" data-click-args="[&quot;' + mid + '&quot;,&quot;' + action + '&quot;]"') +
         disabledAttr +
-        ' class="px-2 py-1 text-[9px] font-bold uppercase tracking-widest border ' + borderCls + ' ' + textCls + ' rounded transition-colors ' + bgCls + disabledCls +
-        ' flex items-center gap-1">' +
+        ' class="tc-btn ' + borderCls + ' ' + textCls + ' ' + bgCls + disabledCls +
+        '">' +
         (icon ? '<i data-lucide="' + icon + '" class="w-3 h-3"></i>' : '') + label + '</button>';
     }
 
@@ -2947,7 +2947,7 @@
       var sp1 = stagedOverride.participant1_score;
       var sp2 = stagedOverride.participant2_score;
       var stagedBy = stagedOverride.by_username ? ' by ' + esc(stagedOverride.by_username) : '';
-      stagedBanner = '<div class="mb-2 p-2 rounded-lg border border-amber-400/30 bg-amber-500/8 text-[10px] text-amber-200 flex items-center gap-1.5">' +
+      stagedBanner = '<div class="mb-2 p-2 rounded-lg border border-dc-warning/30 bg-dc-warningBg text-xs text-dc-warning flex items-center gap-1.5">' +
         '<i data-lucide="clock" class="w-3 h-3"></i>' +
         '<span>Score override staged: <strong>' + esc(String(sp1)) + '–' + esc(String(sp2)) + '</strong>' + stagedBy + '. Bracket unchanged. Click Verify Result to finalize.</span>' +
       '</div>';
@@ -2957,29 +2957,29 @@
     // Verify Result — primary action when evidence is clean or score is staged.
     if (canVerify) {
       primaryActions = _btn('verify_result', 'Verify Result',
-        'border-emerald-500/50', 'text-emerald-200', 'hover:bg-emerald-500/15', 'shield-check', false);
+        'border-dc-success/30', 'text-dc-success', 'hover:bg-dc-successBg', 'shield-check', false);
     } else {
       // Show Verify as disabled with tooltip when scores missing.
       primaryActions = _btn('verify_result', 'Verify Result',
-        'border-dc-border/40', 'text-dc-text/40', '', 'shield-check', true);
+        'border-dc-border', 'text-dc-text', '', 'shield-check', true);
     }
 
     // Stage Score Override — always available for admin.
     primaryActions += _btn('override_score', 'Stage Score Override',
-      'border-amber-400/40', 'text-amber-200', 'hover:bg-amber-500/10', 'pen-line', false);
+      'border-dc-warning/30', 'text-dc-warning', 'hover:bg-dc-warningBg', 'pen-line', false);
 
     // Flag Review for unsafe evidence.
     if (needsReview || state.startsWith('mismatch')) {
       primaryActions += _btn('mark_review', 'Flag Review',
-        'border-rose-400/40', 'text-rose-300', 'hover:bg-rose-500/10', 'flag', false);
+        'border-dc-danger/30', 'text-dc-danger', 'hover:bg-dc-dangerBg', 'flag', false);
     }
 
     var secondaryActions =
-      _btn('rescan', 'Rescan All', 'border-theme/40', 'text-theme', 'hover:bg-theme/10', 'scan-line', false) +
+      _btn('rescan', 'Rescan All', 'border-theme/40', 'text-theme', 'hover:bg-theme-muted', 'scan-line', false) +
       _btn('clear_review_flag', 'Clear Flag', 'border-dc-border', 'text-dc-text', 'hover:bg-dc-surface', null, false);
 
     return '<div class="mt-3">' +
-      '<p class="text-[9px] font-black uppercase tracking-widest text-dc-text/50 mb-1.5">Admin Actions</p>' +
+      '<p class="text-xs font-medium text-dc-text mb-1.5">Admin Actions</p>' +
       stagedBanner +
       '<div class="flex flex-wrap items-center gap-1.5">' + primaryActions + secondaryActions + '</div>' +
     '</div>';
@@ -3058,8 +3058,8 @@
     else if (rec === 'rescan_needed') { tone = 'red'; icon = 'x-circle'; }
     else { tone = 'amber'; icon = 'clock'; }
 
-    var toneClasses = { green:'border-emerald-400/40 bg-emerald-500/8', amber:'border-amber-400/40 bg-amber-500/8', red:'border-rose-400/40 bg-rose-500/8' }[tone] || 'border-dc-border bg-dc-bg/40';
-    var iconCls = { green:'text-emerald-300', amber:'text-amber-300', red:'text-rose-300' }[tone] || 'text-dc-text';
+    var toneClasses = { green:'border-dc-success/30 bg-dc-successBg', amber:'border-dc-warning/30 bg-dc-warningBg', red:'border-dc-danger/30 bg-dc-dangerBg' }[tone] || 'border-dc-border bg-dc-panel';
+    var iconCls = { green:'text-dc-success', amber:'text-dc-warning', red:'text-dc-danger' }[tone] || 'text-dc-text';
     var label = {
       consistent:'Evidence Consistent', mismatch_submitted:'Submitted Scores Disagree',
       mismatch_ocr:'Screenshots Disagree', mismatch_submitted_vs_ocr:'Submitted vs Extracted Mismatch',
@@ -3068,44 +3068,44 @@
       missing_screenshot:'Missing Screenshot', inconclusive:'Comparison Inconclusive',
     }[state] || esc(state);
 
-    function _sv(v) { return v == null ? '<span class="text-dc-text/40">—</span>' : '<span class="font-mono font-bold text-white tabular-nums">' + esc(String(v)) + '</span>'; }
+    function _sv(v) { return v == null ? '<span class="text-dc-text">—</span>' : '<span class="tabular-nums font-semibold text-dc-textBright">' + esc(String(v)) + '</span>'; }
     function _mb(v) {
-      if (v === true)  return '<span class="text-[9px] uppercase tracking-widest text-emerald-300 font-bold">Match</span>';
-      if (v === false) return '<span class="text-[9px] uppercase tracking-widest text-rose-300 font-bold">Mismatch</span>';
-      return '<span class="text-[9px] uppercase tracking-widest text-dc-text/40">—</span>';
+      if (v === true)  return '<span class="text-xs text-dc-success font-medium">Match</span>';
+      if (v === false) return '<span class="text-xs text-dc-danger font-medium">Mismatch</span>';
+      return '<span class="text-xs text-dc-text">—</span>';
     }
-    function _score(sub) { return _sv(sub.submitted_for) + '<span class="text-dc-text/40 mx-1">–</span>' + _sv(sub.submitted_against); }
-    function _ocr(sub)   { return _sv(sub.ocr_p1)       + '<span class="text-dc-text/40 mx-1">–</span>' + _sv(sub.ocr_p2); }
+    function _score(sub) { return _sv(sub.submitted_for) + '<span class="text-dc-text mx-1">–</span>' + _sv(sub.submitted_against); }
+    function _ocr(sub)   { return _sv(sub.ocr_p1)       + '<span class="text-dc-text mx-1">–</span>' + _sv(sub.ocr_p2); }
 
     // Per-check checklist (from checks[] array when available).
     var checksArr = (cmp.checks && Array.isArray(cmp.checks)) ? cmp.checks : [];
     var checklistRows = checksArr.map(function (ch) {
       var st = String(ch.status || '');
-      var dotCls = { pass:'text-emerald-400', fail:'text-rose-400', warning:'text-amber-400',
-                     pending:'text-dc-text/40 animate-pulse', unknown:'text-dc-text/30' }[st] || 'text-dc-text/30';
+      var dotCls = { pass:'text-dc-success', fail:'text-dc-danger', warning:'text-dc-warning',
+                     pending:'text-dc-text animate-pulse', unknown:'text-dc-text' }[st] || 'text-dc-text';
       var iconName = { pass:'check', fail:'x', warning:'alert-triangle',
                        pending:'clock', unknown:'minus' }[st] || 'minus';
       return '<div class="flex items-start gap-2 py-1">' +
-        '<i data-lucide="' + iconName + '" class="w-3 h-3 ' + dotCls + ' shrink-0 mt-0.5"></i>' +
+        '<i data-lucide="' + iconName + '" class="w-3 h-3 shrink-0 mt-0.5 ' + dotCls + '"></i>' +
         '<div class="flex-1 min-w-0">' +
-          '<span class="text-[10px] font-bold text-dc-text">' + esc(ch.label || ch.id) + '</span>' +
-          (ch.detail ? '<p class="text-[9px] text-dc-text/60 mt-0.5 leading-snug">' + esc(ch.detail) + '</p>' : '') +
+          '<span class="text-xs font-semibold text-dc-text">' + esc(ch.label || ch.id) + '</span>' +
+          (ch.detail ? '<p class="text-xs text-dc-text mt-0.5 leading-snug">' + esc(ch.detail) + '</p>' : '') +
         '</div>' +
       '</div>';
     }).join('');
 
     // Staff message (more detailed than reason).
     var staffMsg = cmp.staff_message && cmp.staff_message !== cmp.reason
-      ? '<p class="mt-2 text-[11px] text-dc-text/80 leading-relaxed border-t border-dc-border/30 pt-2">' + esc(cmp.staff_message) + '</p>'
+      ? '<p class="mt-2 text-xs text-dc-text leading-relaxed border-t border-dc-border pt-2">' + esc(cmp.staff_message) + '</p>'
       : '';
 
     var detail =
-      '<div class="mt-3 grid grid-cols-[1fr_auto_auto_auto] gap-x-3 gap-y-1.5 text-[11px] border-t border-dc-border/30 pt-3">' +
-        '<span class="text-[9px] font-black uppercase tracking-widest text-dc-text/50 col-span-4 mb-1">Score Comparison</span>' +
-        '<span class="text-[9px] font-black uppercase tracking-widest text-dc-text/50">Check</span>' +
-        '<span class="text-[9px] font-black uppercase tracking-widest text-dc-text/50 text-center">' + esc(teamA) + '</span>' +
-        '<span class="text-[9px] font-black uppercase tracking-widest text-dc-text/50 text-center">' + esc(teamB) + '</span>' +
-        '<span class="text-[9px] font-black uppercase tracking-widest text-dc-text/50 text-right">Status</span>' +
+      '<div class="mt-3 grid grid-cols-[1fr_auto_auto_auto] gap-x-3 gap-y-1.5 text-xs border-t border-dc-border pt-3">' +
+        '<span class="text-xs font-medium text-dc-text col-span-4 mb-1">Score Comparison</span>' +
+        '<span class="text-xs font-medium text-dc-text">Check</span>' +
+        '<span class="text-xs font-medium text-dc-text text-center">' + esc(teamA) + '</span>' +
+        '<span class="text-xs font-medium text-dc-text text-center">' + esc(teamB) + '</span>' +
+        '<span class="text-xs font-medium text-dc-text text-right">Status</span>' +
         '<span class="text-dc-text">Submitted</span>' +
         '<span class="text-center">' + _score(s1) + '</span>' +
         '<span class="text-center">' + _score(s2) + '</span>' +
@@ -3120,21 +3120,21 @@
         '<span class="text-right"></span>' +
       '</div>' +
       (checklistRows
-        ? '<div class="mt-3 space-y-0 border-t border-dc-border/30 pt-3">' +
-            '<p class="text-[9px] font-black uppercase tracking-widest text-dc-text/50 mb-1">Check Details</p>' +
+        ? '<div class="mt-3 space-y-0 border-t border-dc-border pt-3">' +
+            '<p class="text-xs font-medium text-dc-text mb-1">Check Details</p>' +
             checklistRows +
           '</div>'
         : '') +
       staffMsg;
 
-    return '<div class="mt-3 rounded-xl border ' + toneClasses + ' p-3">' +
+    return '<div class="mt-3 rounded-xl border p-3 ' + toneClasses + '">' +
       '<div class="flex items-start gap-2.5">' +
-        '<div class="w-7 h-7 rounded-lg bg-black/30 border border-white/5 flex items-center justify-center shrink-0">' +
+        '<div class="w-7 h-7 rounded-lg bg-dc-panel border border-dc-border flex items-center justify-center shrink-0">' +
           '<i data-lucide="' + icon + '" class="w-3.5 h-3.5 ' + iconCls + '"></i>' +
         '</div>' +
         '<div class="flex-1 min-w-0">' +
-          '<p class="text-xs font-black uppercase tracking-widest ' + iconCls + '">' + label + '</p>' +
-          (reason ? '<p class="text-[11px] text-dc-text mt-0.5 leading-relaxed">' + esc(reason) + '</p>' : '') +
+          '<p class="text-[13px] font-medium ' + iconCls + '">' + label + '</p>' +
+          (reason ? '<p class="text-xs text-dc-text mt-0.5 leading-relaxed">' + esc(reason) + '</p>' : '') +
         '</div>' +
       '</div>' +
       detail +
@@ -3191,9 +3191,9 @@
 
     if (subs.length === 0 && media.length === 0) {
       container.innerHTML = '<div class="text-center py-8">' +
-        '<i data-lucide="image-off" class="w-10 h-10 text-dc-border mx-auto mb-2"></i>' +
-        '<p class="text-sm text-dc-text/50">No evidence submitted yet</p>' +
-        '<p class="text-[11px] text-dc-text/40 mt-1">Once participants submit results, screenshots will appear here.</p>' +
+        '<i data-lucide="image-off" class="w-10 h-10 text-dc-text mx-auto mb-2"></i>' +
+        '<p class="text-sm text-dc-text">No evidence submitted yet</p>' +
+        '<p class="text-xs text-dc-text mt-1">Once participants submit results, screenshots will appear here.</p>' +
       '</div>';
       if (typeof lucide !== 'undefined') lucide.createIcons();
       return;
@@ -3256,18 +3256,18 @@
         var backendState = String(g.state || '');
         if (backendState) {
           var badgeMap = {
-            consistent:              { txt:'text-emerald-300', icon:'check-circle-2', label:'Consistent' },
-            mismatch_submitted:      { txt:'text-rose-300',    icon:'alert-triangle',  label:'Score Mismatch' },
-            mismatch_ocr:            { txt:'text-rose-300',    icon:'alert-triangle',  label:'OCR Mismatch' },
-            mismatch_submitted_vs_ocr:{ txt:'text-rose-300',   icon:'alert-triangle',  label:'Sub≠OCR' },
-            ocr_failed:              { txt:'text-rose-400',    icon:'x-circle',        label:'Scan Failed' },
-            waiting_scan:            { txt:'text-dc-text/50',  icon:'clock',           label:'Awaiting Scan' },
-            waiting_one:             { txt:'text-dc-text/50',  icon:'clock',           label:'Awaiting Submission' },
-            missing_screenshot:      { txt:'text-amber-300',   icon:'image-off',       label:'Missing Screenshot' },
+            consistent:              { txt:'text-dc-success', icon:'check-circle-2', label:'Consistent' },
+            mismatch_submitted:      { txt:'text-dc-danger',    icon:'alert-triangle',  label:'Score Mismatch' },
+            mismatch_ocr:            { txt:'text-dc-danger',    icon:'alert-triangle',  label:'OCR Mismatch' },
+            mismatch_submitted_vs_ocr:{ txt:'text-dc-danger',   icon:'alert-triangle',  label:'Sub≠OCR' },
+            ocr_failed:              { txt:'text-dc-danger',    icon:'x-circle',        label:'Scan Failed' },
+            waiting_scan:            { txt:'text-dc-text',  icon:'clock',           label:'Awaiting Scan' },
+            waiting_one:             { txt:'text-dc-text',  icon:'clock',           label:'Awaiting Submission' },
+            missing_screenshot:      { txt:'text-dc-warning',   icon:'image-off',       label:'Missing Screenshot' },
           };
           var bm = badgeMap[backendState];
           if (bm) {
-            gameOcrState = '<span class="text-[9px] uppercase tracking-widest font-bold ' + bm.txt + ' flex items-center gap-1">' +
+            gameOcrState = '<span class="text-xs font-medium flex items-center gap-1 ' + bm.txt + '">' +
               '<i data-lucide="' + bm.icon + '" class="w-3 h-3"></i>' + bm.label + '</span>';
           }
         } else if (p1 || p2) {
@@ -3275,17 +3275,17 @@
           var s1st = String((p1 && p1.ocr_status) || '');
           var s2st = String((p2 && p2.ocr_status) || '');
           if (s1st === 'failed' || s2st === 'failed') {
-            gameOcrState = '<span class="text-[9px] uppercase tracking-widest font-bold text-rose-400">Scan Failed</span>';
+            gameOcrState = '<span class="text-xs font-medium text-dc-danger">Scan Failed</span>';
           } else if (s1st === 'pending' || s2st === 'pending' || s1st === 'running' || s2st === 'running') {
-            gameOcrState = '<span class="text-[9px] uppercase tracking-widest font-bold text-dc-text/60 animate-pulse">Scanning…</span>';
+            gameOcrState = '<span class="text-xs font-medium text-dc-text animate-pulse">Scanning…</span>';
           }
         }
 
         return '<div class="mt-3">' +
           '<div class="flex items-center justify-between mb-2">' +
             '<div class="flex items-center gap-2">' +
-              '<span class="text-[9px] font-black uppercase tracking-widest border border-dc-border/60 text-dc-text/60 rounded px-2 py-0.5">' + esc(gameLabel) + '</span>' +
-              (mapName ? '<span class="text-[9px] text-dc-text/60 font-mono">' + esc(mapName) + '</span>' : '') +
+              '<span class="text-xs font-medium border border-dc-border text-dc-text rounded px-2 py-0.5">' + esc(gameLabel) + '</span>' +
+              (mapName ? '<span class="text-xs text-dc-text tabular-nums">' + esc(mapName) + '</span>' : '') +
             '</div>' +
             (gameOcrState ? '<div>' + gameOcrState + '</div>' : '') +
           '</div>' +
@@ -3312,16 +3312,16 @@
       var rows = timeline.slice().reverse().map(function (e) {
         var ts = e.ts ? formatDateTime(e.ts) : '';
         var who = e.automated ? 'System' : (e.user_id ? 'User #' + e.user_id : 'Admin');
-        return '<div class="flex items-start gap-2 py-1.5 border-b border-dc-border/20 last:border-0">' +
-          '<i data-lucide="' + (e.automated ? 'cpu' : 'user') + '" class="w-3 h-3 text-dc-text/50 mt-0.5 shrink-0"></i>' +
+        return '<div class="flex items-start gap-2 py-1.5 border-b border-dc-border last:border-0">' +
+          '<i data-lucide="' + (e.automated ? 'cpu' : 'user') + '" class="w-3 h-3 text-dc-text mt-0.5 shrink-0"></i>' +
           '<div class="flex-1 min-w-0">' +
-            '<p class="text-[11px] text-dc-text leading-snug">' + esc(e.detail || e.action) + '</p>' +
-            '<p class="text-[9px] text-dc-text/50 mt-0.5">' + esc(who) + ' · ' + esc(ts) + '</p>' +
+            '<p class="text-xs text-dc-text leading-snug">' + esc(e.detail || e.action) + '</p>' +
+            '<p class="text-xs text-dc-text mt-0.5">' + esc(who) + ' · ' + esc(ts) + '</p>' +
           '</div>' +
         '</div>';
       }).join('');
       timelineHTML = '<div class="mt-4">' +
-        '<p class="text-[9px] font-black uppercase tracking-widest text-dc-text/50 mb-2">Evidence Audit Trail</p>' +
+        '<p class="text-xs font-medium text-dc-text mb-2">Evidence Audit Trail</p>' +
         '<div class="space-y-0">' + rows + '</div>' +
       '</div>';
     }
@@ -3336,30 +3336,30 @@
         var imgUrl = String(s.screenshot_url || '').trim();
         var thumb = imgUrl
           ? '<button type="button" data-click="TOC.matches.openEvidenceLightbox" data-click-args="[&quot;' + esc(imgUrl) + '&quot;,&quot;Archived evidence&quot;]" ' +
-              'class="w-full mt-2 rounded-lg overflow-hidden border border-dc-border/30 group">' +
+              'class="tc-btn w-full mt-2">' +
               '<div class="relative" style="aspect-ratio:16/9;">' +
                 '<img src="' + esc(imgUrl) + '" alt="Archived" class="w-full h-full object-cover opacity-70 group-hover:opacity-90 transition-opacity" loading="lazy" ' +
                 'onerror="this.parentNode.innerHTML=\'<div class=&quot;w-full h-full flex items-center justify-center text-dc-text/30 text-[10px]&quot;>Image unavailable</div>\';" />' +
               '</div>' +
             '</button>'
-          : '<div class="mt-2 flex items-center justify-center h-16 rounded-lg border border-dashed border-dc-border/30 text-dc-text/30 text-[10px]">No screenshot</div>';
+          : '<div class="mt-2 flex items-center justify-center h-16 rounded-lg border border-dashed border-dc-border text-dc-text text-xs">No screenshot</div>';
         var sf = s.score_for != null ? s.score_for : '?';
         var sa = s.score_against != null ? s.score_against : '?';
         var sideLabel = s.side === 1 ? ('Side 1 · ' + esc(teamA)) : (s.side === 2 ? ('Side 2 · ' + esc(teamB)) : 'Unknown side');
         var archivedAt = s.archived_at ? formatDateTime(s.archived_at) : '';
-        return '<div class="rounded-lg border border-dc-border/25 bg-dc-bg/30 p-3 opacity-80">' +
+        return '<div class="rounded-lg border border-dc-border bg-dc-panel p-3 opacity-80">' +
           '<div class="flex items-center justify-between mb-1">' +
-            '<span class="text-[9px] font-black uppercase tracking-widest text-dc-text/50">' + sideLabel + '</span>' +
-            '<span class="text-[9px] font-bold uppercase tracking-widest text-zinc-500 bg-zinc-500/10 border border-zinc-500/20 rounded px-1.5 py-0.5">Archived</span>' +
+            '<span class="text-xs font-medium text-dc-text">' + sideLabel + '</span>' +
+            '<span class="text-xs font-medium text-dc-text bg-dc-panel border border-dc-border rounded px-1.5 py-0.5">Archived</span>' +
           '</div>' +
-          '<p class="text-sm font-mono font-bold text-dc-text/70 tabular-nums">' + esc(String(sf)) + '–' + esc(String(sa)) + '</p>' +
+          '<p class="text-sm tabular-nums font-semibold text-dc-text">' + esc(String(sf)) + '–' + esc(String(sa)) + '</p>' +
           thumb +
-          '<p class="text-[9px] text-dc-text/40 mt-1.5 font-mono">' + esc(archivedAt) + '</p>' +
-          (s.archived_reason ? '<p class="text-[9px] text-dc-text/40 leading-snug">' + esc(s.archived_reason) + '</p>' : '') +
+          '<p class="text-xs text-dc-text mt-1.5 tabular-nums">' + esc(archivedAt) + '</p>' +
+          (s.archived_reason ? '<p class="text-xs text-dc-text leading-snug">' + esc(s.archived_reason) + '</p>' : '') +
         '</div>';
       }).join('');
       archivedHTML = '<details class="mt-4 group">' +
-        '<summary class="cursor-pointer flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-dc-text/50 hover:text-dc-text transition-colors select-none">' +
+        '<summary class="cursor-pointer flex items-center gap-2 text-xs font-medium text-dc-text hover:text-dc-text transition-colors select-none">' +
           '<i data-lucide="clock" class="w-3.5 h-3.5 shrink-0"></i>' +
           'Previous Attempt Evidence (' + archivedSubs.length + ')' +
           '<i data-lucide="chevron-right" class="w-3.5 h-3.5 shrink-0 group-open:rotate-90 transition-transform"></i>' +
@@ -3530,9 +3530,9 @@
       if (msgEl) msgEl.textContent = opts.message || 'Scanning…';
       if (pctEl) pctEl.textContent = Math.floor(opts.pct || 0) + '%';
       if (fillEl) fillEl.style.width = (opts.pct || 0).toFixed(1) + '%';
-      overlay.classList.remove('border-rose-400/40', 'bg-rose-500/8');
-      overlay.classList.remove('border-emerald-400/40', 'bg-emerald-500/8');
-      overlay.classList.add('border-theme/40', 'bg-theme/8');
+      overlay.classList.remove('border-dc-danger/30', 'bg-dc-dangerBg');
+      overlay.classList.remove('border-dc-success/30', 'bg-dc-successBg');
+      overlay.classList.add('border-theme/40', 'bg-theme-muted');
     } else if (opts.phase === 'done') {
       var msgEl2 = overlay.querySelector('[data-scan-msg]');
       var pctEl2 = overlay.querySelector('[data-scan-pct]');
@@ -3540,13 +3540,13 @@
       if (msgEl2) msgEl2.textContent = 'Scan complete';
       if (pctEl2) pctEl2.textContent = '100%';
       if (fillEl2) fillEl2.style.width = '100%';
-      overlay.classList.remove('border-theme/40', 'bg-theme/8', 'border-rose-400/40', 'bg-rose-500/8');
-      overlay.classList.add('border-emerald-400/40', 'bg-emerald-500/8');
+      overlay.classList.remove('border-theme/40', 'bg-theme-muted', 'border-dc-danger/30', 'bg-dc-dangerBg');
+      overlay.classList.add('border-dc-success/30', 'bg-dc-successBg');
     } else if (opts.phase === 'error') {
       var msgEl3 = overlay.querySelector('[data-scan-msg]');
       if (msgEl3) msgEl3.textContent = opts.error || 'Scan failed';
-      overlay.classList.remove('border-theme/40', 'bg-theme/8', 'border-emerald-400/40', 'bg-emerald-500/8');
-      overlay.classList.add('border-rose-400/40', 'bg-rose-500/8');
+      overlay.classList.remove('border-theme/40', 'bg-theme-muted', 'border-dc-success/30', 'bg-dc-successBg');
+      overlay.classList.add('border-dc-danger/30', 'bg-dc-dangerBg');
     }
   }
 
@@ -3561,17 +3561,17 @@
     if (!ocrSection) return null;
     var overlay = document.createElement('div');
     overlay.setAttribute('data-scan-overlay-sub', String(submissionId));
-    overlay.className = 'mt-3 rounded-lg border border-theme/40 bg-theme/8 p-3';
+    overlay.className = 'mt-3 rounded-lg border border-theme/40 bg-theme-muted p-3';
     overlay.innerHTML =
       '<div class="flex items-center justify-between mb-2">' +
-        '<span class="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-theme">' +
+        '<span class="flex items-center gap-1.5 text-xs font-medium text-theme">' +
           '<i data-lucide="scan-line" class="w-3.5 h-3.5 animate-pulse"></i>' +
           '<span data-scan-msg>Preparing evidence…</span>' +
         '</span>' +
-        '<span class="text-[10px] font-mono font-bold tabular-nums text-theme" data-scan-pct>0%</span>' +
+        '<span class="text-xs tabular-nums font-semibold text-theme" data-scan-pct>0%</span>' +
       '</div>' +
-      '<div class="h-1 bg-black/40 rounded-full overflow-hidden">' +
-        '<div class="h-full bg-gradient-to-r from-theme to-purple-400 transition-all duration-500 ease-out" data-scan-fill style="width:0%;"></div>' +
+      '<div class="h-1 bg-dc-panel rounded-full overflow-hidden">' +
+        '<div class="h-full transition-all duration-500 ease-out" data-scan-fill style="width:0%;"></div>' +
       '</div>';
     ocrSection.parentNode.insertBefore(overlay, ocrSection);
     if (typeof lucide !== 'undefined') try { lucide.createIcons({nodes:[overlay]}); } catch(_){}
@@ -3695,23 +3695,23 @@
 
     function _playerRows(players, sideLabel) {
       if (!Array.isArray(players) || !players.length) {
-        return '<p class="text-[11px] text-dc-text/50 italic py-2">No player data.</p>';
+        return '<p class="text-xs text-dc-text py-2">No player data.</p>';
       }
       return players.map(function (p) {
         var matched = p && p.user_id != null;
         var conf = String(p && p.mapping_confidence || '');
         var ign = String((p && p.ign) || '—');
         var label = matched
-          ? '<span class="text-emerald-400">' + esc(p.matched_label || ign) + '</span>'
-          : '<span class="text-amber-300">' + esc(ign) + ' <span class="text-[9px]">(no match)</span></span>';
+          ? '<span class="text-dc-success">' + esc(p.matched_label || ign) + '</span>'
+          : '<span class="text-dc-warning">' + esc(ign) + ' <span class="text-xs">(no match)</span></span>';
         var stats = p
           ? (String(p.kills||0) + '/' + String(p.deaths||0) + '/' + String(p.assists||0) +
              ' ACS:' + String(p.acs||0))
           : '—';
-        return '<div class="flex items-center gap-3 py-1 border-b border-dc-border/20 last:border-0 text-[11px]">' +
-          '<span class="w-1.5 h-1.5 rounded-full shrink-0 ' + (matched ? 'bg-emerald-400' : 'bg-amber-400') + '"></span>' +
+        return '<div class="flex items-center gap-3 py-1 border-b border-dc-border last:border-0 text-xs">' +
+          '<span class="w-1.5 h-1.5 rounded-full shrink-0 ' + (matched ? 'bg-dc-success' : 'bg-dc-warning') + '"></span>' +
           '<span class="flex-1 min-w-0">' + label + '</span>' +
-          '<span class="font-mono text-dc-text shrink-0">' + esc(stats) + '</span>' +
+          '<span class="tabular-nums text-dc-text shrink-0">' + esc(stats) + '</span>' +
         '</div>';
       }).join('');
     }
@@ -3721,36 +3721,36 @@
 
     var modal = document.createElement('div');
     modal.id = '5v5-preview-modal';
-    modal.className = 'fixed inset-0 z-[200] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4';
+    modal.className = 'fixed inset-0 z-[200] flex items-center justify-center bg-scrim p-4';
     modal.innerHTML =
-      '<div class="w-full max-w-2xl bg-dc-panel border border-dc-border rounded-2xl overflow-hidden shadow-2xl">' +
+      '<div class="w-full max-w-2xl bg-dc-panel border border-dc-border rounded-xl overflow-hidden">' +
         '<div class="flex items-center justify-between px-5 py-3.5 border-b border-dc-border">' +
           '<div>' +
-            '<h3 class="text-sm font-black text-white uppercase tracking-widest">Preview: Populate 5v5 Scorecard</h3>' +
-            '<p class="text-[10px] text-dc-text/60 mt-0.5">Extracted score: ' + esc(String(p1Score)) + '–' + esc(String(p2Score)) + ' · Confidence: ' + esc(confidence) + '</p>' +
+            '<h3 class="text-sm font-semibold text-dc-textBright">Preview: Populate 5v5 Scorecard</h3>' +
+            '<p class="text-xs text-dc-text mt-0.5">Extracted score: ' + esc(String(p1Score)) + '–' + esc(String(p2Score)) + ' · Confidence: ' + esc(confidence) + '</p>' +
           '</div>' +
-          '<button type="button" id="5v5-preview-close" class="w-8 h-8 rounded-lg bg-dc-bg border border-dc-border flex items-center justify-center hover:bg-white/5">' +
+          '<button type="button" id="5v5-preview-close" class="tc-icon-btn">' +
             '<i data-lucide="x" class="w-4 h-4 text-dc-text"></i>' +
           '</button>' +
         '</div>' +
         '<div class="p-5 grid grid-cols-1 md:grid-cols-2 gap-4 max-h-[60vh] overflow-y-auto">' +
           '<div>' +
-            '<p class="text-[9px] font-black uppercase tracking-widest text-dc-text/50 mb-2">Side 1 Players</p>' +
+            '<p class="text-xs font-medium text-dc-text mb-2">Side 1 Players</p>' +
             p1rows +
           '</div>' +
           '<div>' +
-            '<p class="text-[9px] font-black uppercase tracking-widest text-dc-text/50 mb-2">Side 2 Players</p>' +
+            '<p class="text-xs font-medium text-dc-text mb-2">Side 2 Players</p>' +
             p2rows +
           '</div>' +
         '</div>' +
-        '<div class="flex items-center justify-between px-5 py-3.5 border-t border-dc-border bg-dc-bg/60">' +
-          '<p class="text-[10px] text-amber-300/90 flex items-center gap-1.5">' +
+        '<div class="flex items-center justify-between px-5 py-3.5 border-t border-dc-border bg-dc-panel">' +
+          '<p class="text-xs text-dc-warning flex items-center gap-1.5">' +
             '<i data-lucide="alert-triangle" class="w-3.5 h-3.5"></i>' +
             'Unmatched players (amber) will be shown as empty rows for manual assignment.' +
           '</p>' +
           '<div class="flex items-center gap-2">' +
-            '<button type="button" id="5v5-preview-cancel" class="px-3 py-2 rounded-lg border border-dc-border text-[11px] font-bold uppercase tracking-widest text-dc-text hover:bg-dc-surface transition-colors">Cancel</button>' +
-            '<button type="button" id="5v5-preview-apply" class="px-4 py-2 rounded-lg bg-purple-500/20 border border-purple-500/40 text-purple-200 text-[11px] font-black uppercase tracking-widest hover:bg-purple-500/30 transition-colors flex items-center gap-1.5">' +
+            '<button type="button" id="5v5-preview-cancel" class="tc-btn">Cancel</button>' +
+            '<button type="button" id="5v5-preview-apply" class="tc-btn">' +
               '<i data-lucide="grid-3x3" class="w-3.5 h-3.5"></i>Apply to Scorecard' +
             '</button>' +
           '</div>' +
@@ -3788,17 +3788,17 @@
 
     var overlay = document.createElement('div');
     overlay.id = 'toc-evidence-lightbox';
-    overlay.className = 'fixed inset-0 z-[200] flex items-center justify-center bg-black/85 backdrop-blur-sm p-4';
+    overlay.className = 'fixed inset-0 z-[200] flex items-center justify-center bg-scrim p-4';
     overlay.setAttribute('role', 'dialog');
     overlay.setAttribute('aria-modal', 'true');
     overlay.innerHTML =
       '<button type="button" data-evidence-close ' +
-        'class="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 flex items-center justify-center text-white transition-colors">' +
+        'class="tc-icon-btn absolute top-4 right-4">' +
         '<i data-lucide="x" class="w-5 h-5 pointer-events-none"></i>' +
       '</button>' +
       '<div class="max-w-5xl w-full max-h-[90vh] flex flex-col items-center gap-3">' +
-        (caption ? '<p class="text-xs font-bold text-white/80 uppercase tracking-widest">' + esc(caption) + '</p>' : '') +
-        '<img src="' + esc(url) + '" alt="' + esc(caption || 'Evidence') + '" class="max-w-full max-h-[80vh] object-contain rounded-lg shadow-2xl" ' +
+        (caption ? '<p class="text-[13px] font-medium text-dc-textBright">' + esc(caption) + '</p>' : '') +
+        '<img src="' + esc(url) + '" alt="' + esc(caption || 'Evidence') + '" class="max-w-full max-h-[80vh] object-contain rounded-lg" ' +
           'onerror="this.parentNode.innerHTML=\'<p class=&quot;text-white text-sm&quot;>Image could not be loaded.</p>\';" />' +
       '</div>';
 
@@ -3835,19 +3835,19 @@
     entries.sort(function (a, b) { return new Date(b.time) - new Date(a.time); });
 
     if (!entries.length) {
-      container.innerHTML = '<div class="flex items-center justify-center py-10"><p class="text-sm text-dc-text/50 font-mono">No audit entries</p></div>';
+      container.innerHTML = '<div class="flex items-center justify-center py-10"><p class="text-sm text-dc-text tabular-nums">No audit entries</p></div>';
       return;
     }
 
     container.innerHTML = entries.map(function (e) {
       return '<div class="flex gap-3 px-4 py-3">' +
-        '<div class="w-7 h-7 rounded-full bg-dc-bg border border-dc-border flex items-center justify-center shrink-0 mt-0.5">' +
+        '<div class="w-7 h-7 rounded-full bg-dc-panel border border-dc-border flex items-center justify-center shrink-0 mt-0.5">' +
         '<i data-lucide="' + e.icon + '" class="w-3.5 h-3.5 ' + e.color + '"></i></div>' +
         '<div class="flex-1 min-w-0">' +
         '<p class="text-sm text-dc-textBright">' + esc(e.text) + '</p>' +
         '<div class="flex items-center gap-2 mt-0.5">' +
-        '<span class="text-xs text-dc-text font-mono">' + (e.time ? formatDateTime(e.time) : '') + '</span>' +
-        (e.by ? '<span class="text-xs text-dc-text">&middot; ' + esc(e.by) + '</span>' : '') +
+        '<span class="text-[13px] text-dc-text tabular-nums">' + (e.time ? formatDateTime(e.time) : '') + '</span>' +
+        (e.by ? '<span class="text-[13px] text-dc-text">&middot; ' + esc(e.by) + '</span>' : '') +
         '</div></div></div>';
     }).join('');
 
@@ -4062,7 +4062,7 @@
     if (subs.length > 0) warnings.push('Both teams\'s submitted evidence will be ARCHIVED (not deleted). Screenshots remain visible in audit.');
 
     var warningHtml = warnings.map(function (w) {
-      return '<div class="flex items-start gap-1.5 text-[11px] text-amber-200">' +
+      return '<div class="flex items-start gap-1.5 text-xs text-dc-warning">' +
         '<i data-lucide="alert-triangle" class="w-3.5 h-3.5 shrink-0 mt-0.5"></i>' +
         '<span>' + esc(w) + '</span>' +
       '</div>';
@@ -4073,45 +4073,45 @@
 
     var modal = document.createElement('div');
     modal.id = 'toc-reset-match-modal';
-    modal.className = 'fixed inset-0 z-[200] flex items-center justify-center bg-black/85 backdrop-blur-sm p-4';
+    modal.className = 'fixed inset-0 z-[200] flex items-center justify-center bg-scrim p-4';
     modal.setAttribute('role', 'dialog');
     modal.setAttribute('aria-modal', 'true');
     modal.innerHTML =
-      '<div class="w-full max-w-md bg-dc-panel border border-dc-danger/40 rounded-2xl overflow-hidden shadow-2xl">' +
+      '<div class="w-full max-w-md bg-dc-panel border border-dc-danger/30 rounded-xl overflow-hidden">' +
         '<div class="px-5 py-4 border-b border-dc-border flex items-center gap-3" style="background:linear-gradient(90deg,rgba(239,68,68,.12) 0%,transparent 100%)">' +
-          '<div class="w-10 h-10 rounded-xl bg-dc-danger/20 border border-dc-danger/40 flex items-center justify-center shrink-0">' +
+          '<div class="w-10 h-10 rounded-xl bg-dc-dangerBg border border-dc-danger/30 flex items-center justify-center shrink-0">' +
             '<i data-lucide="rotate-ccw" class="w-5 h-5 text-dc-danger"></i>' +
           '</div>' +
           '<div>' +
-            '<h3 class="text-sm font-black text-white uppercase tracking-widest">Reset Match</h3>' +
-            '<p class="text-[10px] text-dc-text/60 mt-0.5">High-risk operation — read carefully before confirming.</p>' +
+            '<h3 class="text-sm font-semibold text-dc-textBright">Reset Match</h3>' +
+            '<p class="text-xs text-dc-text mt-0.5">High-risk operation — read carefully before confirming.</p>' +
           '</div>' +
         '</div>' +
         '<div class="p-5 space-y-4">' +
-          '<div class="p-3 rounded-xl bg-dc-bg/60 border border-dc-border/40 flex items-center gap-3">' +
+          '<div class="p-3 rounded-xl bg-dc-panel border border-dc-border flex items-center gap-3">' +
             '<div class="flex-1 min-w-0">' +
-              '<p class="text-[9px] font-black uppercase tracking-widest text-dc-text/50 mb-1">Match</p>' +
-              '<p class="text-sm font-black text-white">' + p1 + '<span class="text-dc-text/40 mx-2">vs</span>' + p2 + '</p>' +
+              '<p class="text-xs font-medium text-dc-text mb-1">Match</p>' +
+              '<p class="text-sm font-semibold text-dc-textBright">' + p1 + '<span class="text-dc-text mx-2">vs</span>' + p2 + '</p>' +
             '</div>' +
             '<div class="text-right shrink-0">' +
-              '<p class="text-[9px] font-black uppercase tracking-widest text-dc-text/50 mb-1">Score</p>' +
-              '<p class="font-mono font-black text-white tabular-nums">' + esc(String(sc1)) + '–' + esc(String(sc2)) + '</p>' +
+              '<p class="text-xs font-medium text-dc-text mb-1">Score</p>' +
+              '<p class="tabular-nums font-semibold text-dc-textBright">' + esc(String(sc1)) + '–' + esc(String(sc2)) + '</p>' +
             '</div>' +
           '</div>' +
-          '<div class="space-y-2 p-3 rounded-xl border border-amber-400/20 bg-amber-500/6">' +
-            '<p class="text-[9px] font-black uppercase tracking-widest text-amber-300/80 mb-2">Consequences</p>' +
-            '<div class="space-y-1.5">' + (warningHtml || '<p class="text-[11px] text-dc-text/60">Match state will be reset. Participants can re-submit.</p>') + '</div>' +
-            '<p class="text-[11px] text-dc-text/60 mt-2 pt-2 border-t border-dc-border/30">Previous evidence screenshots are SOFT-ARCHIVED. They remain visible in the Evidence tab under "Previous Attempt Evidence".</p>' +
+          '<div class="space-y-2 p-3 rounded-xl border border-dc-warning/30 bg-dc-warningBg">' +
+            '<p class="text-xs font-medium text-dc-warning mb-2">Consequences</p>' +
+            '<div class="space-y-1.5">' + (warningHtml || '<p class="text-xs text-dc-text">Match state will be reset. Participants can re-submit.</p>') + '</div>' +
+            '<p class="text-xs text-dc-text mt-2 pt-2 border-t border-dc-border">Previous evidence screenshots are SOFT-ARCHIVED. They remain visible in the Evidence tab under "Previous Attempt Evidence".</p>' +
           '</div>' +
           '<div>' +
-            '<label class="text-[10px] font-black uppercase tracking-widest text-dc-text/60 block mb-1.5">Type <span class="text-dc-danger font-mono">RESET</span> to confirm</label>' +
+            '<label class="text-xs font-medium text-dc-text block mb-1.5">Type <span class="text-dc-danger tabular-nums">RESET</span> to confirm</label>' +
             '<input id="reset-confirm-input" type="text" maxlength="10" autocomplete="off" spellcheck="false" ' +
-              'class="w-full bg-dc-bg border-2 border-dc-danger/30 rounded-lg px-3 py-2.5 text-sm font-mono text-white focus:border-dc-danger outline-none transition-colors text-center uppercase tracking-widest" ' +
+              'class="tc-input w-full text-center" ' +
               'placeholder="Type RESET" />' +
           '</div>' +
           '<div class="flex items-center gap-2">' +
-            '<button id="reset-cancel-btn" class="flex-1 py-2.5 rounded-lg border border-dc-border text-[11px] font-bold uppercase tracking-widest text-dc-text hover:bg-dc-surface transition-colors">Cancel</button>' +
-            '<button id="reset-confirm-btn" disabled class="flex-1 py-2.5 rounded-lg border border-dc-danger/40 bg-dc-danger/15 text-dc-danger text-[11px] font-black uppercase tracking-widest transition-colors opacity-40 cursor-not-allowed flex items-center justify-center gap-1.5">' +
+            '<button id="reset-cancel-btn" class="tc-btn flex-1">Cancel</button>' +
+            '<button id="reset-confirm-btn" disabled class="tc-btn is-danger flex-1">' +
               '<i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>Confirm Reset' +
             '</button>' +
           '</div>' +
@@ -4133,7 +4133,7 @@
       confirmBtn.classList.toggle('opacity-40', !ready);
       confirmBtn.classList.toggle('cursor-not-allowed', !ready);
       confirmBtn.classList.toggle('cursor-pointer', ready);
-      confirmBtn.classList.toggle('hover:bg-dc-danger/25', ready);
+      confirmBtn.classList.toggle('hover:bg-dc-dangerBg', ready);
     });
     if (cancelBtn) cancelBtn.addEventListener('click', _close);
     if (confirmBtn) confirmBtn.addEventListener('click', async function () {
@@ -4227,12 +4227,12 @@
     var m = allMatches.find(function (x) { return x.id === mid; });
     if (!m) return;
     var html = '<div class="p-6 space-y-4">' +
-      '<h3 class="font-display font-black text-lg text-white">Reschedule Match #' + m.match_number + '</h3>' +
-      '<div><label class="text-xs font-bold text-dc-text uppercase tracking-widest block mb-1.5">New Time</label>' +
-      '<input id="rs-time" type="datetime-local" class="w-full bg-dc-bg border border-dc-border rounded-lg px-3 py-2.5 text-white text-sm focus:border-theme outline-none"></div>' +
-      '<div><label class="text-xs font-bold text-dc-text uppercase tracking-widest block mb-1.5">Reason</label>' +
-      '<textarea id="rs-reason" rows="2" class="w-full bg-dc-bg border border-dc-border rounded-lg px-3 py-2.5 text-white text-sm focus:border-theme outline-none resize-none" placeholder="Optional reason..."></textarea></div>' +
-      '<button data-click="TOC.matches.confirmReschedule" data-click-args="[' + mid + ']" class="w-full py-3 bg-dc-warning text-dc-bg text-xs font-black uppercase tracking-widest rounded-lg hover:opacity-90 transition-opacity">Request Reschedule</button></div>';
+      '<h3 class="font-semibold text-lg text-dc-textBright">Reschedule Match #' + m.match_number + '</h3>' +
+      '<div><label class="text-[13px] font-medium text-dc-text block mb-1.5">New Time</label>' +
+      '<input id="rs-time" type="datetime-local" class="tc-input w-full"></div>' +
+      '<div><label class="text-[13px] font-medium text-dc-text block mb-1.5">Reason</label>' +
+      '<textarea id="rs-reason" rows="2" class="tc-input w-full resize-none" placeholder="Optional reason..."></textarea></div>' +
+      '<button data-click="TOC.matches.confirmReschedule" data-click-args="[' + mid + ']" class="tc-btn w-full">Request Reschedule</button></div>';
     showOverlay('reschedule-overlay', html);
   }
 
@@ -4255,11 +4255,11 @@
     var m = allMatches.find(function (x) { return x.id === mid; });
     if (!m) return;
     var html = '<div class="p-6 space-y-4">' +
-      '<h3 class="font-display font-black text-lg text-white">Declare Forfeit</h3>' +
+      '<h3 class="font-semibold text-lg text-dc-textBright">Declare Forfeit</h3>' +
       '<p class="text-sm text-dc-text">Select which participant is forfeiting:</p>' +
       '<div class="grid grid-cols-2 gap-3">' +
-      '<button data-click="TOC.matches.confirmForfeit" data-click-args="[' + mid + ', ' + m.participant1_id + ']" class="py-3 bg-dc-danger/10 border border-dc-danger/30 text-dc-danger text-sm font-bold rounded-lg hover:bg-dc-danger/20 transition-colors">' + esc(m.participant1_name || 'Team A') + '</button>' +
-      '<button data-click="TOC.matches.confirmForfeit" data-click-args="[' + mid + ', ' + m.participant2_id + ']" class="py-3 bg-dc-danger/10 border border-dc-danger/30 text-dc-danger text-sm font-bold rounded-lg hover:bg-dc-danger/20 transition-colors">' + esc(m.participant2_name || 'Team B') + '</button>' +
+      '<button data-click="TOC.matches.confirmForfeit" data-click-args="[' + mid + ', ' + m.participant1_id + ']" class="tc-btn is-danger">' + esc(m.participant1_name || 'Team A') + '</button>' +
+      '<button data-click="TOC.matches.confirmForfeit" data-click-args="[' + mid + ', ' + m.participant2_id + ']" class="tc-btn is-danger">' + esc(m.participant2_name || 'Team B') + '</button>' +
       '</div></div>';
     showOverlay('forfeit-overlay', html);
   }
@@ -4331,8 +4331,8 @@
     if (evidenceSources.length > 1) {
       evTabsHtml = '<div class="flex items-center gap-1 ml-3">';
       evidenceSources.forEach(function (ev, i) {
-        evTabsHtml += '<button data-click="TOC.matches.switchEvidence" data-click-args="[' + i + ']" class="px-2.5 py-1 rounded text-xs font-bold transition-colors ' +
-          (i === 0 ? 'bg-theme text-dc-bg' : 'bg-dc-bg border border-dc-border text-dc-text hover:text-white') +
+        evTabsHtml += '<button data-click="TOC.matches.switchEvidence" data-click-args="[' + i + ']" class="tc-btn ' +
+          (i === 0 ? 'bg-accent text-onaccent' : 'bg-dc-panel border border-dc-border text-dc-text hover:text-dc-textBright') +
           '" id="ev-tab-' + i + '">' + esc(ev.label) + '</button>';
       });
       evTabsHtml += '</div>';
@@ -4341,20 +4341,20 @@
     var subsHtml = '';
     if (subs.length > 0) {
       subs.forEach(function (s, idx) {
-        var sCls = (s.status === 'confirmed' || s.status === 'finalized') ? 'bg-dc-success/20 text-dc-success' :
-          s.status === 'disputed' ? 'bg-dc-danger/20 text-dc-danger' : 'bg-dc-warning/20 text-dc-warning';
+        var sCls = (s.status === 'confirmed' || s.status === 'finalized') ? 'bg-dc-successBg text-dc-success' :
+          s.status === 'disputed' ? 'bg-dc-dangerBg text-dc-danger' : 'bg-dc-warningBg text-dc-warning';
         subsHtml += '<div class="flex items-center gap-3 p-3 rounded-lg ' +
-          (idx === 0 ? 'bg-blue-500/5 border border-blue-500/20' : 'bg-purple-500/5 border border-purple-500/20') + '">' +
-          '<span class="text-xs font-bold uppercase tracking-widest ' +
-          (idx === 0 ? 'text-blue-400' : 'text-purple-400') + ' w-16">' +
+          (idx === 0 ? 'bg-dc-infoBg border border-dc-info/30' : 'bg-theme-muted border border-dc-border') + '">' +
+          '<span class="text-[13px] font-medium w-16 ' +
+          (idx === 0 ? 'text-dc-info' : 'text-theme') + '">' +
           (s.submitted_by_team_id ? (idx === 0 ? 'Capt. A' : 'Capt. B') : esc(s.submitted_by_name || 'Unknown')) + '</span>' +
-          '<span class="font-mono font-black text-white text-base flex-1 text-center">' +
+          '<span class="tabular-nums font-semibold text-dc-textBright text-base flex-1 text-center">' +
           ((s.raw_result_payload && s.raw_result_payload.score_p1 != null) ? s.raw_result_payload.score_p1 : '-') + ' - ' +
           ((s.raw_result_payload && s.raw_result_payload.score_p2 != null) ? s.raw_result_payload.score_p2 : '-') + '</span>' +
-          '<span class="text-[11px] px-2 py-0.5 rounded font-bold uppercase tracking-wider ' + sCls + '">' + esc(s.status) + '</span></div>';
+          '<span class="text-xs px-2 py-0.5 rounded font-medium ' + sCls + '">' + esc(s.status) + '</span></div>';
       });
     } else {
-      subsHtml = '<p class="text-xs text-dc-text text-center py-2">No submissions yet</p>';
+      subsHtml = '<p class="text-[13px] text-dc-text text-center py-2">No submissions yet</p>';
     }
 
     var evidenceHtml;
@@ -4366,41 +4366,41 @@
     }
 
     var html = '<div class="flex flex-col h-full max-h-[90vh]">' +
-      '<div class="flex items-center justify-between p-4 border-b border-dc-borderLight bg-dc-panel/80">' +
-      '<div class="flex items-center gap-3"><div class="w-8 h-8 rounded-lg bg-theme/20 flex items-center justify-center"><i data-lucide="shield-check" class="w-4 h-4 text-theme"></i></div>' +
-      '<div><h3 class="font-display font-black text-white text-sm">R' + m.round_number + ' Match #' + m.match_number + ' &mdash; Verification</h3>' +
-      '<p class="text-xs text-dc-text">' + esc(m.participant1_name || 'TBD') + ' vs ' + esc(m.participant2_name || 'TBD') + '</p></div></div>' +
-      '<div class="flex items-center gap-2"><span class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full border ' + sc.cls + '">' + sc.label + '</span>' +
-      '<button data-click="TOC.matches.closeOverlay" data-click-args="[&quot;verify-overlay&quot;]" class="w-8 h-8 rounded-lg bg-dc-bg border border-dc-border flex items-center justify-center hover:bg-white/5"><i data-lucide="x" class="w-4 h-4 text-dc-text"></i></button></div></div>' +
-      '<div class="mx-4 mt-4 p-3 rounded-lg border ' + b.cls + ' flex items-center gap-2"><span class="text-base">' + b.icon + '</span><div>' +
-      '<span class="text-xs font-black uppercase tracking-widest">' + esc(vs.label || 'Pending') + '</span>' +
-      '<span class="text-xs ml-2 opacity-80">' + esc(vs.detail || '') + '</span></div></div>' +
+      '<div class="flex items-center justify-between p-4 border-b border-dc-border bg-dc-panel">' +
+      '<div class="flex items-center gap-3"><div class="w-8 h-8 rounded-lg bg-theme-muted flex items-center justify-center"><i data-lucide="shield-check" class="w-4 h-4 text-theme"></i></div>' +
+      '<div><h3 class="font-semibold text-dc-textBright text-sm">R' + m.round_number + ' Match #' + m.match_number + ' &mdash; Verification</h3>' +
+      '<p class="text-[13px] text-dc-text">' + esc(m.participant1_name || 'TBD') + ' vs ' + esc(m.participant2_name || 'TBD') + '</p></div></div>' +
+      '<div class="flex items-center gap-2"><span class="text-xs font-medium px-2.5 py-1 rounded-full border ' + sc.cls + '">' + sc.label + '</span>' +
+      '<button data-click="TOC.matches.closeOverlay" data-click-args="[&quot;verify-overlay&quot;]" class="tc-icon-btn"><i data-lucide="x" class="w-4 h-4 text-dc-text"></i></button></div></div>' +
+      '<div class="mx-4 mt-4 p-3 rounded-lg border flex items-center gap-2 ' + b.cls + '"><span class="text-base">' + b.icon + '</span><div>' +
+      '<span class="text-[13px] font-medium">' + esc(vs.label || 'Pending') + '</span>' +
+      '<span class="text-[13px] ml-2 opacity-80">' + esc(vs.detail || '') + '</span></div></div>' +
       '<div class="flex flex-1 overflow-hidden mt-4 mx-4 mb-4 gap-4" style="min-height:0">' +
-      '<div class="flex-1 flex flex-col bg-dc-bg border border-dc-border rounded-xl overflow-hidden">' +
-      '<div class="flex items-center justify-between p-3 border-b border-dc-border bg-dc-panel/50"><div class="flex items-center gap-2">' +
-      '<i data-lucide="image" class="w-3.5 h-3.5 text-theme"></i><span class="text-xs font-bold text-white uppercase tracking-widest">Evidence Viewer</span>' + evTabsHtml + '</div>' +
+      '<div class="flex-1 flex flex-col bg-dc-panel border border-dc-border rounded-xl overflow-hidden">' +
+      '<div class="flex items-center justify-between p-3 border-b border-dc-border bg-dc-panel"><div class="flex items-center gap-2">' +
+      '<i data-lucide="image" class="w-3.5 h-3.5 text-theme"></i><span class="text-[13px] font-medium text-dc-textBright">Evidence Viewer</span>' + evTabsHtml + '</div>' +
       '<div class="flex items-center gap-1">' +
-      '<button data-click="TOC.matches.zoomEvidence" data-click-args="[-1]" class="w-7 h-7 rounded bg-dc-bg border border-dc-border flex items-center justify-center hover:bg-white/5"><i data-lucide="zoom-out" class="w-3.5 h-3.5 text-dc-text"></i></button>' +
-      '<span id="verify-zoom-level" class="text-xs font-mono text-dc-text w-12 text-center">100%</span>' +
-      '<button data-click="TOC.matches.zoomEvidence" data-click-args="[1]" class="w-7 h-7 rounded bg-dc-bg border border-dc-border flex items-center justify-center hover:bg-white/5"><i data-lucide="zoom-in" class="w-3.5 h-3.5 text-dc-text"></i></button>' +
-      '<button data-click="TOC.matches.resetZoom" class="w-7 h-7 rounded bg-dc-bg border border-dc-border flex items-center justify-center hover:bg-white/5"><i data-lucide="maximize-2" class="w-3.5 h-3.5 text-dc-text"></i></button></div></div>' +
-      '<div id="evidence-canvas" class="flex-1 overflow-hidden relative cursor-grab active:cursor-grabbing flex items-center justify-center bg-black/40" onmousedown="TOC.matches.startPan(event)" onmousemove="TOC.matches.doPan(event)" onmouseup="TOC.matches.endPan()" onmouseleave="TOC.matches.endPan()" onwheel="TOC.matches.wheelZoom(event)" ontouchstart="TOC.matches.startTouch(event)" ontouchmove="TOC.matches.doTouch(event)" ontouchend="TOC.matches.endPan()">' +
+      '<button data-click="TOC.matches.zoomEvidence" data-click-args="[-1]" class="tc-icon-btn"><i data-lucide="zoom-out" class="w-3.5 h-3.5 text-dc-text"></i></button>' +
+      '<span id="verify-zoom-level" class="text-[13px] tabular-nums text-dc-text w-12 text-center">100%</span>' +
+      '<button data-click="TOC.matches.zoomEvidence" data-click-args="[1]" class="tc-icon-btn"><i data-lucide="zoom-in" class="w-3.5 h-3.5 text-dc-text"></i></button>' +
+      '<button data-click="TOC.matches.resetZoom" class="tc-icon-btn"><i data-lucide="maximize-2" class="w-3.5 h-3.5 text-dc-text"></i></button></div></div>' +
+      '<div id="evidence-canvas" class="flex-1 overflow-hidden relative cursor-grab active:cursor-grabbing flex items-center justify-center bg-dc-panel" onmousedown="TOC.matches.startPan(event)" onmousemove="TOC.matches.doPan(event)" onmouseup="TOC.matches.endPan()" onmouseleave="TOC.matches.endPan()" onwheel="TOC.matches.wheelZoom(event)" ontouchstart="TOC.matches.startTouch(event)" ontouchmove="TOC.matches.doTouch(event)" ontouchend="TOC.matches.endPan()">' +
       evidenceHtml + '</div></div>' +
       '<div class="w-[380px] flex-shrink-0 flex flex-col gap-4 overflow-y-auto pr-1">' +
-      '<div class="bg-dc-surface border border-dc-border rounded-xl overflow-hidden"><div class="p-3 border-b border-dc-border bg-dc-panel/50 flex items-center gap-2"><i data-lucide="git-compare" class="w-3.5 h-3.5 text-theme"></i><span class="text-xs font-bold text-white uppercase tracking-widest">Submitted Scores</span></div>' +
+      '<div class="bg-dc-surface border border-dc-border rounded-xl overflow-hidden"><div class="p-3 border-b border-dc-border bg-dc-panel flex items-center gap-2"><i data-lucide="git-compare" class="w-3.5 h-3.5 text-theme"></i><span class="text-[13px] font-medium text-dc-textBright">Submitted Scores</span></div>' +
       '<div class="p-4 space-y-3">' + subsHtml + '</div></div>' +
-      '<div class="bg-dc-surface border border-dc-border rounded-xl overflow-hidden"><div class="p-3 border-b border-dc-border bg-dc-panel/50 flex items-center gap-2"><i data-lucide="target" class="w-3.5 h-3.5 text-theme"></i><span class="text-xs font-bold text-white uppercase tracking-widest">Final Score</span></div>' +
-      '<div class="p-4"><div class="grid grid-cols-2 gap-3"><div><label class="text-xs font-bold text-dc-text uppercase tracking-widest block mb-1.5">' + esc(m.participant1_name || 'Team A') + '</label>' +
-      '<input id="verify-p1" type="number" value="' + (sub0.score_p1 != null ? sub0.score_p1 : m.participant1_score) + '" min="0" class="w-full bg-dc-bg border border-dc-border rounded-lg px-3 py-2.5 text-white text-base font-mono text-center font-bold focus:border-theme outline-none"></div>' +
-      '<div><label class="text-xs font-bold text-dc-text uppercase tracking-widest block mb-1.5">' + esc(m.participant2_name || 'Team B') + '</label>' +
-      '<input id="verify-p2" type="number" value="' + (sub0.score_p2 != null ? sub0.score_p2 : m.participant2_score) + '" min="0" class="w-full bg-dc-bg border border-dc-border rounded-lg px-3 py-2.5 text-white text-base font-mono text-center font-bold focus:border-theme outline-none"></div></div></div></div>' +
-      '<textarea id="verify-notes" rows="2" class="w-full bg-dc-bg border border-dc-border rounded-lg px-3 py-2.5 text-white text-sm focus:border-theme outline-none resize-none" placeholder="Optional admin note ..."></textarea>' +
+      '<div class="bg-dc-surface border border-dc-border rounded-xl overflow-hidden"><div class="p-3 border-b border-dc-border bg-dc-panel flex items-center gap-2"><i data-lucide="target" class="w-3.5 h-3.5 text-theme"></i><span class="text-[13px] font-medium text-dc-textBright">Final Score</span></div>' +
+      '<div class="p-4"><div class="grid grid-cols-2 gap-3"><div><label class="text-[13px] font-medium text-dc-text block mb-1.5">' + esc(m.participant1_name || 'Team A') + '</label>' +
+      '<input id="verify-p1" type="number" value="' + (sub0.score_p1 != null ? sub0.score_p1 : m.participant1_score) + '" min="0" class="tc-input w-full text-center"></div>' +
+      '<div><label class="text-[13px] font-medium text-dc-text block mb-1.5">' + esc(m.participant2_name || 'Team B') + '</label>' +
+      '<input id="verify-p2" type="number" value="' + (sub0.score_p2 != null ? sub0.score_p2 : m.participant2_score) + '" min="0" class="tc-input w-full text-center"></div></div></div></div>' +
+      '<textarea id="verify-notes" rows="2" class="tc-input w-full resize-none" placeholder="Optional admin note ..."></textarea>' +
       '<div class="space-y-2">' +
-      '<button data-click="TOC.matches.verifyAction" data-click-args="[' + id + ',&quot;confirm&quot;]" class="w-full py-3 bg-dc-success text-dc-bg text-xs font-black uppercase tracking-widest rounded-xl hover:opacity-90 transition-opacity flex items-center justify-center gap-2 ' +
+      '<button data-click="TOC.matches.verifyAction" data-click-args="[' + id + ',&quot;confirm&quot;]" class="tc-btn w-full ' +
       (m.state === 'completed' ? 'opacity-40 pointer-events-none' : '') + '">\u2705 Confirm & Finalize</button>' +
-      '<button data-click="TOC.matches.verifyAction" data-click-args="[' + id + ',&quot;dispute&quot;]" class="w-full py-3 bg-dc-danger/20 border border-dc-danger/30 text-dc-danger text-xs font-black uppercase tracking-widest rounded-xl hover:bg-dc-danger/30 transition-colors flex items-center justify-center gap-2 ' +
+      '<button data-click="TOC.matches.verifyAction" data-click-args="[' + id + ',&quot;dispute&quot;]" class="tc-btn is-danger w-full ' +
       (m.state === 'disputed' ? 'opacity-40 pointer-events-none' : '') + '">\u274C Open Dispute</button>' +
-      '<button data-click="TOC.matches.verifyAction" data-click-args="[' + id + ',&quot;note&quot;]" class="w-full py-3 bg-dc-panel border border-dc-border text-dc-textBright text-xs font-black uppercase tracking-widest rounded-xl hover:bg-white/5 transition-colors flex items-center justify-center gap-2">\u{1F4DD} Add Admin Note</button>' +
+      '<button data-click="TOC.matches.verifyAction" data-click-args="[' + id + ',&quot;note&quot;]" class="tc-btn w-full">\u{1F4DD} Add Admin Note</button>' +
       '</div></div></div></div>';
 
     showFullOverlay('verify-overlay', html);
@@ -4426,8 +4426,8 @@
     }
     document.querySelectorAll('[id^="ev-tab-"]').forEach(function (el, i) {
       el.className = i === idx
-        ? 'px-2.5 py-1 rounded text-xs font-bold transition-colors bg-theme text-dc-bg'
-        : 'px-2.5 py-1 rounded text-xs font-bold transition-colors bg-dc-bg border border-dc-border text-dc-text hover:text-white';
+        ? 'px-2.5 py-1 rounded text-[13px] font-semibold transition-colors bg-accent text-onaccent'
+        : 'px-2.5 py-1 rounded text-[13px] font-semibold transition-colors bg-dc-panel border border-dc-border text-dc-text hover:text-dc-textBright';
     });
   }
 
@@ -4504,9 +4504,9 @@
     var modal = document.createElement('div');
     modal.id = id;
     modal.className = 'fixed inset-0 z-[110] flex items-center justify-center p-4';
-    modal.innerHTML = '<div class="absolute inset-0 bg-black/80 backdrop-blur-md" data-click="TOC.matches.closeOverlay" data-click-args="[&quot;' + id + '&quot;]"></div>' +
-      '<div class="bg-dc-surface border border-dc-borderLight shadow-[0_20px_60px_rgba(0,0,0,0.8)] rounded-2xl w-full max-w-7xl relative z-10 overflow-hidden" style="height:90vh">' +
-      '<div class="h-1 w-full bg-theme"></div>' + innerHtml + '</div>';
+    modal.innerHTML = '<div class="absolute inset-0 bg-scrim" data-click="TOC.matches.closeOverlay" data-click-args="[&quot;' + id + '&quot;]"></div>' +
+      '<div class="bg-dc-surface border border-dc-border rounded-xl w-full max-w-7xl relative z-10 overflow-hidden" style="height:90vh">' +
+      '<div class="h-1 w-full bg-accent"></div>' + innerHtml + '</div>';
     document.body.appendChild(modal);
     if (typeof lucide !== 'undefined') lucide.createIcons();
   }
@@ -4517,9 +4517,9 @@
     var modal = document.createElement('div');
     modal.id = id;
     modal.className = 'fixed inset-0 z-[110] flex items-center justify-center';
-    modal.innerHTML = '<div class="absolute inset-0 bg-black/80 backdrop-blur-md" data-click="TOC.matches.closeOverlay" data-click-args="[&quot;' + id + '&quot;]"></div>' +
-      '<div class="bg-dc-surface border border-dc-borderLight shadow-[0_20px_60px_rgba(0,0,0,0.8)] rounded-xl w-full max-w-md relative z-10 overflow-hidden">' +
-      '<div class="h-1 w-full bg-theme"></div>' + innerHtml + '</div>';
+    modal.innerHTML = '<div class="absolute inset-0 bg-scrim" data-click="TOC.matches.closeOverlay" data-click-args="[&quot;' + id + '&quot;]"></div>' +
+      '<div class="bg-dc-surface border border-dc-border rounded-xl w-full max-w-md relative z-10 overflow-hidden">' +
+      '<div class="h-1 w-full bg-accent"></div>' + innerHtml + '</div>';
     document.body.appendChild(modal);
     if (typeof lucide !== 'undefined') lucide.createIcons();
   }
@@ -4569,14 +4569,14 @@
       if (seqOverview)  seqOverview.classList.add('hidden');
       if (activeStep)   activeStep.classList.add('hidden');
       if (picksSection) picksSection.classList.add('hidden');
-      if (badge) { badge.textContent = 'Disabled'; badge.className = 'text-xs font-bold px-3 py-1 rounded-full uppercase tracking-widest bg-dc-surface border border-dc-border text-dc-text'; }
+      if (badge) { badge.textContent = 'Disabled'; badge.className = 'text-[13px] font-medium px-3 py-1 rounded-full bg-dc-surface border border-dc-border text-dc-text'; }
       return;
     }
     if (notCfg) notCfg.classList.add('hidden');
 
     var vs = _vetoSession;
     if (!vs) {
-      if (badge) { badge.textContent = 'No Session'; badge.className = 'text-xs font-bold px-3 py-1 rounded-full uppercase tracking-widest bg-dc-surface border border-dc-border text-dc-text'; }
+      if (badge) { badge.textContent = 'No Session'; badge.className = 'text-[13px] font-medium px-3 py-1 rounded-full bg-dc-surface border border-dc-border text-dc-text'; }
       if (stepLabel)  stepLabel.classList.add('hidden');
       if (createBtn)  createBtn.classList.remove('hidden');
       if (resetBtn)   resetBtn.classList.add('hidden');
@@ -4590,13 +4590,13 @@
     if (resetBtn)  resetBtn.classList.remove('hidden');
 
     var statusColors = {
-      pending:     'bg-dc-warning/20 text-dc-warning border-dc-warning/30',
-      in_progress: 'bg-theme/20 text-theme border-theme/30',
-      completed:   'bg-dc-success/20 text-dc-success border-dc-success/30',
-      cancelled:   'bg-dc-danger/20 text-dc-danger border-dc-border',
+      pending:     'bg-dc-warningBg text-dc-warning border-dc-warning/30',
+      in_progress: 'bg-theme-muted text-theme border-theme/40',
+      completed:   'bg-dc-successBg text-dc-success border-dc-success/30',
+      cancelled:   'bg-dc-dangerBg text-dc-danger border-dc-border',
     };
     var sc = statusColors[vs.status] || 'bg-dc-surface border-dc-border text-dc-text';
-    if (badge) { badge.textContent = vs.status.replace('_', ' '); badge.className = 'text-xs font-bold px-3 py-1 rounded-full uppercase tracking-widest border ' + sc; }
+    if (badge) { badge.textContent = vs.status.replace('_', ' '); badge.className = 'text-[13px] font-medium px-3 py-1 rounded-full border ' + sc; }
 
     // Sequence overview pills
     var seq = vs.sequence || [];
@@ -4607,14 +4607,14 @@
         stepsContainer.innerHTML = seq.map(function (s, i) {
           var completed = i < vs.current_step;
           var active    = i === vs.current_step && vs.status !== 'completed';
-          var actionClass = s.action === 'ban' ? 'bg-dc-danger/20 text-dc-danger border-dc-danger/30'
-            : s.action === 'pick' ? 'bg-dc-success/20 text-dc-success border-dc-success/30'
-            : 'bg-dc-warning/20 text-dc-warning border-dc-warning/30';
+          var actionClass = s.action === 'ban' ? 'bg-dc-dangerBg text-dc-danger border-dc-danger/30'
+            : s.action === 'pick' ? 'bg-dc-successBg text-dc-success border-dc-success/30'
+            : 'bg-dc-warningBg text-dc-warning border-dc-warning/30';
           var completedPick = (vs.picks || []).find(function (p) { return p.step === i; });
           var label    = completedPick ? _vetoEsc(completedPick.map || '?') : _vetoEsc(s.action);
           var ringClass = active ? ' ring-2 ring-theme ring-offset-1 ring-offset-dc-bg' : '';
           var opClass   = (completed || active) ? '' : ' opacity-40';
-          return '<span class="text-[11px] font-bold px-2 py-1 rounded-lg border ' + actionClass + ringClass + opClass + '" title="Step ' + (i + 1) + ': ' + _vetoEsc(s.action) + ' (' + _vetoEsc(s.team || '') + ')">' + label + '</span>';
+          return '<span class="text-xs font-semibold px-2 py-1 rounded-lg border ' + actionClass + ringClass + opClass + '" title="Step ' + (i + 1) + ': ' + _vetoEsc(s.action) + ' (' + _vetoEsc(s.team || '') + ')">' + label + '</span>';
         }).join('');
       }
     } else if (seqOverview) {
@@ -4642,7 +4642,7 @@
         if (mapGrid) {
           mapGrid.innerHTML = available.map(function (mp) {
             return '<button data-click="TOC.matches.doVetoAction" data-click-pass="dataset.map" data-map="' + _vetoEsc(mp.map_name) + '" '
-              + 'class="px-3 py-2 rounded-lg border border-dc-border bg-dc-surface text-xs font-bold text-dc-textBright hover:border-theme/60 hover:bg-theme/10 hover:text-white transition-colors truncate text-left">'
+              + 'class="tc-btn truncate">'
               + _vetoEsc(mp.map_name) + '</button>';
           }).join('');
         }
@@ -4660,11 +4660,11 @@
       var picksList = $('#veto-picks-list');
       if (picksList) {
         picksList.innerHTML = picks.map(function (p) {
-          var ac = p.action === 'ban' ? 'text-dc-danger bg-dc-danger/10' : p.action === 'pick' ? 'text-dc-success bg-dc-success/10' : 'text-dc-warning bg-dc-warning/10';
-          return '<div class="flex items-center gap-2 px-3 py-2 rounded-lg bg-dc-surface/50 border border-dc-border">'
-            + '<span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded ' + ac + '">' + _vetoEsc(p.action || '?') + '</span>'
-            + '<span class="flex-1 text-xs font-bold text-white truncate">' + _vetoEsc(p.map || '\u2014') + '</span>'
-            + '<span class="text-[10px] font-mono text-dc-text">' + _vetoEsc(p.team || '') + '</span>'
+          var ac = p.action === 'ban' ? 'text-dc-danger bg-dc-dangerBg' : p.action === 'pick' ? 'text-dc-success bg-dc-successBg' : 'text-dc-warning bg-dc-warningBg';
+          return '<div class="flex items-center gap-2 px-3 py-2 rounded-lg bg-dc-panel border border-dc-border">'
+            + '<span class="text-xs font-medium px-2 py-0.5 rounded ' + ac + '">' + _vetoEsc(p.action || '?') + '</span>'
+            + '<span class="flex-1 text-[13px] font-semibold text-dc-textBright truncate">' + _vetoEsc(p.map || '\u2014') + '</span>'
+            + '<span class="text-xs tabular-nums text-dc-text">' + _vetoEsc(p.team || '') + '</span>'
             + '</div>';
         }).join('');
       }

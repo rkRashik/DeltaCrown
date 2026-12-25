@@ -192,13 +192,13 @@
     if (issuesEl) {
       if (issueNames.length > 0) {
         issuesEl.textContent = 'Needs attention: ' + issueNames.join(', ');
-        issuesEl.className = 'text-[11px] text-dc-danger truncate';
+        issuesEl.className = 'text-xs text-dc-danger truncate';
       } else if (syncing > 0) {
         issuesEl.textContent = 'Background sync in progress...';
-        issuesEl.className = 'text-[11px] text-dc-warning truncate';
+        issuesEl.className = 'text-xs text-dc-warning truncate';
       } else {
         issuesEl.textContent = 'All monitored modules are healthy.';
-        issuesEl.className = 'text-[11px] text-dc-success truncate';
+        issuesEl.className = 'text-xs text-dc-success truncate';
       }
     }
 

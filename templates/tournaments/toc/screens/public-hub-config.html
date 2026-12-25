@@ -1,0 +1,51 @@
+<div id="view-public-hub-config" data-tab-content="public-hub-config" class="hidden-view toc-event-settings">
+    <header class="toc-event-settings-header">
+        <div>
+            <h2>Public page layout</h2>
+            <p>Choose what spectators see on the event page. Preview the player hub separately.</p>
+        </div>
+        <div class="toc-event-settings-actions">
+            <a href="{{ toc_detail_page_url }}?view_as=spectator#overview" target="_blank" rel="noopener" class="toc-workspace-button toc-workspace-primary">
+                <i data-lucide="external-link" aria-hidden="true"></i> Preview event
+            </a>
+            <a href="{{ toc_tournament_hub_url }}" target="_blank" rel="noopener" class="toc-workspace-button">
+                <i data-lucide="layout-dashboard" aria-hidden="true"></i> Open player hub
+            </a>
+        </div>
+    </header>
+
+    <div class="toc-event-settings-grid">
+        <section class="toc-event-settings-group" aria-labelledby="toc-event-layout-title">
+            <h3 id="toc-event-layout-title">Page and widgets</h3>
+            <a href="{{ toc_detail_page_url }}?focus=page-layout#overview" target="_blank" rel="noopener" class="toc-event-tool">
+                <i data-lucide="panels-top-left" aria-hidden="true"></i>
+                <span><strong>Page layout</strong><small>Arrange sections on the public event page.</small></span>
+                <i data-lucide="arrow-up-right" aria-hidden="true"></i>
+            </a>
+            <a href="{{ toc_detail_page_url }}?focus=widget-editor#overview" target="_blank" rel="noopener" class="toc-event-tool">
+                <i data-lucide="sliders-horizontal" aria-hidden="true"></i>
+                <span><strong>Widget editor</strong><small>Choose the widgets you want to show.</small></span>
+                <i data-lucide="arrow-up-right" aria-hidden="true"></i>
+            </a>
+        </section>
+        <section class="toc-event-settings-group toc-pd" aria-labelledby="toc-pd-title">
+            <h3 id="toc-pd-title">What the public sees</h3>
+            <p class="toc-set-help">Players and staff always see everything in the player hub. These switches decide what everyone else sees on the event page and shared links.</p>
+            <div id="toc-pd-rows" class="toc-set-list" aria-busy="true"></div>
+            <div class="toc-set-save"><button type="button" class="toc-workspace-button toc-workspace-primary" data-click="TOC.display.save" data-busy-label="Saving…" data-click-args='["public"]'>Save</button><span class="toc-set-status" role="status" data-display-status="public"></span></div>
+        </section>
+        <section class="toc-event-settings-group" aria-labelledby="toc-event-predictions-title">
+            <h3 id="toc-event-predictions-title">Fan predictions</h3>
+            <button type="button" data-click="TOC.navigate" data-click-args='["fan-predictions"]' class="tc-link toc-event-tool">
+                <i data-lucide="list-checks" aria-hidden="true"></i>
+                <span><strong>Manage predictions</strong><small>Create questions and review votes.</small></span>
+                <i data-lucide="arrow-right" aria-hidden="true"></i>
+            </button>
+            <a href="{{ toc_detail_page_url }}?focus=fan-predictions#overview" target="_blank" rel="noopener" class="toc-event-tool">
+                <i data-lucide="chart-pie" aria-hidden="true"></i>
+                <span><strong>Prediction widget</strong><small>Open the widget on the event page.</small></span>
+                <i data-lucide="arrow-up-right" aria-hidden="true"></i>
+            </a>
+        </section>
+    </div>
+</div>

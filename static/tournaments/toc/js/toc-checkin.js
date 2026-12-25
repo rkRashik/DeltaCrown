@@ -102,8 +102,8 @@
             class="transition-all duration-700"/>
         </svg>
         <div>
-          <div class="text-2xl font-bold text-white">${pct}%</div>
-          <div class="text-[11px] text-dc-text">${summary.checked_in || 0} / ${summary.total || 0} checked in</div>
+          <div class="text-2xl font-semibold text-dc-textBright">${pct}%</div>
+          <div class="text-xs text-dc-text">${summary.checked_in || 0} / ${summary.total || 0} checked in</div>
         </div>
       </div>`;
   }
@@ -119,15 +119,15 @@
     const rem = summary.time_remaining;
     if (!config.open || !rem || rem <= 0) {
       container.innerHTML = config.open
-        ? `<div class="text-xs text-dc-warning">Check-in open · no deadline set</div>`
-        : `<div class="text-xs text-dc-text opacity-50">Check-in closed</div>`;
+        ? `<div class="text-[13px] text-dc-warning">Check-in open · no deadline set</div>`
+        : `<div class="text-[13px] text-dc-text opacity-50">Check-in closed</div>`;
       return;
     }
 
     let secondsLeft = rem;
     function tick() {
       if (secondsLeft <= 0) {
-        container.innerHTML = `<div class="text-xs text-dc-danger font-bold">⏰ Deadline passed</div>`;
+        container.innerHTML = `<div class="text-[13px] text-dc-danger font-semibold">⏰ Deadline passed</div>`;
         clearInterval(countdownInterval);
         return;
       }
@@ -136,8 +136,8 @@
       container.innerHTML = `
         <div class="flex items-center gap-2">
           <i data-lucide="clock" class="w-4 h-4 text-dc-warning"></i>
-          <span class="text-sm font-bold text-white font-mono">${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}</span>
-          <span class="text-[10px] text-dc-text">remaining</span>
+          <span class="text-sm font-semibold text-dc-textBright tabular-nums">${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}</span>
+          <span class="text-xs text-dc-text">remaining</span>
         </div>`;
       refreshIcons();
       secondsLeft--;
@@ -177,7 +177,7 @@
         <div class="relative flex-1 min-w-[180px]">
           <i data-lucide="search" class="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-dc-text pointer-events-none"></i>
           <input id="checkin-search-input" type="text" placeholder="Search team or player…"
-            class="w-full pl-8 pr-3 py-1.5 text-xs bg-dc-surface/60 border border-dc-border/50 rounded-lg text-white placeholder:text-dc-text/50 focus:outline-none focus:border-theme/50">
+            class="tc-input w-full pl-8">
         </div>
         <div class="flex gap-1" id="checkin-filter-chips"></div>
       </div>`;
@@ -203,9 +203,9 @@
     ];
     wrap.innerHTML = chips.map(c => `
       <button data-click="TOC.checkin._setFilter" data-click-args="['${c.key}']"
-        class="text-[11px] px-3 py-1 rounded-full border transition-colors ${filterMode === c.key
-          ? 'bg-theme text-black border-theme font-semibold'
-          : 'bg-transparent text-dc-text border-dc-border/50 hover:border-theme/50'}">${esc(c.label)}</button>
+        class="tc-btn ${filterMode === c.key
+          ? 'bg-accent text-onaccent border-theme/40 font-semibold'
+          : 'bg-transparent text-dc-text border-dc-border hover:border-theme/40'}">${esc(c.label)}</button>
     `).join('');
   }
 
@@ -228,7 +228,7 @@
     if (filterMode === 'pending') filtered = filtered.filter(p => !p.checked_in);
 
     if (!filtered.length) {
-      container.innerHTML = `<p class="text-xs text-dc-text text-center py-8 opacity-50">${searchQuery || filterMode !== 'all' ? 'No matches' : 'No participants'}</p>`;
+      container.innerHTML = `<p class="text-[13px] text-dc-text text-center py-8 opacity-50">${searchQuery || filterMode !== 'all' ? 'No matches' : 'No participants'}</p>`;
       return;
     }
 
@@ -248,44 +248,43 @@
     } else {
       const initial = (p.display_name || p.username || '?')[0].toUpperCase();
       const bgColor = accentColor || 'var(--color-theme, #7c3aed)';
-      avatarHtml = `<div class="w-9 h-9 rounded-lg flex items-center justify-center text-xs font-bold"
+      avatarHtml = `<div class="w-9 h-9 rounded-lg flex items-center justify-center text-[13px] font-semibold"
         style="background:${bgColor}20; color:${bgColor}">${esc(initial)}</div>`;
     }
 
     // Name with link
     const nameText = esc(p.display_name || p.username);
     const nameHtml = isTeam && p.team_slug
-      ? `<a href="/teams/${esc(p.team_slug)}/" class="text-sm text-white font-medium hover:text-theme transition-colors" target="_blank">${nameText}</a>`
-      : `<span class="text-sm text-white font-medium">${nameText}</span>`;
+      ? `<a href="/teams/${esc(p.team_slug)}/" class="text-sm text-dc-textBright font-medium hover:text-theme transition-colors" target="_blank">${nameText}</a>`
+      : `<span class="text-sm text-dc-textBright font-medium">${nameText}</span>`;
 
     // Subtitle
     let subtitle = '';
     if (isTeam) {
-      subtitle = `<span class="text-[10px] text-dc-text">${p.team_tag ? `[${esc(p.team_tag)}]` : 'Team'}${p.player_count ? ` · ${p.player_count} players` : ''}</span>`;
+      subtitle = `<span class="text-xs text-dc-text">${p.team_tag ? `[${esc(p.team_tag)}]` : 'Team'}${p.player_count ? ` · ${p.player_count} players` : ''}</span>`;
     } else {
-      subtitle = `<span class="text-[10px] text-dc-text">Solo</span>`;
+      subtitle = `<span class="text-xs text-dc-text">Solo</span>`;
     }
 
     // Checked-in time
     const timeStr = checked && p.checked_in_at
-      ? `<span class="text-[9px] text-dc-text opacity-60">${new Date(p.checked_in_at).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}</span>`
+      ? `<span class="text-xs text-dc-text opacity-60">${new Date(p.checked_in_at).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}</span>`
       : '';
 
     // Status badge
     const statusBadge = checked
-      ? `<span class="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-dc-success/15 text-dc-success border border-dc-success/20">
+      ? `<span class="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-dc-successBg text-dc-success border border-dc-success/30">
            <i data-lucide="check-circle" class="w-2.5 h-2.5"></i>Checked In</span>`
-      : `<span class="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-dc-warning/15 text-dc-warning border border-dc-warning/20">
+      : `<span class="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-dc-warningBg text-dc-warning border border-dc-warning/30">
            <i data-lucide="clock" class="w-2.5 h-2.5"></i>Pending</span>`;
 
     // Force button
     const forceBtn = !checked
-      ? `<button data-click="TOC.checkin.forceCheckin" data-click-args="[${p.id}]" class="text-[10px] px-2 py-1 rounded bg-theme/10 text-theme border border-theme/20 hover:bg-theme/20 transition-colors">Force Check-in</button>`
+      ? `<button data-click="TOC.checkin.forceCheckin" data-click-args="[${p.id}]" class="tc-btn">Force Check-in</button>`
       : '';
 
     return `
-      <div class="flex items-center justify-between p-3 rounded-lg border transition-colors
-        ${checked ? 'bg-dc-success/[.03] border-dc-success/15' : 'bg-dc-surface/50 border-dc-border/50 hover:border-dc-border'}"
+      <div class="flex items-center justify-between p-3 rounded-lg border transition-colors ${checked ? 'bg-dc-successBg border-dc-success/30' : 'bg-dc-panel border-dc-border hover:border-dc-border'}"
         ${accentColor && !checked ? `style="border-left: 3px solid ${accentColor};"` : ''}>
         <div class="flex items-center gap-3 min-w-0">
           ${avatarHtml}
@@ -315,18 +314,18 @@
       const p1Ok = m.p1_checked_in;
       const p2Ok = m.p2_checked_in;
       return `
-        <div class="flex items-center gap-3 p-3 bg-dc-surface/50 rounded-lg border border-dc-border/50">
-          <span class="text-[10px] text-dc-text opacity-60 w-8 shrink-0">M${m.match_number || m.match_id}</span>
+        <div class="flex items-center gap-3 p-3 bg-dc-panel rounded-lg border border-dc-border">
+          <span class="text-xs text-dc-text opacity-60 w-8 shrink-0">M${m.match_number || m.match_id}</span>
           <div class="flex-1 flex items-center gap-2 justify-between">
             <div class="flex items-center gap-1.5">
               <span class="w-2 h-2 rounded-full ${p1Ok ? 'bg-dc-success' : 'bg-dc-warning'}"></span>
-              <span class="text-xs text-white">${esc(m.p1_name)}</span>
-              ${!p1Ok ? `<button data-click="TOC.checkin.forceMatchCheckin" data-click-args="[${m.match_id}, &quot;p1&quot;]" class="text-[9px] text-theme hover:underline ml-1">Force</button>` : ''}
+              <span class="text-[13px] text-dc-textBright">${esc(m.p1_name)}</span>
+              ${!p1Ok ? `<button data-click="TOC.checkin.forceMatchCheckin" data-click-args="[${m.match_id}, &quot;p1&quot;]" class="tc-link hover:underline ml-1">Force</button>` : ''}
             </div>
-            <span class="text-[10px] text-dc-text">vs</span>
+            <span class="text-xs text-dc-text">vs</span>
             <div class="flex items-center gap-1.5">
-              ${!p2Ok ? `<button data-click="TOC.checkin.forceMatchCheckin" data-click-args="[${m.match_id}, &quot;p2&quot;]" class="text-[9px] text-theme hover:underline mr-1">Force</button>` : ''}
-              <span class="text-xs text-white">${esc(m.p2_name)}</span>
+              ${!p2Ok ? `<button data-click="TOC.checkin.forceMatchCheckin" data-click-args="[${m.match_id}, &quot;p2&quot;]" class="tc-link hover:underline mr-1">Force</button>` : ''}
+              <span class="text-[13px] text-dc-textBright">${esc(m.p2_name)}</span>
               <span class="w-2 h-2 rounded-full ${p2Ok ? 'bg-dc-success' : 'bg-dc-warning'}"></span>
             </div>
           </div>
@@ -334,7 +333,7 @@
     }).join('');
 
     container.innerHTML = `
-      <h4 class="text-xs font-semibold text-dc-text uppercase tracking-wide mb-2">Round Check-in</h4>
+      <h4 class="text-[13px] font-medium text-dc-text mb-2">Round Check-in</h4>
       <div class="space-y-1.5">${matchCards}</div>`;
     refreshIcons();
   }
@@ -358,8 +357,8 @@
         ? 'Check-in is currently disabled in tournament settings.'
         : 'Check-in is required. Configure runtime behavior below.';
       note.className = config.checkin_required === false
-        ? 'text-[10px] font-mono text-dc-warning mt-1'
-        : 'text-[10px] font-mono text-dc-text mt-1';
+        ? 'text-xs tabular-nums text-dc-warning mt-1'
+        : 'text-xs tabular-nums text-dc-text mt-1';
     }
   }
 

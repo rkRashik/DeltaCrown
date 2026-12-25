@@ -1,0 +1,105 @@
+<div id="view-checkin" data-tab-content="checkin" class="hidden-view p-6 lg:p-8 max-w-[1600px] mx-auto space-y-6">
+    <div class="flex items-center gap-3 text-dc-text">
+        <i data-lucide="user-check" class="w-5 h-5 opacity-20"></i>
+        <span class="text-[13px] opacity-40">Check-in</span>
+    </div>
+
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+            <h2 class="text-xl font-semibold text-dc-textBright">Check-in Hub</h2>
+            <p id="checkin-required-note" class="text-xs tabular-nums text-dc-text mt-1">Loading check-in requirement...</p>
+        </div>
+        <div class="flex items-center gap-2 flex-wrap">
+            <button data-checkin-action="open" data-click="TOC.checkin.openCheckin" class="tc-btn">
+                <i data-lucide="play" class="w-3 h-3"></i> Open Check-in
+            </button>
+            <button data-checkin-action="close" data-click="TOC.checkin.closeCheckin" class="tc-btn is-danger">
+                <i data-lucide="square" class="w-3 h-3"></i> Close Check-in
+            </button>
+            <button data-click="TOC.checkin.blastReminder" title="Send check-in reminder to all pending participants" class="tc-btn">
+                <i data-lucide="megaphone" class="w-3 h-3"></i> Blast Reminder
+            </button>
+            <button data-click="TOC.checkin.autoDQ" class="tc-btn is-danger">
+                <i data-lucide="user-x" class="w-3 h-3"></i> Auto-DQ
+            </button>
+            <button data-click="TOC.checkin.refresh" class="tc-btn">
+                <i data-lucide="refresh-cw" class="w-3 h-3"></i>
+            </button>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-2 md:grid-cols-5 gap-3" id="checkin-stats-row">
+        <div class="tc-card rounded-xl p-4 text-center">
+            <div class="text-lg font-semibold text-dc-success" id="checkin-stat-checked">0</div>
+            <div class="text-xs text-dc-text">Checked In</div>
+        </div>
+        <div class="tc-card rounded-xl p-4 text-center">
+            <div class="text-lg font-semibold text-dc-warning" id="checkin-stat-pending">0</div>
+            <div class="text-xs text-dc-text">Pending</div>
+        </div>
+        <div class="tc-card rounded-xl p-4 text-center">
+            <div class="text-lg font-semibold text-dc-danger" id="checkin-stat-missing">0</div>
+            <div class="text-xs text-dc-text">No-shows</div>
+        </div>
+        <div class="tc-card rounded-xl p-4 text-center">
+            <div class="text-lg font-semibold text-dc-textBright" id="checkin-stat-total">0</div>
+            <div class="text-xs text-dc-text">Total</div>
+        </div>
+        <div class="tc-card rounded-xl p-4 text-center">
+            <div class="text-lg font-semibold text-theme" id="checkin-stat-status">Closed</div>
+            <div class="text-xs text-dc-text">Status</div>
+        </div>
+    </div>
+
+    <div class="flex flex-col sm:flex-row gap-4">
+        <div id="checkin-progress-ring" class="tc-card rounded-xl p-5 flex-1"></div>
+        <div id="checkin-countdown" class="tc-card rounded-xl p-5 flex items-center justify-center flex-1"></div>
+    </div>
+
+    <div id="checkin-round-matches" class="tc-card rounded-xl p-5 hidden"></div>
+
+    <details class="tc-card rounded-xl group">
+        <summary class="p-5 cursor-pointer flex items-center justify-between select-none">
+            <span class="font-semibold text-dc-textBright text-sm flex items-center gap-2"><i data-lucide="settings" class="w-4 h-4 text-theme"></i> Check-in Config</span>
+            <i data-lucide="chevron-down" class="w-4 h-4 text-dc-text group-open:rotate-180 transition-transform"></i>
+        </summary>
+        <div class="px-5 pb-5 grid grid-cols-1 md:grid-cols-3 gap-4" id="checkin-config-section">
+            <div>
+                <label class="flex items-center gap-2 text-sm text-dc-text cursor-pointer mt-5">
+                    <input id="checkin-required-toggle" type="checkbox" class="tc-check"> Check-In Required
+                </label>
+            </div>
+            <div>
+                <label class="block text-[13px] text-dc-text mb-1">Window (minutes)</label>
+                <input id="checkin-window-minutes" type="number" min="5" max="120" value="15" class="tc-input w-full">
+            </div>
+            <div>
+                <label class="block text-[13px] text-dc-text mb-1">Close Before Start (minutes)</label>
+                <input id="checkin-closes-minutes-before" type="number" min="0" max="120" value="0" class="tc-input w-full">
+            </div>
+            <div>
+                <label class="flex items-center gap-2 text-sm text-dc-text cursor-pointer mt-5">
+                    <input id="checkin-auto-dq" type="checkbox" class="tc-check"> Auto-DQ on close
+                </label>
+            </div>
+            <div>
+                <label class="flex items-center gap-2 text-sm text-dc-text cursor-pointer mt-5">
+                    <input id="checkin-per-round" type="checkbox" class="tc-check"> Per-round check-in
+                </label>
+            </div>
+            <div class="md:col-span-3 flex justify-end">
+                <button data-click="TOC.checkin.saveConfig" data-busy-label="Saving…" class="tc-btn tc-btn-primary">Save Config</button>
+            </div>
+        </div>
+    </details>
+
+    <div class="tc-card rounded-xl p-5">
+        <div class="flex items-center justify-between mb-3">
+            <h3 class="font-semibold text-dc-textBright text-sm">Participants</h3>
+        </div>
+        <div id="checkin-filter-bar" class="mb-3"></div>
+        <div id="checkin-participants-list" class="space-y-1.5 max-h-[500px] overflow-y-auto">
+            <div class="flex items-center justify-center h-20"><div class="w-5 h-5 border-2 border-theme/40 border-t-transparent rounded-full animate-spin"></div></div>
+        </div>
+    </div>
+</div>

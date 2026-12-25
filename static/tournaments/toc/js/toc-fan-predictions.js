@@ -316,22 +316,22 @@
         if (!el) return;
 
         if (tone === 'loading') {
-            el.className = 'text-[10px] font-mono text-dc-warning mt-2';
+            el.className = 'text-xs tabular-nums text-dc-warning mt-2';
             el.textContent = message || 'Syncing fan predictions...';
             return;
         }
         if (tone === 'error') {
-            el.className = 'text-[10px] font-mono text-dc-danger mt-2';
+            el.className = 'text-xs tabular-nums text-dc-danger mt-2';
             el.textContent = message || 'Sync failed';
             return;
         }
         if (tone === 'success') {
-            el.className = 'text-[10px] font-mono text-dc-success mt-2';
+            el.className = 'text-xs tabular-nums text-dc-success mt-2';
             el.textContent = message || 'Synced';
             return;
         }
 
-        el.className = 'text-[10px] font-mono text-dc-text mt-2';
+        el.className = 'text-xs tabular-nums text-dc-text mt-2';
         el.textContent = message || 'Not synced yet';
     }
 
@@ -350,8 +350,8 @@
             + '<div class="flex items-start gap-3">'
             + '<i data-lucide="triangle-alert" class="w-4 h-4 text-dc-danger shrink-0 mt-0.5"></i>'
             + '<div class="min-w-0 flex-1">'
-            + '<p class="text-xs font-bold text-white">Fan Predictions sync failed</p>'
-            + '<p class="text-[11px] text-dc-text mt-1">' + esc(message) + '</p>'
+            + '<p class="text-[13px] font-semibold text-dc-textBright">Fan Predictions sync failed</p>'
+            + '<p class="text-xs text-dc-text mt-1">' + esc(message) + '</p>'
             + '</div></div>';
         refreshIcons();
     }
@@ -421,13 +421,13 @@
         grid.innerHTML = THEME_DEFS.map((theme) => {
             const active = state.activeTheme === theme.id;
             return ''
-                + '<button type="button" data-fanpred-theme="' + esc(theme.id) + '" class="fanpred-theme-btn p-3 rounded-xl border flex flex-col items-center justify-center gap-2 transition-all '
+                + '<button type="button" data-fanpred-theme="' + esc(theme.id) + '" class="tc-btn fanpred-theme-btn flex-col '
                 + (active
                     ? 'bg-theme/10 border-theme text-white shadow-[0_0_15px_var(--color-primary-muted)]'
-                    : 'bg-black/50 border-dc-border text-dc-text hover:border-dc-borderLight')
+                    : 'bg-dc-panel border-dc-border text-dc-text hover:border-dc-border')
                 + '">'
                 + '<i data-lucide="' + esc(theme.icon) + '" class="w-5 h-5"></i>'
-                + '<span class="text-[10px] font-bold uppercase tracking-wider text-center leading-tight">' + esc(theme.name) + '</span>'
+                + '<span class="text-xs font-medium text-center leading-tight">' + esc(theme.name) + '</span>'
                 + '</button>';
         }).join('');
 
@@ -464,10 +464,10 @@
         tabs.innerHTML = state.poll.questions.map((question, index) => {
             const active = index === state.poll.activeQuestionIndex;
             return ''
-                + '<button type="button" data-fanpred-question-index="' + index + '" class="px-3 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-widest transition-colors border '
+                + '<button type="button" data-fanpred-question-index="' + index + '" class="tc-btn '
                 + (active
                     ? 'bg-theme/20 text-theme border-theme/40 shadow-[0_0_12px_var(--color-primary-muted)]'
-                    : 'bg-dc-surface text-dc-text border-dc-border hover:text-white hover:border-dc-borderLight')
+                    : 'bg-dc-surface text-dc-text border-dc-border hover:text-dc-textBright hover:border-dc-border')
                 + '">' + esc(question.question || ('Prompt ' + (index + 1))) + '</button>';
         }).join('');
     }
@@ -480,10 +480,10 @@
         list.innerHTML = question.options.map((option, index) => {
             return ''
                 + '<div class="flex items-center gap-3" data-fanpred-option-row="' + index + '">'
-                + '<div class="w-6 h-6 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-[10px] font-bold text-dc-text">' + esc(String.fromCharCode(65 + index)) + '</div>'
-                + '<input type="text" data-fanpred-option-name="' + index + '" value="' + esc(option.name) + '" class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-theme/50">'
-                + '<input type="number" min="0" step="1" data-fanpred-option-votes="' + index + '" value="' + esc(option.votes) + '" class="w-24 bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-center text-white focus:outline-none focus:border-theme/50" title="Override Votes">'
-                + '<button type="button" data-fanpred-option-remove="' + index + '" class="p-2.5 text-dc-text hover:text-dc-danger bg-white/5 rounded-lg transition-colors border border-transparent hover:border-dc-danger/30">'
+                + '<div class="w-6 h-6 rounded-full bg-dc-panel border border-dc-border flex items-center justify-center text-xs font-semibold text-dc-text">' + esc(String.fromCharCode(65 + index)) + '</div>'
+                + '<input type="text" data-fanpred-option-name="' + index + '" value="' + esc(option.name) + '" class="tc-input w-full">'
+                + '<input type="number" min="0" step="1" data-fanpred-option-votes="' + index + '" value="' + esc(option.votes) + '" class="tc-input w-24 text-center" title="Override Votes">'
+                + '<button type="button" data-fanpred-option-remove="' + index + '" class="tc-btn is-danger">'
                 + '<i data-lucide="trash-2" class="w-4 h-4"></i>'
                 + '</button>'
                 + '</div>';
@@ -517,11 +517,11 @@
             return options.map((option) => {
                 return ''
                     + '<div class="w-full relative block">'
-                    + '<div class="bg-white/5 border border-white/10 p-3 relative overflow-hidden">'
-                    + '<div class="absolute top-0 left-0 bottom-0 bg-gradient-to-r from-theme/80 to-blue-500/80 transition-all duration-700 ease-out" style="width:' + option.percent + '%"></div>'
+                    + '<div class="bg-dc-panel border border-dc-border p-3 relative overflow-hidden">'
+                    + '<div class="absolute top-0 left-0 bottom-0 transition-all duration-700 ease-out" style="width:' + option.percent + '%"></div>'
                     + '<div class="relative flex justify-between items-center text-sm font-medium">'
-                    + '<span class="text-white drop-shadow-md">' + esc(option.name) + '</span>'
-                    + '<span class="font-display text-white font-black text-lg">' + esc(option.percent) + '%</span>'
+                    + '<span class="text-dc-textBright">' + esc(option.name) + '</span>'
+                    + '<span class="text-dc-textBright font-semibold text-lg">' + esc(option.percent) + '%</span>'
                     + '</div></div></div>';
             }).join('');
         }
@@ -529,12 +529,12 @@
         if (themeId === 'tactical') {
             return options.map((option) => {
                 return ''
-                    + '<div class="w-full relative bg-black/60 border border-white/10 p-3 text-left">'
-                    + '<div class="flex justify-between items-center text-sm uppercase">'
+                    + '<div class="w-full relative bg-scrim border border-dc-border p-3 text-left">'
+                    + '<div class="flex justify-between items-center text-sm">'
                     + '<span class="text-[#ece8e1]/80 font-semibold">' + esc(option.name) + '</span>'
-                    + '<span class="text-[#ff4655] font-bold">' + esc(option.percent) + '%</span>'
+                    + '<span class="text-[#ff4655] font-semibold">' + esc(option.percent) + '%</span>'
                     + '</div>'
-                    + '<div class="mt-2 h-1 w-full bg-white/5 relative overflow-hidden">'
+                    + '<div class="mt-2 h-1 w-full bg-dc-panel relative overflow-hidden">'
                     + '<div class="absolute left-0 top-0 bottom-0 bg-[#ff4655] transition-all duration-700" style="width:' + option.percent + '%"></div>'
                     + '</div></div>';
             }).join('');
@@ -543,11 +543,11 @@
         if (themeId === 'glass') {
             return options.map((option) => {
                 return ''
-                    + '<div class="w-full relative rounded-xl overflow-hidden border border-white/10 bg-black/20 p-3">'
-                    + '<div class="absolute left-0 top-0 bottom-0 bg-white/10 transition-all duration-700 z-0" style="width:' + option.percent + '%"></div>'
+                    + '<div class="w-full relative rounded-xl overflow-hidden border border-dc-border bg-dc-panel p-3">'
+                    + '<div class="absolute left-0 top-0 bottom-0 bg-dc-panel transition-all duration-700 z-0" style="width:' + option.percent + '%"></div>'
                     + '<div class="relative z-10 flex justify-between items-center">'
-                    + '<span class="font-medium text-gray-200 text-sm">' + esc(option.name) + '</span>'
-                    + '<span class="font-bold text-white text-sm">' + esc(option.percent) + '%</span>'
+                    + '<span class="font-medium text-dc-textBright text-sm">' + esc(option.name) + '</span>'
+                    + '<span class="font-semibold text-dc-textBright text-sm">' + esc(option.percent) + '%</span>'
                     + '</div></div>';
             }).join('');
         }
@@ -555,24 +555,24 @@
         if (themeId === 'sport') {
             return options.map((option) => {
                 return ''
-                    + '<div class="w-full relative rounded-lg bg-black border border-gray-700 p-1">'
-                    + '<div class="absolute inset-y-0 left-0 bg-gradient-to-r from-yellow-500 to-yellow-400 transition-all duration-700" style="width:' + option.percent + '%"></div>'
+                    + '<div class="w-full relative rounded-lg bg-black border border-dc-border p-1">'
+                    + '<div class="absolute inset-y-0 left-0 transition-all duration-700" style="width:' + option.percent + '%"></div>'
                     + '<div class="relative z-10 flex justify-between items-center p-2">'
-                    + '<span class="font-bold text-sm text-white drop-shadow-md mix-blend-difference">' + esc(option.name) + '</span>'
-                    + '<span class="text-yellow-400 font-black text-sm mix-blend-difference">' + esc(option.percent) + '%</span>'
+                    + '<span class="font-semibold text-sm text-dc-textBright mix-blend-difference">' + esc(option.name) + '</span>'
+                    + '<span class="text-dc-warning font-semibold text-sm mix-blend-difference">' + esc(option.percent) + '%</span>'
                     + '</div></div>';
             }).join('');
         }
 
         return options.map((option, idx) => {
-            const colorClass = idx % 2 === 0 ? 'bg-theme' : 'bg-blue-500';
+            const colorClass = idx % 2 === 0 ? 'bg-accent' : 'bg-dc-info';
             return ''
                 + '<div class="w-full text-left">'
                 + '<div class="flex justify-between text-sm mb-2">'
                 + '<span class="text-dc-textBright font-medium">' + esc(option.name) + '</span>'
-                + '<span class="text-white font-bold text-xs">' + esc(option.percent) + '%</span>'
+                + '<span class="text-dc-textBright font-semibold text-[13px]">' + esc(option.percent) + '%</span>'
                 + '</div>'
-                + '<div class="h-1.5 w-full bg-white/10 rounded-full overflow-hidden">'
+                + '<div class="h-1.5 w-full bg-dc-panel rounded-full overflow-hidden">'
                 + '<div class="h-full rounded-full transition-all duration-700 ' + colorClass + '" style="width:' + option.percent + '%"></div>'
                 + '</div></div>';
         }).join('');

@@ -12,12 +12,12 @@
 
   const stateColors = {
     scheduled:      'border-dc-border text-dc-text',
-    live:           'border-dc-success text-dc-success',
-    completed:      'border-dc-info text-dc-info',
-    pending_result: 'border-dc-warning text-dc-warning',
-    disputed:       'border-dc-danger text-dc-danger',
+    live:           'border-dc-success/30 text-dc-success',
+    completed:      'border-dc-info/30 text-dc-info',
+    pending_result: 'border-dc-warning/30 text-dc-warning',
+    disputed:       'border-dc-danger/30 text-dc-danger',
     forfeit:        'border-dc-text text-dc-text',
-    cancelled:      'border-dc-danger/50 text-dc-danger/50',
+    cancelled:      'border-dc-danger/30 text-dc-danger/50',
   };
 
   function toast(msg, type) { if (window.TOC?.toast) window.TOC.toast(msg, type); }
@@ -125,9 +125,9 @@
       var t = btn.dataset.subtab;
       if (t === tab) {
         btn.classList.remove('border-dc-border', 'text-dc-text');
-        btn.classList.add('bg-theme/15', 'border-theme/40', 'text-white');
+        btn.classList.add('bg-theme-muted', 'border-theme/40', 'text-dc-textBright');
       } else {
-        btn.classList.remove('bg-theme/15', 'border-theme/40', 'text-white');
+        btn.classList.remove('bg-theme-muted', 'border-theme/40', 'text-dc-textBright');
         btn.classList.add('border-dc-border', 'text-dc-text');
       }
     });
@@ -253,28 +253,28 @@
 
       var overlay = document.createElement('div');
       overlay.id = 'toc-typed-confirm-overlay';
-      overlay.className = 'fixed inset-0 z-[9999] flex items-center justify-center bg-black/70 backdrop-blur-sm';
+      overlay.className = 'fixed inset-0 z-[9999] flex items-center justify-center bg-scrim';
       overlay.innerHTML = ''
-        + '<div class="bg-dc-panel border border-dc-border rounded-2xl shadow-2xl max-w-md w-full mx-4 overflow-hidden">'
+        + '<div class="bg-dc-panel border border-dc-border rounded-xl max-w-md w-full mx-4 overflow-hidden">'
         + '  <div class="px-6 pt-6 pb-4">'
         + '    <div class="flex items-center gap-3 mb-4">'
-        + '      <div class="w-10 h-10 rounded-xl bg-red-500/10 border border-red-500/20 flex items-center justify-center">'
-        + '        <i data-lucide="alert-triangle" class="w-5 h-5 text-red-400"></i>'
+        + '      <div class="w-10 h-10 rounded-xl bg-dc-dangerBg border border-dc-danger/30 flex items-center justify-center">'
+        + '        <i data-lucide="alert-triangle" class="w-5 h-5 text-dc-danger"></i>'
         + '      </div>'
-        + '      <h3 class="text-lg font-bold text-white">' + title + '</h3>'
+        + '      <h3 class="text-lg font-semibold text-dc-textBright">' + title + '</h3>'
         + '    </div>'
         + '    <p class="text-sm text-dc-text mb-5">' + message + '</p>'
-        + '    <div class="bg-red-500/5 border border-red-500/20 rounded-lg px-4 py-3 mb-4">'
-        + '      <p class="text-xs text-red-400 mb-2">Type <strong class="text-white font-mono">' + requiredWord + '</strong> to confirm:</p>'
+        + '    <div class="bg-dc-dangerBg border border-dc-danger/30 rounded-lg px-4 py-3 mb-4">'
+        + '      <p class="text-[13px] text-dc-danger mb-2">Type <strong class="text-dc-textBright tabular-nums">' + requiredWord + '</strong> to confirm:</p>'
         + '      <input type="text" id="toc-confirm-input" autocomplete="off" spellcheck="false"'
-        + '             class="w-full bg-dc-bg border border-dc-border rounded-lg px-3 py-2 text-sm text-white font-mono'
-        + '             focus:outline-none focus:border-red-500/50 placeholder-zinc-600"'
+        + '             class="tc-input w-full font-mono'
+        + '"'
         + '             placeholder="Type ' + requiredWord + ' here...">'
         + '    </div>'
         + '  </div>'
-        + '  <div class="px-6 py-4 border-t border-dc-border/50 flex items-center justify-end gap-3">'
-        + '    <button id="toc-confirm-cancel" class="px-4 py-2 text-xs font-bold text-dc-text hover:text-white transition-colors rounded-lg border border-dc-border hover:border-dc-border/80">Cancel</button>'
-        + '    <button id="toc-confirm-ok" disabled class="px-4 py-2 text-xs font-bold text-white bg-red-600/80 rounded-lg opacity-30 cursor-not-allowed transition-all">Confirm Reset</button>'
+        + '  <div class="px-6 py-4 border-t border-dc-border flex items-center justify-end gap-3">'
+        + '    <button id="toc-confirm-cancel" class="tc-btn">Cancel</button>'
+        + '    <button id="toc-confirm-ok" disabled class="tc-btn is-danger">Confirm Reset</button>'
         + '  </div>'
         + '</div>';
 
@@ -295,10 +295,10 @@
         okBtn.disabled = !match;
         if (match) {
           okBtn.classList.remove('opacity-30', 'cursor-not-allowed');
-          okBtn.classList.add('hover:bg-red-600');
+          okBtn.classList.add('hover:bg-dc-danger');
         } else {
           okBtn.classList.add('opacity-30', 'cursor-not-allowed');
-          okBtn.classList.remove('hover:bg-red-600');
+          okBtn.classList.remove('hover:bg-dc-danger');
         }
       });
 
@@ -472,17 +472,17 @@
     var hasBracket = !!(bracketData && bracketData.exists);
     var lockedAfterS1 = playInGroups.length > 0 || hasBracket;
 
-    var s1Status = !primaryGroups.length ? ['Setup', 'border-white/15 text-dc-text']
-      : (s1Total > 0 && s1Played >= s1Total) ? ['Complete', 'border-emerald-400/40 text-emerald-300 bg-emerald-500/10']
-      : s1Total > 0 ? ['Live ' + s1Played + '/' + s1Total, 'border-sky-400/40 text-sky-300 bg-sky-500/10']
-      : [areGroupsDrawn(data) ? 'Drawn' : 'Awaiting draw', 'border-amber-400/40 text-amber-300 bg-amber-500/10'];
-    var s2Status = poCg ? [hasBracket ? 'Bracket generated' : 'After group stage', 'border-amber-400/40 text-amber-300 bg-amber-500/10']
-      : (!piOn ? ['Off', 'border-white/10 text-dc-text/60']
-      : !playInGroups.length ? ['Ready after Stage 1', 'border-amber-400/35 text-amber-300 bg-amber-500/10']
-      : (s2Total > 0 && s2Played >= s2Total) ? ['Complete', 'border-emerald-400/40 text-emerald-300 bg-emerald-500/10']
-      : ['Live ' + s2Played + '/' + s2Total, 'border-amber-400/45 text-amber-300 bg-amber-500/15']);
-    var s3Status = hasBracket ? ['Active', 'border-emerald-400/40 text-emerald-300 bg-emerald-500/10']
-      : [poCg ? '8 QF slots' : 'Pending ' + koSize + ' Qualifiers', 'border-white/15 text-dc-text'];
+    var s1Status = !primaryGroups.length ? ['Setup', 'border-dc-border text-dc-text']
+      : (s1Total > 0 && s1Played >= s1Total) ? ['Complete', 'border-dc-success/30 text-dc-success bg-dc-successBg']
+      : s1Total > 0 ? ['Live ' + s1Played + '/' + s1Total, 'border-dc-info/30 text-dc-info bg-dc-infoBg']
+      : [areGroupsDrawn(data) ? 'Drawn' : 'Awaiting draw', 'border-dc-warning/30 text-dc-warning bg-dc-warningBg'];
+    var s2Status = poCg ? [hasBracket ? 'Bracket generated' : 'After group stage', 'border-dc-warning/30 text-dc-warning bg-dc-warningBg']
+      : (!piOn ? ['Off', 'border-dc-border text-dc-text']
+      : !playInGroups.length ? ['Ready after Stage 1', 'border-dc-warning/30 text-dc-warning bg-dc-warningBg']
+      : (s2Total > 0 && s2Played >= s2Total) ? ['Complete', 'border-dc-success/30 text-dc-success bg-dc-successBg']
+      : ['Live ' + s2Played + '/' + s2Total, 'border-dc-warning/30 text-dc-warning bg-dc-warningBg']);
+    var s3Status = hasBracket ? ['Active', 'border-dc-success/30 text-dc-success bg-dc-successBg']
+      : [poCg ? '8 QF slots' : 'Pending ' + koSize + ' Qualifiers', 'border-dc-border text-dc-text'];
 
     var gColors = ['#0a84ff', '#30d158', '#ff9f0a', '#bf5af2', '#32ade6', '#ff375f', '#64d2ff', '#ffd60a'];
     var gChips = Array.from({ length: Math.min(ng, 8) }, function(_, idx) {
@@ -491,42 +491,42 @@
     }).join('');
 
     var actionsHtml = poCg
-      ? '<span style="background:rgba(16,185,129,.15);color:#6ee7b7;border:1px solid rgba(16,185,129,.35)" class="text-[11px] font-mono px-2.5 py-1 rounded-full">20P Kickoff Format Active</span>'
+      ? '<span style="background:rgba(16,185,129,.15);color:#6ee7b7;border:1px solid rgba(16,185,129,.35)" class="text-xs tabular-nums px-2.5 py-1 rounded-full">20P Kickoff Format Active</span>'
       : !lockedAfterS1
       ? '<div class="flex items-center gap-2 flex-wrap">'
-        + '<button type="button" data-click="TOC.brackets.openMultiStageFormat" style="background:#1e2230;color:#ffffff;border:1px solid rgba(255,255,255,.18)" class="px-3 py-1.5 rounded-lg text-xs font-bold hover:opacity-90 transition">Customize Stages</button>'
-        + '<button type="button" data-click="TOC.brackets.applyKickoffPreset" style="background:rgba(245,198,92,.18);color:#fce39c;border:1px solid rgba(245,198,92,.45)" class="px-3 py-1.5 rounded-lg text-xs font-bold hover:opacity-90 transition">Apply 18P Kickoff Format (6×3 + 2nd Chance)</button>'
+        + '<button type="button" data-click="TOC.brackets.openMultiStageFormat" style="background:#1e2230;color:#ffffff;border:1px solid rgba(255,255,255,.18)" class="tc-btn">Customize Stages</button>'
+        + '<button type="button" data-click="TOC.brackets.applyKickoffPreset" style="background:rgba(245,198,92,.18);color:#fce39c;border:1px solid rgba(245,198,92,.45)" class="tc-btn">Apply 18P Kickoff Format (6×3 + 2nd Chance)</button>'
         + '</div>'
-      : '<span style="background:rgba(16,185,129,.15);color:#6ee7b7;border:1px solid rgba(16,185,129,.35)" class="text-[11px] font-mono px-2.5 py-1 rounded-full">Format Locked (Stage 2/3 Active)</span>';
+      : '<span style="background:rgba(16,185,129,.15);color:#6ee7b7;border:1px solid rgba(16,185,129,.35)" class="text-xs tabular-nums px-2.5 py-1 rounded-full">Format Locked (Stage 2/3 Active)</span>';
 
-    return '<section class="mb-6 rounded-2xl p-5" style="background:#12141c;border:1px solid rgba(255,255,255,.12);color:#e5e7eb" aria-label="Tournament stage roadmap">'
+    return '<section class="mb-6 rounded-xl p-5" style="background:#12141c;border:1px solid rgba(255,255,255,.12);color:#e5e7eb" aria-label="Tournament stage roadmap">'
       + '<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">'
-      + '<div><p style="color:#f5c65c" class="text-[10px] font-mono uppercase tracking-widest font-bold">Tournament Format Roadmap</p>'
-      + '<h3 style="color:#ffffff" class="text-base font-bold mt-0.5">' + (poCg ? 'Group Stage + Playoff Round + Quarter-Finals' : (piOn ? '3-Stage Championship Format' : '2-Stage Group + Knockout Format')) + ' <span style="color:#a1a8b8" class="text-xs font-normal ml-2">' + (s1Exp + s2Exp + s3Exp) + ' total matches</span></h3></div>'
+      + '<div><p style="color:#f5c65c" class="text-xs tabular-nums font-medium">Tournament Format Roadmap</p>'
+      + '<h3 style="color:#ffffff" class="text-base font-semibold mt-0.5">' + (poCg ? 'Group Stage + Playoff Round + Quarter-Finals' : (piOn ? '3-Stage Championship Format' : '2-Stage Group + Knockout Format')) + ' <span style="color:#a1a8b8" class="text-[13px] font-normal ml-2">' + (s1Exp + s2Exp + s3Exp) + ' total matches</span></h3></div>'
       + actionsHtml + '</div>'
       + '<div class="grid grid-cols-1 lg:grid-cols-3 gap-3">'
       + '<div style="background:#181b26;border:1px solid rgba(255,255,255,.10)" class="rounded-xl p-4 flex flex-col justify-between gap-3">'
-      + '<div class="flex items-center justify-between gap-2"><span style="color:#ffffff" class="text-xs font-bold">1. Group Stage</span><span class="px-2 py-0.5 rounded-full border text-[10px] font-semibold ' + s1Status[1] + '">' + s1Status[0] + '</span></div>'
+      + '<div class="flex items-center justify-between gap-2"><span style="color:#ffffff" class="text-[13px] font-semibold">1. Group Stage</span><span class="px-2 py-0.5 rounded-full border text-xs font-semibold ' + s1Status[1] + '">' + s1Status[0] + '</span></div>'
       + '<div class="flex flex-wrap gap-1.5">' + gChips + '</div>'
-      + '<p style="color:#c2c8d6" class="text-xs">' + ng + ' groups &times; ' + gs + ' players &middot; <strong style="color:#6ee7b7">' + (poCg ? '1st/group Direct QF (' + directTotal + ')' : 'Top ' + adv + ' direct (' + directTotal + ')') + '</strong> &middot; ' + s1Exp + ' matches</p></div>'
+      + '<p style="color:#c2c8d6" class="text-[13px]">' + ng + ' groups &times; ' + gs + ' players &middot; <strong style="color:#6ee7b7">' + (poCg ? '1st/group Direct QF (' + directTotal + ')' : 'Top ' + adv + ' direct (' + directTotal + ')') + '</strong> &middot; ' + s1Exp + ' matches</p></div>'
       + '<div style="background:' + ((piOn || poCg) ? 'rgba(245,158,11,.08)' : '#161922') + ';border:1px solid ' + ((piOn || poCg) ? 'rgba(245,158,11,.42)' : 'rgba(255,255,255,.10)') + '" class="rounded-xl p-4 flex flex-col justify-between gap-3">'
-      + '<div class="flex items-center justify-between gap-2"><span style="color:#ffffff" class="text-xs font-bold">2. ' + (poCg ? 'Playoff Round (P1–P4)' : esc(pi.name || 'Second Chance Group')) + '</span><span class="px-2 py-0.5 rounded-full border text-[10px] font-semibold ' + s2Status[1] + '">' + s2Status[0] + '</span></div>'
+      + '<div class="flex items-center justify-between gap-2"><span style="color:#ffffff" class="text-[13px] font-semibold">2. ' + (poCg ? 'Playoff Round (P1–P4)' : esc(pi.name || 'Second Chance Group')) + '</span><span class="px-2 py-0.5 rounded-full border text-xs font-semibold ' + s2Status[1] + '">' + s2Status[0] + '</span></div>'
       + (poCg
-          ? '<div class="flex items-center gap-2 text-xs font-bold"><span style="background:rgba(245,158,11,.18);color:#fde68a;border:1px solid rgba(245,158,11,.38)" class="px-2 py-1 rounded-md">8 (2nd &amp; 3rd)</span><span style="color:#f5c65c">&rarr;</span><span style="background:rgba(16,185,129,.18);color:#6ee7b7;border:1px solid rgba(16,185,129,.38)" class="px-2 py-1 rounded-md">4 QF Slots</span></div>'
-            + '<p style="color:#c2c8d6" class="text-xs">A2vB3 · B2vA3 · C2vD3 · D2vC3 &middot; 4 matches &middot; 4th–5th out</p>'
+          ? '<div class="flex items-center gap-2 text-[13px] font-semibold"><span style="background:rgba(245,158,11,.18);color:#fde68a;border:1px solid rgba(245,158,11,.38)" class="px-2 py-1 rounded-md">8 (2nd &amp; 3rd)</span><span style="color:#f5c65c">&rarr;</span><span style="background:rgba(16,185,129,.18);color:#6ee7b7;border:1px solid rgba(16,185,129,.38)" class="px-2 py-1 rounded-md">4 QF Slots</span></div>'
+            + '<p style="color:#c2c8d6" class="text-[13px]">A2vB3 · B2vA3 · C2vD3 · D2vC3 &middot; 4 matches &middot; 4th–5th out</p>'
           : (piOn
-          ? '<div class="flex items-center gap-2 text-xs font-bold"><span style="background:rgba(245,158,11,.18);color:#fde68a;border:1px solid rgba(245,158,11,.38)" class="px-2 py-1 rounded-md">' + piCount + ' × #' + (pi.source_rank || 3) + '</span><span style="color:#f5c65c">&rarr;</span><span style="background:rgba(16,185,129,.18);color:#6ee7b7;border:1px solid rgba(16,185,129,.38)" class="px-2 py-1 rounded-md">Top ' + piAdv + ' Qualify</span></div>'
-            + '<p style="color:#c2c8d6" class="text-xs">Fresh 0-pt round-robin &middot; ' + s2Exp + ' matches &middot; Bottom ' + Math.max(0, piCount - piAdv) + ' eliminated</p>'
-          : '<p style="color:#9ca3af" class="text-xs">Disabled. Click <strong style="color:#fff">Customize Stages</strong> to enable Second Chance Group.</p>'))
+          ? '<div class="flex items-center gap-2 text-[13px] font-semibold"><span style="background:rgba(245,158,11,.18);color:#fde68a;border:1px solid rgba(245,158,11,.38)" class="px-2 py-1 rounded-md">' + piCount + ' × #' + (pi.source_rank || 3) + '</span><span style="color:#f5c65c">&rarr;</span><span style="background:rgba(16,185,129,.18);color:#6ee7b7;border:1px solid rgba(16,185,129,.38)" class="px-2 py-1 rounded-md">Top ' + piAdv + ' Qualify</span></div>'
+            + '<p style="color:#c2c8d6" class="text-[13px]">Fresh 0-pt round-robin &middot; ' + s2Exp + ' matches &middot; Bottom ' + Math.max(0, piCount - piAdv) + ' eliminated</p>'
+          : '<p style="color:#9ca3af" class="text-[13px]">Disabled. Click <strong style="color:#fff">Customize Stages</strong> to enable Second Chance Group.</p>'))
       + '</div>'
       + '<div style="background:linear-gradient(145deg,rgba(245,198,92,.10),#181b26);border:1px solid rgba(245,198,92,.35)" class="rounded-xl p-4 flex flex-col justify-between gap-3">'
-      + '<div class="flex items-center justify-between gap-2"><span style="color:#ffffff" class="text-xs font-bold">' + ((piOn || poCg) ? '3' : '2') + (poCg ? '. Quarter-Finals to Final' : '. Knockout Stage') + '</span><span class="px-2 py-0.5 rounded-full border text-[10px] font-semibold ' + s3Status[1] + '">' + s3Status[0] + '</span></div>'
-      + '<div class="flex flex-wrap gap-1.5 text-[11px] font-bold">'
+      + '<div class="flex items-center justify-between gap-2"><span style="color:#ffffff" class="text-[13px] font-semibold">' + ((piOn || poCg) ? '3' : '2') + (poCg ? '. Quarter-Finals to Final' : '. Knockout Stage') + '</span><span class="px-2 py-0.5 rounded-full border text-xs font-semibold ' + s3Status[1] + '">' + s3Status[0] + '</span></div>'
+      + '<div class="flex flex-wrap gap-1.5 text-xs font-semibold">'
       + (poCg ? '' : (koSize >= 16 ? '<span style="background:rgba(255,255,255,.10);color:#ffffff" class="px-2 py-1 rounded-md">R16 (8)</span>' : ''))
       + '<span style="background:rgba(255,255,255,.10);color:#ffffff" class="px-2 py-1 rounded-md">QF (4)</span>'
       + '<span style="background:rgba(255,255,255,.10);color:#ffffff" class="px-2 py-1 rounded-md">SF (2)</span>'
       + '<span style="background:rgba(245,198,92,.22);color:#fce39c;border:1px solid rgba(245,198,92,.48)" class="px-2 py-1 rounded-md">Final 🏆</span></div>'
-      + '<p style="color:#c2c8d6" class="text-xs">' + (poCg ? '4 Direct QF + 4 Playoff Winners · 7 matches' : ((piOn ? (directTotal + ' direct + ' + piAdv + ' Second Chance = ') : '') + '<strong style="color:#ffffff">' + koSize + ' players</strong> &middot; ' + s3Exp + ' matches')) + '</p></div>'
+      + '<p style="color:#c2c8d6" class="text-[13px]">' + (poCg ? '4 Direct QF + 4 Playoff Winners · 7 matches' : ((piOn ? (directTotal + ' direct + ' + piAdv + ' Second Chance = ') : '') + '<strong style="color:#ffffff">' + koSize + ' players</strong> &middot; ' + s3Exp + ' matches')) + '</p></div>'
       + '</div></section>';
   }
 
@@ -544,20 +544,20 @@
         // Round Robin: fixtures not yet generated — show a generate prompt instead
         // of the "Configure Groups" screen (there are no groups to configure manually).
         container.innerHTML = '<div class="flex flex-col items-center justify-center py-20 text-center">'
-          + '<div class="w-16 h-16 rounded-2xl bg-theme/10 border border-theme/20 flex items-center justify-center mb-5">'
-          + '<i data-lucide="list-ordered" class="w-8 h-8 text-theme/60"></i></div>'
-          + '<h3 class="text-lg font-bold text-white mb-2">League Table Not Generated Yet</h3>'
-          + '<p class="text-sm text-dc-text max-w-sm mb-6">Click <strong class="text-white">Generate Fixtures</strong> to create all pairwise fixtures and activate the standings table for this Round Robin tournament.</p>'
-          + '<button data-click="TOC.brackets.generate" class="px-5 py-2.5 bg-theme text-dc-bg text-xs font-black uppercase tracking-widest rounded-lg hover:opacity-90 transition-opacity">'
+          + '<div class="w-16 h-16 rounded-xl bg-theme-muted border border-theme/40 flex items-center justify-center mb-5">'
+          + '<i data-lucide="list-ordered" class="w-8 h-8 text-theme"></i></div>'
+          + '<h3 class="text-lg font-semibold text-dc-textBright mb-2">League Table Not Generated Yet</h3>'
+          + '<p class="text-sm text-dc-text max-w-sm mb-6">Click <strong class="text-dc-textBright">Generate Fixtures</strong> to create all pairwise fixtures and activate the standings table for this Round Robin tournament.</p>'
+          + '<button data-click="TOC.brackets.generate" class="tc-btn tc-btn-primary">'
           + '<i data-lucide="zap" class="w-3.5 h-3.5 inline mr-1.5"></i>Generate Fixtures</button></div>';
       } else {
         container.innerHTML = renderStageRoadmapBanner(data)
           + '<div class="flex flex-col items-center justify-center py-14 text-center">'
-          + '<div class="w-16 h-16 rounded-2xl bg-dc-panel border border-dc-border flex items-center justify-center mb-5">'
-          + '<i data-lucide="layout-grid" class="w-8 h-8 text-dc-text/30"></i></div>'
-          + '<h3 class="text-lg font-bold text-white mb-2">No Group Stage Configured</h3>'
-          + '<p class="text-sm text-dc-text max-w-sm mb-6">Use <strong class="text-white">Apply 18P Kickoff Format</strong> above or configure custom groups below.</p>'
-          + '<button data-click="TOC.brackets.openGroupConfig" class="px-5 py-2.5 bg-theme text-dc-bg text-xs font-black uppercase tracking-widest rounded-lg hover:opacity-90 transition-opacity">'
+          + '<div class="w-16 h-16 rounded-xl bg-dc-panel border border-dc-border flex items-center justify-center mb-5">'
+          + '<i data-lucide="layout-grid" class="w-8 h-8 text-dc-text"></i></div>'
+          + '<h3 class="text-lg font-semibold text-dc-textBright mb-2">No Group Stage Configured</h3>'
+          + '<p class="text-sm text-dc-text max-w-sm mb-6">Use <strong class="text-dc-textBright">Apply 18P Kickoff Format</strong> above or configure custom groups below.</p>'
+          + '<button data-click="TOC.brackets.openGroupConfig" class="tc-btn tc-btn-primary">'
           + '<i data-lucide="plus" class="w-3.5 h-3.5 inline mr-1.5"></i>Configure Groups</button></div>';
       }
       iconsRefresh();
@@ -571,38 +571,38 @@
     // Meta bar
     if (meta) {
       var stateLabel = data.stage && data.stage.state ? data.stage.state.toUpperCase() : 'SETUP';
-      var stateClass = data.stage && data.stage.state === 'active' ? 'border-emerald-500/30 text-emerald-400 bg-emerald-500/5'
-        : data.stage && data.stage.state === 'completed' ? 'border-sky-500/30 text-sky-400 bg-sky-500/5'
-        : 'border-amber-500/30 text-amber-400 bg-amber-500/5';
+      var stateClass = data.stage && data.stage.state === 'active' ? 'border-dc-success/30 text-dc-success bg-dc-successBg'
+        : data.stage && data.stage.state === 'completed' ? 'border-dc-info/30 text-dc-info bg-dc-infoBg'
+        : 'border-dc-warning/30 text-dc-warning bg-dc-warningBg';
       meta.innerHTML = data.groups.length + ' Groups &middot; ' + (data.stage && data.stage.format ? data.stage.format.replace(/_/g, ' ') : 'Round Robin')
-        + ' <span class="ml-3 px-2 py-0.5 rounded-full border text-[9px] font-mono font-bold ' + stateClass + '">' + stateLabel + '</span>';
+        + ' <span class="ml-3 px-2 py-0.5 rounded-full border text-xs tabular-nums font-semibold ' + stateClass + '">' + stateLabel + '</span>';
     }
 
     // PRE-DRAW: Hero with Live Draw Director CTA
     if (!hasStandings) {
       var totalPlayers = data.groups.reduce(function(sum, g) { return sum + (g.member_count || (g.members ? g.members.length : 0) || 0); }, 0);
       var poolChips = data.groups.map(function(g) {
-        return '<span class="px-3 py-1.5 bg-dc-bg border border-dc-border rounded-lg text-xs text-dc-textBright font-semibold">'
-          + esc(g.name) + ' <span class="text-dc-text/50 font-mono ml-1">' + (g.member_count || (g.members ? g.members.length : 0) || 0) + '</span></span>';
+        return '<span class="px-3 py-1.5 bg-dc-panel border border-dc-border rounded-lg text-[13px] text-dc-textBright font-semibold">'
+          + esc(g.name) + ' <span class="text-dc-text tabular-nums ml-1">' + (g.member_count || (g.members ? g.members.length : 0) || 0) + '</span></span>';
       }).join('');
       container.innerHTML = renderStageRoadmapBanner(data)
-        + '<div class="glass-box rounded-2xl border border-dc-border overflow-hidden">'
-        + '<div class="px-8 py-14 text-center bg-gradient-to-b from-dc-panel/40 to-transparent">'
-        + '<div class="w-20 h-20 rounded-2xl bg-theme/10 border border-theme/20 flex items-center justify-center mx-auto mb-6">'
-        + '<i data-lucide="dice-5" class="w-10 h-10 text-theme/70"></i></div>'
-        + '<h3 class="text-xl font-display font-black text-white mb-2">Groups Ready for Live Draw</h3>'
+        + '<div class="tc-card rounded-xl border border-dc-border overflow-hidden">'
+        + '<div class="px-8 py-14 text-center">'
+        + '<div class="w-20 h-20 rounded-xl bg-theme-muted border border-theme/40 flex items-center justify-center mx-auto mb-6">'
+        + '<i data-lucide="dice-5" class="w-10 h-10 text-theme"></i></div>'
+        + '<h3 class="text-xl font-semibold text-dc-textBright mb-2">Groups Ready for Live Draw</h3>'
         + '<p class="text-sm text-dc-text max-w-lg mx-auto mb-8">'
-        + (totalPlayers > 0 ? '<span class="text-white font-bold">' + totalPlayers + '</span> participants' : data.groups.length + ' empty groups')
-        + ' waiting to be drawn into <span class="text-white font-bold">' + data.groups.length + ' Groups</span></p>'
+        + (totalPlayers > 0 ? '<span class="text-dc-textBright font-semibold">' + totalPlayers + '</span> participants' : data.groups.length + ' empty groups')
+        + ' waiting to be drawn into <span class="text-dc-textBright font-semibold">' + data.groups.length + ' Groups</span></p>'
         + '<div class="flex items-center justify-center gap-4 flex-wrap">'
-        + '<a href="/tournaments/' + slug + '/draw/director/" target="_blank" class="inline-flex items-center gap-2 px-6 py-3 bg-theme text-dc-bg text-xs font-black uppercase tracking-widest rounded-xl hover:opacity-90 transition-opacity shadow-lg shadow-theme/20">'
+        + '<a href="/tournaments/' + slug + '/draw/director/" target="_blank" class="tc-btn tc-btn-primary">'
         + '<i data-lucide="radio" class="w-4 h-4"></i> Start Live Draw</a>'
-        + '<a href="/tournaments/' + slug + '/draw/live/" target="_blank" class="inline-flex items-center gap-2 px-6 py-3 bg-dc-panel border border-dc-border text-dc-textBright text-xs font-bold uppercase tracking-widest rounded-xl hover:border-dc-borderLight transition-colors">'
+        + '<a href="/tournaments/' + slug + '/draw/live/" target="_blank" class="tc-btn">'
         + '<i data-lucide="eye" class="w-4 h-4"></i> Spectator Link</a></div>'
-        + '<button data-click="TOC.brackets.showDrawGuide" class="mt-4 text-[10px] text-dc-text/50 hover:text-white transition cursor-pointer flex items-center justify-center gap-1 mx-auto">'
+        + '<button data-click="TOC.brackets.showDrawGuide" class="tc-link mt-4 mx-auto">'
         + '<i data-lucide="help-circle" class="w-3 h-3"></i> How does the Live Draw work?</button></div>'
-        + (data.groups.length > 0 ? '<div class="border-t border-dc-border/30 px-8 py-5">'
-        + '<p class="text-[10px] font-mono text-dc-text/50 uppercase tracking-widest mb-3">Group Pool Overview</p>'
+        + (data.groups.length > 0 ? '<div class="border-t border-dc-border px-8 py-5">'
+        + '<p class="text-xs tabular-nums text-dc-text mb-3">Group Pool Overview</p>'
         + '<div class="flex flex-wrap gap-2">' + poolChips + '</div></div>' : '')
         + '</div>';
       iconsRefresh();
@@ -624,19 +624,19 @@
     if (playInCfg.enabled) {
       if (playInGroups.length) {
         playInHtml = '<div class="mt-6"><div class="flex items-center justify-between mb-3">'
-          + '<h4 class="text-xs font-mono uppercase tracking-widest text-amber-300">Stage 2 &middot; ' + esc(playInCfg.name || 'Second Chance Group') + '</h4>'
-          + '<button data-click="TOC.brackets.previewKnockout" class="px-3 py-1.5 bg-theme/15 border border-theme/30 text-theme text-[11px] font-bold rounded-lg hover:bg-theme/20 transition">Preview 16-Player Knockout</button>'
+          + '<h4 class="text-[13px] tabular-nums text-dc-warning">Stage 2 &middot; ' + esc(playInCfg.name || 'Second Chance Group') + '</h4>'
+          + '<button data-click="TOC.brackets.previewKnockout" class="tc-btn">Preview 16-Player Knockout</button>'
           + '</div>'
           + playInGroups.map(function(g) { return renderGroupCard(g, data.stage); }).join('')
           + '</div>';
       } else {
-        playInHtml = '<div class="mt-6 p-5 glass-box rounded-xl border border-amber-400/25 bg-amber-400/[0.03] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">'
-          + '<div><p class="text-[10px] font-mono uppercase tracking-widest text-amber-300 mb-1">Stage 2 Configured</p>'
-          + '<h4 class="text-sm font-bold text-white">' + esc(playInCfg.name || 'Second Chance Group') + '</h4>'
-          + '<p class="text-xs text-dc-text mt-1">All #' + (playInCfg.source_rank || 3) + ' finishers enter a fresh 0-pt round-robin; top ' + (playInCfg.advancement_count || 4) + ' join direct qualifiers in Knockout.</p></div>'
+        playInHtml = '<div class="mt-6 p-5 tc-card rounded-xl border border-dc-warning/30 bg-dc-warningBg flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">'
+          + '<div><p class="text-xs tabular-nums text-dc-warning mb-1">Stage 2 Configured</p>'
+          + '<h4 class="text-sm font-semibold text-dc-textBright">' + esc(playInCfg.name || 'Second Chance Group') + '</h4>'
+          + '<p class="text-[13px] text-dc-text mt-1">All #' + (playInCfg.source_rank || 3) + ' finishers enter a fresh 0-pt round-robin; top ' + (playInCfg.advancement_count || 4) + ' join direct qualifiers in Knockout.</p></div>'
           + '<div class="flex items-center gap-2 flex-wrap">'
-          + '<button data-click="TOC.brackets.previewPlayIn" class="px-4 py-2 bg-dc-panel border border-dc-border text-white text-xs font-bold rounded-lg hover:border-theme/40 transition">Preview Qualifiers</button>'
-          + '<button data-click="TOC.brackets.generatePlayIn" class="px-4 py-2 bg-theme text-dc-bg text-xs font-black uppercase tracking-wider rounded-lg hover:opacity-90 transition">Generate ' + esc(playInCfg.name || 'Second Chance') + '</button>'
+          + '<button data-click="TOC.brackets.previewPlayIn" class="tc-btn">Preview Qualifiers</button>'
+          + '<button data-click="TOC.brackets.generatePlayIn" class="tc-btn tc-btn-primary">Generate ' + esc(playInCfg.name || 'Second Chance') + '</button>'
           + '</div></div>';
       }
     }
@@ -646,32 +646,32 @@
       var formatLabel = (data.stage && data.stage.format === 'double_round_robin')
         ? 'double round-robin'
         : 'round-robin';
-      extra += '<div class="mt-6 p-6 glass-box rounded-xl border border-emerald-500/20 bg-emerald-500/[0.03]">'
+      extra += '<div class="mt-6 p-6 tc-card rounded-xl border border-dc-success/30 bg-dc-successBg">'
         + '<div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">'
         + '<div class="text-left">'
-        + '<p class="text-[10px] font-mono uppercase tracking-widest text-emerald-300/70 mb-2">Next Step</p>'
-        + '<h4 class="text-sm font-bold text-white mb-1">Generate Group Matches</h4>'
-        + '<p class="text-xs text-dc-text max-w-xl">Groups are drawn, but no ' + formatLabel + ' matches exist yet. Generate matches now, then schedule kickoff times in the Schedule sub-tab.</p>'
+        + '<p class="text-xs tabular-nums text-dc-success mb-2">Next Step</p>'
+        + '<h4 class="text-sm font-semibold text-dc-textBright mb-1">Generate Group Matches</h4>'
+        + '<p class="text-[13px] text-dc-text max-w-xl">Groups are drawn, but no ' + formatLabel + ' matches exist yet. Generate matches now, then schedule kickoff times in the Schedule sub-tab.</p>'
         + '</div>'
-        + '<button data-click="TOC.brackets.generateGroupMatches" class="px-5 py-2.5 bg-theme text-dc-bg text-xs font-black uppercase tracking-widest rounded-lg hover:opacity-90 transition-opacity whitespace-nowrap">'
+        + '<button data-click="TOC.brackets.generateGroupMatches" class="tc-btn tc-btn-primary">'
         + '<i data-lucide="swords" class="w-3.5 h-3.5 inline mr-1.5"></i>Generate Round-Robin Matches</button>'
         + '</div></div>';
     }
 
     if (!allFinalized && bracketData && !bracketData.exists) {
       var finCount = data.groups.filter(function(g) { return g.is_finalized; }).length;
-      extra += '<div class="mt-6 p-5 glass-box rounded-xl border border-dc-border text-center">'
+      extra += '<div class="mt-6 p-5 tc-card rounded-xl border border-dc-border text-center">'
         + '<p class="text-sm text-dc-text mb-3">All group matches must be completed before generating the playoff bracket.</p>'
-        + '<div class="w-full bg-dc-bg rounded-full h-2 overflow-hidden mt-3"><div class="h-full bg-theme/60 rounded-full transition-all" style="width:' + Math.round(finCount / data.groups.length * 100) + '%"></div></div>'
-        + '<div class="flex items-center justify-center gap-3 text-[10px] font-mono text-dc-text/50 mt-2">'
+        + '<div class="w-full bg-dc-panel rounded-full h-2 overflow-hidden mt-3"><div class="h-full bg-theme-muted rounded-full transition-all" style="width:' + Math.round(finCount / data.groups.length * 100) + '%"></div></div>'
+        + '<div class="flex items-center justify-center gap-3 text-xs tabular-nums text-dc-text mt-2">'
         + '<span>' + finCount + '/' + data.groups.length + ' groups finalized</span></div></div>';
     }
     if (allFinalized && (!bracketData || !bracketData.exists)) {
-      extra += '<div class="mt-6 p-6 glass-box rounded-xl border border-emerald-500/20 bg-emerald-500/[0.03] text-center">'
-        + '<i data-lucide="check-circle" class="w-6 h-6 text-emerald-400 mx-auto mb-3"></i>'
-        + '<h4 class="text-sm font-bold text-white mb-1">All Groups Finalized</h4>'
-        + '<p class="text-xs text-dc-text mb-4">Switch to the <strong class="text-white">Playoff Bracket</strong> tab to generate the bracket from group standings.</p>'
-        + '<button data-click="TOC.brackets.switchSubTab" data-click-args="[&quot;bracket&quot;]" class="px-5 py-2 bg-theme/15 border border-theme/30 text-theme text-xs font-bold rounded-lg hover:bg-theme/20 transition-colors">Go to Playoff Bracket &rarr;</button></div>';
+      extra += '<div class="mt-6 p-6 tc-card rounded-xl border border-dc-success/30 bg-dc-successBg text-center">'
+        + '<i data-lucide="check-circle" class="w-6 h-6 text-dc-success mx-auto mb-3"></i>'
+        + '<h4 class="text-sm font-semibold text-dc-textBright mb-1">All Groups Finalized</h4>'
+        + '<p class="text-[13px] text-dc-text mb-4">Switch to the <strong class="text-dc-textBright">Playoff Bracket</strong> tab to generate the bracket from group standings.</p>'
+        + '<button data-click="TOC.brackets.switchSubTab" data-click-args="[&quot;bracket&quot;]" class="tc-btn">Go to Playoff Bracket &rarr;</button></div>';
     }
 
     // Draw Audit Hash
@@ -681,20 +681,20 @@
       var hashDisplay = drawAudit.seed_hash.length > 20
         ? drawAudit.seed_hash.substring(0, 12) + '\u2026' + drawAudit.seed_hash.slice(-8)
         : drawAudit.seed_hash;
-      auditHtml = '<div class="mt-6 px-5 py-4 glass-box rounded-xl border border-dc-border/30 flex items-center justify-between">'
+      auditHtml = '<div class="mt-6 px-5 py-4 tc-card rounded-xl border border-dc-border flex items-center justify-between">'
         + '<div class="flex items-center gap-3">'
-        + '<i data-lucide="shield-check" class="w-4 h-4 text-dc-text/40 flex-shrink-0"></i>'
+        + '<i data-lucide="shield-check" class="w-4 h-4 text-dc-text flex-shrink-0"></i>'
         + '<div>'
-        + '<span class="text-[9px] text-dc-text/50 uppercase tracking-widest font-mono">Draw Verification Hash</span>'
-        + '<div class="font-mono text-[11px] text-dc-text/80 mt-0.5 select-all cursor-text" title="' + drawAudit.seed_hash + '">' + hashDisplay + '</div>'
+        + '<span class="text-xs text-dc-text tabular-nums">Draw Verification Hash</span>'
+        + '<div class="tabular-nums text-xs text-dc-text mt-0.5 select-all cursor-text" title="' + drawAudit.seed_hash + '">' + hashDisplay + '</div>'
         + '</div></div>'
         + '<div class="relative group">'
-        + '<i data-lucide="info" class="w-3.5 h-3.5 text-dc-text/30 cursor-help"></i>'
-        + '<div class="absolute bottom-full right-0 mb-2 w-64 p-3 bg-dc-bg border border-dc-border rounded-lg text-[10px] text-dc-text/70 leading-relaxed'
-        + ' opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto transition-opacity z-50 shadow-xl">'
+        + '<i data-lucide="info" class="w-3.5 h-3.5 text-dc-text cursor-help"></i>'
+        + '<div class="absolute bottom-full right-0 mb-2 w-64 p-3 bg-dc-panel border border-dc-border rounded-lg text-xs text-dc-text opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto transition-opacity z-50 leading-relaxed'
+        + '">'
         + 'This cryptographic hash proves the draw was mathematically random and untampered. '
         + 'The SHA-256 seed was generated at draw time and cannot be reverse-engineered.'
-        + (drawAudit.drawn_at ? '<div class="mt-1.5 text-dc-text/40 font-mono">Drawn: ' + new Date(drawAudit.drawn_at).toLocaleString() + '</div>' : '')
+        + (drawAudit.drawn_at ? '<div class="mt-1.5 text-dc-text tabular-nums">Drawn: ' + new Date(drawAudit.drawn_at).toLocaleString() + '</div>' : '')
         + '</div></div></div>';
     }
 
@@ -707,45 +707,45 @@
     var standings = group.standings || [];
     var pLabel = (window.TOC_CONFIG || {}).isSolo ? 'players' : 'teams';
 
-    var header = '<div class="flex items-center justify-between px-4 py-3 bg-dc-panel/30 border-b border-dc-border/50">'
+    var header = '<div class="flex items-center justify-between px-4 py-3 bg-dc-panel border-b border-dc-border">'
       + '<div class="flex items-center gap-2.5">'
-      + '<div class="w-2 h-2 rounded-full ' + (group.is_finalized ? 'bg-emerald-400' : 'bg-amber-400') + '"></div>'
-      + '<h4 class="text-sm font-bold text-white tracking-wide">' + esc(group.name) + '</h4></div>'
-      + '<span class="text-[9px] font-mono text-dc-text">' + standings.length + ' ' + pLabel
-      + (group.is_finalized ? ' &middot; <span class="text-emerald-400 font-bold">Final</span>' : '') + '</span></div>';
+      + '<div class="w-2 h-2 rounded-full ' + (group.is_finalized ? 'bg-dc-success' : 'bg-dc-warning') + '"></div>'
+      + '<h4 class="text-sm font-semibold text-dc-textBright">' + esc(group.name) + '</h4></div>'
+      + '<span class="text-xs tabular-nums text-dc-text">' + standings.length + ' ' + pLabel
+      + (group.is_finalized ? ' &middot; <span class="text-dc-success font-semibold">Final</span>' : '') + '</span></div>';
 
     var body = '';
     if (standings.length) {
       var rows = standings.map(function(s, idx) {
         var inAdv = idx < advanceCount && !s.is_eliminated;
         var isElim = s.is_eliminated;
-        return '<tr class="border-b border-dc-border/10 hover:bg-white/[0.015] transition-colors ' + (isElim ? 'opacity-35' : '') + '">'
+        return '<tr class="border-b border-dc-border hover:bg-dc-panel transition-colors ' + (isElim ? 'opacity-35' : '') + '">'
           + '<td class="py-2 px-3"><div class="flex items-center gap-1.5">'
-          + '<div class="w-0.5 h-4 rounded-full ' + (inAdv ? 'bg-amber-400' : 'bg-transparent') + '"></div>'
-          + '<span class="font-mono font-bold text-dc-text/70">' + (s.rank || idx + 1) + '</span></div></td>'
+          + '<div class="w-0.5 h-4 rounded-full ' + (inAdv ? 'bg-dc-warning' : 'bg-transparent') + '"></div>'
+          + '<span class="tabular-nums font-semibold text-dc-text">' + (s.rank || idx + 1) + '</span></div></td>'
           + '<td class="py-2 px-3 text-dc-textBright font-medium truncate max-w-[120px]">' + esc(s.team_name || s.player_name || s.user_id || '\u2014') + '</td>'
-          + '<td class="py-2 px-1 text-center font-mono text-dc-text">' + (s.wins != null ? s.wins : 0) + '</td>'
-          + '<td class="py-2 px-1 text-center font-mono text-dc-text">' + (s.draws != null ? s.draws : 0) + '</td>'
-          + '<td class="py-2 px-1 text-center font-mono text-dc-text">' + (s.losses != null ? s.losses : 0) + '</td>'
-          + '<td class="py-2 px-1 text-center font-mono text-dc-text/40">' + (s.goal_difference != null ? (s.goal_difference > 0 ? '+' : '') + s.goal_difference : '\u2014') + '</td>'
-          + '<td class="py-2 px-1 text-center font-mono font-black ' + (inAdv ? 'text-dc-textBright' : 'text-dc-text') + '">' + (s.points != null ? s.points : 0) + '</td></tr>';
+          + '<td class="py-2 px-1 text-center tabular-nums text-dc-text">' + (s.wins != null ? s.wins : 0) + '</td>'
+          + '<td class="py-2 px-1 text-center tabular-nums text-dc-text">' + (s.draws != null ? s.draws : 0) + '</td>'
+          + '<td class="py-2 px-1 text-center tabular-nums text-dc-text">' + (s.losses != null ? s.losses : 0) + '</td>'
+          + '<td class="py-2 px-1 text-center tabular-nums text-dc-text">' + (s.goal_difference != null ? (s.goal_difference > 0 ? '+' : '') + s.goal_difference : '\u2014') + '</td>'
+          + '<td class="py-2 px-1 text-center tabular-nums font-semibold ' + (inAdv ? 'text-dc-textBright' : 'text-dc-text') + '">' + (s.points != null ? s.points : 0) + '</td></tr>';
       }).join('');
-      body = '<table class="w-full text-[10px]"><thead><tr class="text-dc-text/70 border-b border-dc-border/20 bg-dc-panel/10">'
+      body = '<table class="w-full text-xs"><thead><tr class="text-dc-text border-b border-dc-border bg-dc-panel">'
         + '<th class="text-left py-2 px-3 w-8">#</th><th class="text-left py-2 px-3">Team</th>'
         + '<th class="text-center py-2 px-1 w-6">W</th><th class="text-center py-2 px-1 w-6">D</th>'
         + '<th class="text-center py-2 px-1 w-6">L</th><th class="text-center py-2 px-1 w-8">GD</th>'
-        + '<th class="text-center py-2 px-1 w-8 font-black">Pts</th>'
+        + '<th class="text-center py-2 px-1 w-8 font-semibold">Pts</th>'
         + '</tr></thead><tbody>' + rows + '</tbody></table>';
       if (advanceCount > 0) {
-        body += '<div class="px-3 py-2 border-t border-dc-border/10">'
-          + '<span class="text-[9px] text-dc-text/40 flex items-center gap-1">'
-          + '<span class="inline-block w-2 h-2 rounded-full bg-amber-400/50"></span>Top ' + advanceCount + ' advance</span></div>';
+        body += '<div class="px-3 py-2 border-t border-dc-border">'
+          + '<span class="text-xs text-dc-text flex items-center gap-1">'
+          + '<span class="inline-block w-2 h-2 rounded-full bg-dc-warningBg"></span>Top ' + advanceCount + ' advance</span></div>';
       }
     } else {
-      body = '<div class="py-8 text-center text-dc-text/30 text-[10px]">No standings yet</div>';
+      body = '<div class="py-8 text-center text-dc-text text-xs">No standings yet</div>';
     }
 
-    return '<div class="glass-box rounded-xl overflow-hidden border border-dc-border hover:border-dc-borderLight transition-colors">'
+    return '<div class="tc-card rounded-xl overflow-hidden border border-dc-border hover:border-dc-border transition-colors">'
       + header + body + renderTieNotices(group) + '</div>';
   }
 
@@ -778,11 +778,11 @@
       if (infoBar)    infoBar.classList.add('hidden');
       if (seedEditor) seedEditor.classList.add('hidden');
       container.innerHTML = '<div class="flex flex-col items-center justify-center py-16 text-center">'
-        + '<div class="w-16 h-16 rounded-2xl bg-theme/10 border border-theme/20 flex items-center justify-center mb-5">'
-        + '<i data-lucide="list-ordered" class="w-8 h-8 text-theme/60"></i></div>'
-        + '<h3 class="text-lg font-bold text-white mb-2">Round Robin — No Bracket Tree</h3>'
-        + '<p class="text-sm text-dc-text max-w-md mb-6">Round Robin tournaments use a League Table, not a bracket tree. All fixtures and standings are in the <strong class="text-white">Group Stage</strong> sub-tab.</p>'
-        + '<button data-click="TOC.brackets.switchSubTab" data-click-args="[&quot;groups&quot;]" class="px-5 py-2.5 bg-theme text-dc-bg text-xs font-black uppercase tracking-widest rounded-lg hover:opacity-90 transition-opacity">'
+        + '<div class="w-16 h-16 rounded-xl bg-theme-muted border border-theme/40 flex items-center justify-center mb-5">'
+        + '<i data-lucide="list-ordered" class="w-8 h-8 text-theme"></i></div>'
+        + '<h3 class="text-lg font-semibold text-dc-textBright mb-2">Round Robin — No Bracket Tree</h3>'
+        + '<p class="text-sm text-dc-text max-w-md mb-6">Round Robin tournaments use a League Table, not a bracket tree. All fixtures and standings are in the <strong class="text-dc-textBright">Group Stage</strong> sub-tab.</p>'
+        + '<button data-click="TOC.brackets.switchSubTab" data-click-args="[&quot;groups&quot;]" class="tc-btn tc-btn-primary">'
         + '<i data-lucide="layout-grid" class="w-3.5 h-3.5 inline mr-1.5"></i>View League Table</button></div>';
       iconsRefresh();
       return;
@@ -812,42 +812,42 @@
         if (poCg) {
           pairsHtml = '<div class="max-w-2xl w-full mt-2">'
             + '<div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-left">'
-            + '<div class="toc-sched-card"><div class="toc-sched-card-top"><span class="toc-sched-pill toc-sched-pill--amber">Playoff Round (P1–P4)</span><span class="text-[11px] font-mono text-dc-text">2nd &amp; 3rd Place</span></div>'
-            + '<div class="space-y-1.5 text-xs font-semibold"><div class="flex justify-between"><span>P1 · A2 vs B3</span><span class="text-dc-text">&rarr; QF3</span></div><div class="flex justify-between"><span>P2 · B2 vs A3</span><span class="text-dc-text">&rarr; QF4</span></div><div class="flex justify-between"><span>P3 · C2 vs D3</span><span class="text-dc-text">&rarr; QF1</span></div><div class="flex justify-between"><span>P4 · D2 vs C3</span><span class="text-dc-text">&rarr; QF2</span></div></div></div>'
-            + '<div class="toc-sched-card"><div class="toc-sched-card-top"><span class="toc-sched-pill toc-sched-pill--accent">Quarter-Finals (QF1–QF4)</span><span class="text-[11px] font-mono text-dc-text">1st Direct + Winners</span></div>'
-            + '<div class="space-y-1.5 text-xs font-semibold"><div class="flex justify-between"><span>QF1 · A1 vs Winner P3</span><span class="text-dc-text">&rarr; SF1</span></div><div class="flex justify-between"><span>QF2 · B1 vs Winner P4</span><span class="text-dc-text">&rarr; SF1</span></div><div class="flex justify-between"><span>QF3 · C1 vs Winner P1</span><span class="text-dc-text">&rarr; SF2</span></div><div class="flex justify-between"><span>QF4 · D1 vs Winner P2</span><span class="text-dc-text">&rarr; SF2</span></div></div></div>'
+            + '<div class="toc-sched-card"><div class="toc-sched-card-top"><span class="toc-sched-pill toc-sched-pill--amber">Playoff Round (P1–P4)</span><span class="text-xs tabular-nums text-dc-text">2nd &amp; 3rd Place</span></div>'
+            + '<div class="space-y-1.5 text-[13px] font-semibold"><div class="flex justify-between"><span>P1 · A2 vs B3</span><span class="text-dc-text">&rarr; QF3</span></div><div class="flex justify-between"><span>P2 · B2 vs A3</span><span class="text-dc-text">&rarr; QF4</span></div><div class="flex justify-between"><span>P3 · C2 vs D3</span><span class="text-dc-text">&rarr; QF1</span></div><div class="flex justify-between"><span>P4 · D2 vs C3</span><span class="text-dc-text">&rarr; QF2</span></div></div></div>'
+            + '<div class="toc-sched-card"><div class="toc-sched-card-top"><span class="toc-sched-pill toc-sched-pill--accent">Quarter-Finals (QF1–QF4)</span><span class="text-xs tabular-nums text-dc-text">1st Direct + Winners</span></div>'
+            + '<div class="space-y-1.5 text-[13px] font-semibold"><div class="flex justify-between"><span>QF1 · A1 vs Winner P3</span><span class="text-dc-text">&rarr; SF1</span></div><div class="flex justify-between"><span>QF2 · B1 vs Winner P4</span><span class="text-dc-text">&rarr; SF1</span></div><div class="flex justify-between"><span>QF3 · C1 vs Winner P1</span><span class="text-dc-text">&rarr; SF2</span></div><div class="flex justify-between"><span>QF4 · D1 vs Winner P2</span><span class="text-dc-text">&rarr; SF2</span></div></div></div>'
             + '</div></div>';
         } else if (seedPairs.length > 0) {
-          pairsHtml = '<div class="max-w-md w-full"><p class="text-[10px] font-mono text-dc-text uppercase tracking-widest mb-3">Projected Seeding (Cross-Match)</p><div class="grid grid-cols-2 gap-2">'
+          pairsHtml = '<div class="max-w-md w-full"><p class="text-xs tabular-nums text-dc-text mb-3">Projected Seeding (Cross-Match)</p><div class="grid grid-cols-2 gap-2">'
             + seedPairs.map(function(p) {
-              return '<div class="toc-sched-card py-2 px-3 flex-row items-center justify-between text-xs font-semibold">'
+              return '<div class="toc-sched-card py-2 px-3 flex-row items-center justify-between text-[13px] font-semibold">'
                 + '<span>' + p.p1Label + '</span>'
-                + '<span class="text-dc-text text-[10px] mx-1">vs</span>'
+                + '<span class="text-dc-text text-xs mx-1">vs</span>'
                 + '<span>' + p.p2Label + '</span></div>';
             }).join('') + '</div></div>';
         }
 
         container.innerHTML = '<div class="flex flex-col items-center justify-center py-12 text-center">'
-          + '<div class="w-14 h-14 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center mb-4">'
-          + '<i data-lucide="clock" class="w-7 h-7 text-amber-400"></i></div>'
-          + '<h3 class="text-lg font-bold mb-2">Playoff Bracket Pending</h3>'
-          + '<p class="text-sm text-dc-text max-w-md mb-5">Finish Group Stage matches and confirm standings to advance the top <strong class="font-bold">' + totalAdv + '</strong> ' + ((window.TOC_CONFIG || {}).isSolo ? 'players' : 'teams') + ' into ' + (poCg ? 'Playoffs &amp; Quarter-Finals.' : 'the playoff bracket.') + '</p>'
+          + '<div class="w-14 h-14 rounded-xl bg-dc-warningBg border border-dc-warning/30 flex items-center justify-center mb-4">'
+          + '<i data-lucide="clock" class="w-7 h-7 text-dc-warning"></i></div>'
+          + '<h3 class="text-lg font-semibold mb-2">Playoff Bracket Pending</h3>'
+          + '<p class="text-sm text-dc-text max-w-md mb-5">Finish Group Stage matches and confirm standings to advance the top <strong class="font-semibold">' + totalAdv + '</strong> ' + ((window.TOC_CONFIG || {}).isSolo ? 'players' : 'teams') + ' into ' + (poCg ? 'Playoffs &amp; Quarter-Finals.' : 'the playoff bracket.') + '</p>'
           + pairsHtml
-          + '<button type="button" data-click="TOC.brackets.switchSubTab" data-click-args="[&quot;groups&quot;]" class="mt-6 toc-sched-btn toc-sched-btn--accent px-4 py-2 text-xs">'
+          + '<button type="button" data-click="TOC.brackets.switchSubTab" data-click-args="[&quot;groups&quot;]" class="tc-btn mt-6 toc-sched-btn toc-sched-btn--accent">'
           + '<i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> Back to Group Stage</button></div>';
       } else if (isGroupPlayoff && hasGroups && groupsFinalized) {
         container.innerHTML = '<div class="flex flex-col items-center justify-center py-16 text-center">'
-          + '<div class="w-16 h-16 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center mb-5">'
-          + '<i data-lucide="zap" class="w-8 h-8 text-emerald-400"></i></div>'
-          + '<h3 class="text-lg font-bold mb-2">Group Stage Complete</h3>'
+          + '<div class="w-16 h-16 rounded-xl bg-dc-successBg border border-dc-success/30 flex items-center justify-center mb-5">'
+          + '<i data-lucide="zap" class="w-8 h-8 text-dc-success"></i></div>'
+          + '<h3 class="text-lg font-semibold mb-2">Group Stage Complete</h3>'
           + '<p class="text-sm text-dc-text max-w-md mb-6">All groups finalized. Generate the knockout bracket directly from confirmed group standings.</p>'
-          + '<button data-click="TOC.brackets.generatePlayoffs" class="px-6 py-3 bg-theme text-dc-bg text-xs font-black uppercase tracking-widest rounded-xl hover:opacity-90 transition-opacity shadow-lg">'
+          + '<button data-click="TOC.brackets.generatePlayoffs" class="tc-btn tc-btn-primary">'
           + '<i data-lucide="trophy" class="w-4 h-4 inline mr-2"></i>Generate Playoffs</button></div>';
       } else {
         container.innerHTML = '<div class="flex flex-col items-center justify-center py-16 text-center">'
-          + '<div class="w-16 h-16 rounded-2xl bg-dc-panel border border-dc-border flex items-center justify-center mb-5">'
-          + '<i data-lucide="git-branch" class="w-8 h-8 text-dc-text/40"></i></div>'
-          + '<h3 class="text-lg font-bold mb-2">No Bracket Generated</h3>'
+          + '<div class="w-16 h-16 rounded-xl bg-dc-panel border border-dc-border flex items-center justify-center mb-5">'
+          + '<i data-lucide="git-branch" class="w-8 h-8 text-dc-text"></i></div>'
+          + '<h3 class="text-lg font-semibold mb-2">No Bracket Generated</h3>'
           + '<p class="text-sm text-dc-text max-w-sm mb-6">Click <strong>Generate</strong> above to create the bracket from current registrations.</p></div>';
       }
       iconsRefresh();
@@ -875,7 +875,7 @@
       if (statEl) {
         // "Draft" while matches are being played read as if nothing was live.
         statEl.textContent = b.is_finalized ? 'Published' : b.has_matches ? 'In play' : 'Draft';
-        statEl.className = b.is_finalized || b.has_matches ? 'font-bold text-emerald-400' : 'font-bold text-amber-400';
+        statEl.className = b.is_finalized || b.has_matches ? 'font-semibold text-dc-success' : 'font-semibold text-dc-warning';
       }
     }
 
@@ -924,30 +924,30 @@
       var winnersNodes = nodes.filter(function(n) { return n.bracket_type !== 'losers'; });
       var losersNodes  = nodes.filter(function(n) { return n.bracket_type === 'losers'; });
       // Bridge annotation: LB Finals winner advances to GF slot 2
-      var bridgeHtml = '<div class="flex items-center justify-center gap-3 py-3 px-5 border-y border-dc-border/20 bg-gradient-to-r from-transparent via-amber-500/[0.04] to-transparent">'
-        + '<div class="h-px flex-1 bg-gradient-to-r from-transparent to-amber-500/30"></div>'
-        + '<div class="flex items-center gap-2 text-[9px] font-bold text-amber-400/70 uppercase tracking-widest">'
+      var bridgeHtml = '<div class="flex items-center justify-center gap-3 py-3 px-5 border-y border-dc-border">'
+        + '<div class="h-px flex-1"></div>'
+        + '<div class="flex items-center gap-2 text-xs font-medium text-dc-warning">'
         + '<i data-lucide="arrow-up" class="w-3 h-3"></i>'
         + 'LB Finals Winner → Grand Finals Slot 2'
         + '</div>'
-        + '<div class="h-px flex-1 bg-gradient-to-l from-transparent to-amber-500/30"></div>'
+        + '<div class="h-px flex-1"></div>'
         + '</div>';
-      container.innerHTML = '<div class="glass-box rounded-xl overflow-hidden">'
-        + '<div class="p-4 border-b border-dc-border/30">'
-        + '<div class="flex items-center gap-2 mb-3"><div class="w-2.5 h-2.5 rounded-full bg-emerald-400"></div>'
-        + '<h3 class="text-xs font-bold text-white uppercase tracking-widest">Winners Bracket</h3></div>'
+      container.innerHTML = '<div class="tc-card rounded-xl overflow-hidden">'
+        + '<div class="p-4 border-b border-dc-border">'
+        + '<div class="flex items-center gap-2 mb-3"><div class="w-2.5 h-2.5 rounded-full bg-dc-success"></div>'
+        + '<h3 class="text-[13px] font-medium text-dc-textBright">Winners Bracket</h3></div>'
         + '<div class="overflow-x-auto">' + buildBracketGrid(winnersNodes, 'winners') + '</div></div>'
         + bridgeHtml
         + '<div class="p-4"><div class="flex items-center gap-2 mb-3">'
-        + '<div class="w-2.5 h-2.5 rounded-full bg-red-400"></div>'
-        + '<h3 class="text-xs font-bold text-white uppercase tracking-widest">Losers Bracket</h3></div>'
+        + '<div class="w-2.5 h-2.5 rounded-full bg-dc-danger"></div>'
+        + '<h3 class="text-[13px] font-medium text-dc-textBright">Losers Bracket</h3></div>'
         + '<div class="overflow-x-auto">' + buildBracketGrid(losersNodes, 'losers') + '</div></div></div>';
       requestAnimationFrame(function() {
         drawBracketConnectors('bracket-grid-winners');
         drawBracketConnectors('bracket-grid-losers');
       });
     } else {
-      container.innerHTML = '<div class="glass-box rounded-xl overflow-hidden">'
+      container.innerHTML = '<div class="tc-card rounded-xl overflow-hidden">'
         + '<div class="p-4 overflow-x-auto">' + buildBracketGrid(nodes, 'main') + '</div></div>';
       requestAnimationFrame(function() { drawBracketConnectors('bracket-grid-main'); });
     }
@@ -984,7 +984,7 @@
   async function renderBRLobbiesView(container) {
     if (!container) return;
     container.innerHTML = '<div class="flex items-center justify-center py-16">'
-      + '<div class="text-xs font-mono text-dc-text/50">Loading lobby sessions…</div></div>';
+      + '<div class="text-[13px] tabular-nums text-dc-text">Loading lobby sessions…</div></div>';
 
     var matchesResp, standingsResp;
     try {
@@ -994,7 +994,7 @@
       ]);
       matchesResp = pair[0]; standingsResp = pair[1];
     } catch (e) {
-      container.innerHTML = '<div class="py-16 text-center text-dc-danger text-xs">'
+      container.innerHTML = '<div class="py-16 text-center text-dc-danger text-[13px]">'
         + 'Failed to load lobby sessions: ' + _brEscape(parseError(e)) + '</div>';
       return;
     }
@@ -1032,16 +1032,16 @@
     // Empty state — no lobby sessions generated yet.
     if (!sessions.length) {
       container.innerHTML = '<div class="flex flex-col items-center justify-center py-16 text-center">'
-        + '<div class="w-16 h-16 rounded-2xl bg-theme/10 border border-theme/20 flex items-center justify-center mb-5">'
-        + '<i data-lucide="crosshair" class="w-8 h-8 text-theme/60"></i></div>'
-        + '<h3 class="text-lg font-bold text-white mb-2">No Lobby Sessions Yet</h3>'
-        + '<p class="text-sm text-dc-text max-w-md mb-6">Click <strong class="text-white">Generate</strong> above to create lobby sessions from your saved Battle Royale settings.</p></div>';
+        + '<div class="w-16 h-16 rounded-xl bg-theme-muted border border-theme/40 flex items-center justify-center mb-5">'
+        + '<i data-lucide="crosshair" class="w-8 h-8 text-theme"></i></div>'
+        + '<h3 class="text-lg font-semibold text-dc-textBright mb-2">No Lobby Sessions Yet</h3>'
+        + '<p class="text-sm text-dc-text max-w-md mb-6">Click <strong class="text-dc-textBright">Generate</strong> above to create lobby sessions from your saved Battle Royale settings.</p></div>';
       iconsRefresh();
       return;
     }
 
     if (!participants.length) {
-      container.innerHTML = '<div class="py-16 text-center text-dc-warning text-xs">'
+      container.innerHTML = '<div class="py-16 text-center text-dc-warning text-[13px]">'
         + 'Lobby sessions exist but the leaderboard has no participants yet. '
         + 'Reset and re-generate to seed the leaderboard.</div>';
       return;
@@ -1059,10 +1059,10 @@
 
     var headerHtml = '<div class="flex items-center justify-between mb-5">'
       + '<div>'
-      + '<h3 class="text-sm font-black text-white uppercase tracking-widest">Lobby Sessions — Score Entry</h3>'
-      + '<p class="text-[10px] text-dc-text font-mono mt-0.5">'
+      + '<h3 class="text-sm font-semibold text-dc-textBright">Lobby Sessions — Score Entry</h3>'
+      + '<p class="text-xs text-dc-text tabular-nums mt-0.5">'
       + sessions.length + ' session(s) · ' + participants.length + ' participant(s)'
-      + (screenshotRequired ? ' · <span class="text-amber-400">screenshot required</span>' : '')
+      + (screenshotRequired ? ' · <span class="text-dc-warning">screenshot required</span>' : '')
       + '</p>'
       + '</div>'
       + '</div>';
@@ -1095,50 +1095,50 @@
     }
 
     var stateBadge = isCompleted
-      ? '<span class="inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-widest px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"><i data-lucide="check-circle-2" class="w-3 h-3"></i>Completed</span>'
-      : '<span class="inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-widest px-2 py-0.5 rounded bg-dc-panel border border-dc-border text-dc-text">Pending</span>';
+      ? '<span class="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded bg-dc-successBg text-dc-success border border-dc-success/30"><i data-lucide="check-circle-2" class="w-3 h-3"></i>Completed</span>'
+      : '<span class="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded bg-dc-panel border border-dc-border text-dc-text">Pending</span>';
 
     var rowsHtml = participants.map(function (p) {
       var ex = existing[p.id] || {};
       var place = ex.placement != null ? ex.placement : '';
       var kills = ex.kills     != null ? ex.kills     : '';
-      return '<tr class="border-b border-dc-border/20 last:border-b-0">'
-        + '<td class="px-3 py-2 text-xs text-white">' + _brEscape(p.label) + '</td>'
-        + '<td class="px-2 py-2 w-24"><input type="number" min="1" max="100" value="' + _brEscape(place) + '" data-br-pid="' + p.id + '" data-br-field="placement" class="w-full bg-dc-bg border border-dc-border rounded px-2 py-1 text-white text-xs text-center focus:border-theme outline-none" placeholder="—"></td>'
-        + '<td class="px-2 py-2 w-24"><input type="number" min="0" max="100" value="' + _brEscape(kills) + '" data-br-pid="' + p.id + '" data-br-field="kills" class="w-full bg-dc-bg border border-dc-border rounded px-2 py-1 text-white text-xs text-center focus:border-theme outline-none" placeholder="0"></td>'
+      return '<tr class="border-b border-dc-border last:border-b-0">'
+        + '<td class="px-3 py-2 text-[13px] text-dc-textBright">' + _brEscape(p.label) + '</td>'
+        + '<td class="px-2 py-2 w-24"><input type="number" min="1" max="100" value="' + _brEscape(place) + '" data-br-pid="' + p.id + '" data-br-field="placement" class="tc-input w-full text-center" placeholder="—"></td>'
+        + '<td class="px-2 py-2 w-24"><input type="number" min="0" max="100" value="' + _brEscape(kills) + '" data-br-pid="' + p.id + '" data-br-field="kills" class="tc-input w-full text-center" placeholder="0"></td>'
         + '</tr>';
     }).join('');
 
-    return '<div class="glass-box rounded-xl border border-dc-border" data-br-card="' + m.id + '">'
+    return '<div class="tc-card rounded-xl border border-dc-border" data-br-card="' + m.id + '">'
       // Header
-      + '<div class="flex items-center justify-between p-4 border-b border-dc-border/40 bg-dc-panel/30">'
+      + '<div class="flex items-center justify-between p-4 border-b border-dc-border bg-dc-panel">'
       + '<div class="flex items-center gap-3">'
-      + '<div class="w-10 h-10 rounded-lg bg-theme/10 border border-theme/20 flex items-center justify-center">'
+      + '<div class="w-10 h-10 rounded-lg bg-theme-muted border border-theme/40 flex items-center justify-center">'
       + '<i data-lucide="crosshair" class="w-5 h-5 text-theme"></i></div>'
       + '<div>'
-      + '<div class="text-sm font-black text-white">Session #' + _brEscape(sn) + '</div>'
-      + '<div class="text-[10px] font-mono text-dc-text uppercase tracking-widest">Match ID ' + m.id + (map ? ' · ' + _brEscape(map) : '') + '</div>'
+      + '<div class="text-sm font-semibold text-dc-textBright">Session #' + _brEscape(sn) + '</div>'
+      + '<div class="text-xs tabular-nums text-dc-text">Match ID ' + m.id + (map ? ' · ' + _brEscape(map) : '') + '</div>'
       + '</div></div>'
       + stateBadge
       + '</div>'
       // AI extract row
-      + '<div class="p-4 border-b border-dc-border/40 bg-dc-bg/40">'
+      + '<div class="p-4 border-b border-dc-border bg-dc-panel">'
       + '<div class="flex items-center gap-3 flex-wrap">'
-      + '<label class="flex-1 min-w-[260px] cursor-pointer flex items-center gap-2 px-3 py-2 bg-dc-bg border border-dashed border-dc-border rounded-lg hover:border-theme/40 transition-colors">'
+      + '<label class="flex-1 min-w-[260px] cursor-pointer flex items-center gap-2 px-3 py-2 bg-dc-panel border border-dashed border-dc-border rounded-lg hover:border-theme/40 transition-colors">'
       + '<i data-lucide="image" class="w-4 h-4 text-dc-text"></i>'
-      + '<span class="text-xs text-dc-text" data-br-filename-for="' + m.id + '">Choose result screenshot…</span>'
+      + '<span class="text-[13px] text-dc-text" data-br-filename-for="' + m.id + '">Choose result screenshot…</span>'
       + '<input type="file" accept="image/png,image/jpeg,image/webp" class="hidden" data-br-file="' + m.id + '" data-change="TOC.brackets.onBRFilePicked" data-change-args=\'[' + m.id + ']\'>'
       + '</label>'
-      + '<button type="button" data-click="TOC.brackets.extractBRSessionAI" data-click-args=\'[' + m.id + ']\' class="px-3 py-2 bg-purple-500/15 border border-purple-500/30 text-purple-300 text-[10px] font-bold uppercase tracking-widest rounded-lg hover:bg-purple-500/25 transition-colors flex items-center gap-1.5" data-br-extract-btn="' + m.id + '">'
+      + '<button type="button" data-click="TOC.brackets.extractBRSessionAI" data-click-args=\'[' + m.id + ']\' class="tc-btn" data-br-extract-btn="' + m.id + '">'
       + '<i data-lucide="sparkles" class="w-3.5 h-3.5"></i><span>Scoreboard Scan</span></button>'
-      + '<input type="text" placeholder="Map name (e.g. Erangel)" value="' + _brEscape(map) + '" data-br-mapname="' + m.id + '" class="w-44 bg-dc-bg border border-dc-border rounded-lg px-3 py-2 text-white text-xs focus:border-theme outline-none">'
+      + '<input type="text" placeholder="Map name (e.g. Erangel)" value="' + _brEscape(map) + '" data-br-mapname="' + m.id + '" class="tc-input w-44">'
       + '</div>'
-      + '<p class="text-[10px] text-dc-text mt-2">Upload an end-of-match screenshot. The system reads placements + kills; you review and edit before submitting.</p>'
+      + '<p class="text-xs text-dc-text mt-2">Upload an end-of-match screenshot. The system reads placements + kills; you review and edit before submitting.</p>'
       + '</div>'
       // Score grid
       + '<div class="overflow-x-auto">'
-      + '<table class="w-full text-xs">'
-      + '<thead class="bg-dc-panel/50"><tr class="text-[9px] font-bold text-dc-text uppercase tracking-widest">'
+      + '<table class="w-full text-[13px]">'
+      + '<thead class="bg-dc-panel"><tr class="text-xs font-medium text-dc-text">'
       + '<th class="px-3 py-2 text-left">Participant</th>'
       + '<th class="px-2 py-2 text-center w-24">Placement</th>'
       + '<th class="px-2 py-2 text-center w-24">Kills</th>'
@@ -1146,8 +1146,8 @@
       + '<tbody>' + rowsHtml + '</tbody></table>'
       + '</div>'
       // Submit row
-      + '<div class="flex items-center justify-end gap-2 p-3 border-t border-dc-border/40 bg-dc-panel/20">'
-      + '<button type="button" data-click="TOC.brackets.submitBRSession" data-busy-label="Saving…" data-click-args=\'[' + m.id + ']\' data-cap-require="manage_brackets" class="px-4 py-2 bg-theme text-dc-bg text-[10px] font-black uppercase tracking-widest rounded-lg hover:opacity-90 transition-opacity flex items-center gap-1.5" data-br-submit-btn="' + m.id + '">'
+      + '<div class="flex items-center justify-end gap-2 p-3 border-t border-dc-border bg-dc-panel">'
+      + '<button type="button" data-click="TOC.brackets.submitBRSession" data-busy-label="Saving…" data-click-args=\'[' + m.id + ']\' data-cap-require="manage_brackets" class="tc-btn tc-btn-primary" data-br-submit-btn="' + m.id + '">'
       + '<i data-lucide="send" class="w-3.5 h-3.5"></i><span>' + (isCompleted ? 'Re-submit' : 'Submit') + '</span></button>'
       + '</div>'
       + '</div>';
@@ -1309,7 +1309,7 @@
             : isLbGrid ? 'LB Round ' + parseInt(rn)
             : 'Round ' + parseInt(rn);
           return '<div class="bracket-round" data-round="' + rn + '">'
-            + '<div class="text-[9px] font-bold text-dc-text/50 uppercase tracking-widest text-center mb-3 pb-2 border-b border-dc-border/20 mx-2">' + roundLabel + '</div>'
+            + '<div class="text-xs font-medium text-dc-text text-center mb-3 pb-2 border-b border-dc-border mx-2">' + roundLabel + '</div>'
             + roundNodes.map(function(n, mi) { return renderMatchCard(n, idx, mi); }).join('')
             + '</div>';
         }).join('')
@@ -1328,7 +1328,7 @@
 
     // Live pulse indicator
     var liveDot = state === 'live'
-      ? '<span class="absolute top-1 right-1 flex h-2 w-2"><span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span><span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span></span>'
+      ? '<span class="absolute top-1 right-1 flex h-2 w-2"><span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-dc-success opacity-75"></span><span class="relative inline-flex rounded-full h-2 w-2 bg-dc-success"></span></span>'
       : '';
 
     var defaultLogo = '/static/img/teams/default-logo.svg';
@@ -1342,13 +1342,13 @@
     function teamAvatar(logo, name, hasId) {
       if (!isTeam || !hasId) return '';
       if (logo) {
-        return '<img src="' + logo + '" alt="" class="w-5 h-5 rounded-full object-cover border border-dc-border/30 flex-shrink-0"'
+        return '<img src="' + logo + '" alt="" class="w-5 h-5 rounded-full object-cover border border-dc-border flex-shrink-0"'
           + ' data-fallback="hide-show-next">'
-          + '<div class="w-5 h-5 rounded-full bg-theme-surface border border-theme-border items-center justify-center flex-shrink-0" style="display:none">'
-          + '<span class="text-[8px] font-bold text-theme">' + (name || '?')[0].toUpperCase() + '</span></div>';
+          + '<div class="w-5 h-5 rounded-full bg-theme-muted border border-theme/40 items-center justify-center flex-shrink-0" style="display:none">'
+          + '<span class="text-xs font-semibold text-theme">' + (name || '?')[0].toUpperCase() + '</span></div>';
       }
-      return '<div class="w-5 h-5 rounded-full bg-theme-surface border border-theme-border flex items-center justify-center flex-shrink-0">'
-        + '<span class="text-[8px] font-bold text-theme">' + (name || '?')[0].toUpperCase() + '</span></div>';
+      return '<div class="w-5 h-5 rounded-full bg-theme-muted border border-theme/40 flex items-center justify-center flex-shrink-0">'
+        + '<span class="text-xs font-semibold text-theme">' + (name || '?')[0].toUpperCase() + '</span></div>';
     }
     var p1LogoHtml = teamAvatar(p1Logo, p1Name, node.participant1_id);
     var p2LogoHtml = teamAvatar(p2Logo, p2Name, node.participant2_id);
@@ -1370,14 +1370,14 @@
     var showSeries = bestOf > 1 && gameScores.length > 0;
     var p1Score = showSeries ? p1Wins : (m && m.participant1_score != null ? m.participant1_score : '\u2014');
     var p2Score = showSeries ? p2Wins : (m && m.participant2_score != null ? m.participant2_score : '\u2014');
-    var boTag = bestOf > 1 ? '<span class="text-[8px] font-mono text-dc-text/40 ml-1">BO' + bestOf + '</span>' : '';
+    var boTag = bestOf > 1 ? '<span class="text-xs tabular-nums text-dc-text ml-1">BO' + bestOf + '</span>' : '';
 
     // GF / GFR visual treatment
     var isGf  = !!node.is_gf;
     var isGfr = !!node.is_gf_reset;
     // GFR nodes have is_bye=true from backend but are conditional matches, not byes
     var byeClass    = (isBye && !isGfr) ? 'bracket-bye-card opacity-40' : '';
-    var extraBorder = isGfr ? 'border-amber-500/40' : isGf ? 'border-amber-400/50' : '';
+    var extraBorder = isGfr ? 'border-dc-warning/30' : isGf ? 'border-dc-warning/30' : '';
     // For GFR/GF show TBD with contextual labels (not 'BYE').
     // GF slot 2 is always the LB winner.  GF slot 1 is the WB winner.
     if (isGf) {
@@ -1388,22 +1388,22 @@
       p1Name = esc(node.participant1_name || 'TBD');
       p2Name = esc(node.participant2_name || 'TBD');
     }
-    var gfBanner  = isGf  ? '<div class="text-[8px] font-bold text-amber-400 uppercase tracking-widest text-center py-1 bg-amber-500/5 border-b border-amber-500/20">\uD83D\uDC51 Grand Finals</div>' : '';
-    var gfrBanner = isGfr ? '<div class="text-[8px] font-bold text-amber-300/80 uppercase tracking-widest text-center py-1 bg-amber-500/[0.04] border-b border-amber-500/20">\u26A1 GF Reset \u00B7 If Needed</div>' : '';
+    var gfBanner  = isGf  ? '<div class="text-xs font-medium text-dc-warning text-center py-1 bg-dc-warningBg border-b border-dc-warning/30">\uD83D\uDC51 Grand Finals</div>' : '';
+    var gfrBanner = isGfr ? '<div class="text-xs font-medium text-dc-warning text-center py-1 bg-dc-warningBg border-b border-dc-warning/30">\u26A1 GF Reset \u00B7 If Needed</div>' : '';
 
-    return '<div class="bracket-match-card relative bg-dc-bg border ' + sc + ' ' + extraBorder + ' rounded-lg overflow-hidden hover:border-dc-borderLight mx-2 my-1 cursor-pointer transition-colors ' + byeClass + '"'
+    return '<div class="bracket-match-card relative bg-dc-panel border rounded-lg overflow-hidden hover:border-dc-border mx-2 my-1 cursor-pointer transition-colors ' + sc + ' ' + extraBorder + ' ' + byeClass + '"'
       + ' data-node-id="' + nodeId + '" data-round="' + roundIdx + '" data-match="' + matchIdx + '"'
       + ' data-node="' + nodeJsonAttr + '">'
       + liveDot
       + gfBanner + gfrBanner
-      + '<div class="flex items-center justify-between px-3 py-2 border-b border-dc-border/30 ' + (p1Win ? 'bg-emerald-500/[0.06]' : '') + '">'
+      + '<div class="flex items-center justify-between px-3 py-2 border-b border-dc-border ' + (p1Win ? 'bg-dc-successBg' : '') + '">'
       + '<div class="flex items-center gap-2 min-w-0 flex-1">' + p1LogoHtml
-      + '<span class="text-xs ' + (p1Win ? 'text-white font-bold' : 'text-white/70') + ' truncate max-w-[120px]">' + p1Name + '</span></div>'
-      + '<span class="text-xs font-mono font-bold ' + (p1Win ? 'text-emerald-400' : 'text-dc-text/50') + '">' + p1Score + boTag + '</span></div>'
-      + '<div class="flex items-center justify-between px-3 py-2 ' + (p2Win ? 'bg-emerald-500/[0.06]' : '') + '">'
+      + '<span class="text-[13px] truncate max-w-[120px] ' + (p1Win ? 'text-dc-textBright font-semibold' : 'text-dc-textBright') + '">' + p1Name + '</span></div>'
+      + '<span class="text-[13px] tabular-nums font-semibold ' + (p1Win ? 'text-dc-success' : 'text-dc-text') + '">' + p1Score + boTag + '</span></div>'
+      + '<div class="flex items-center justify-between px-3 py-2 ' + (p2Win ? 'bg-dc-successBg' : '') + '">'
       + '<div class="flex items-center gap-2 min-w-0 flex-1">' + p2LogoHtml
-      + '<span class="text-xs ' + (p2Win ? 'text-white font-bold' : 'text-white/70') + ' truncate max-w-[120px]">' + p2Name + '</span></div>'
-      + '<span class="text-xs font-mono font-bold ' + (p2Win ? 'text-emerald-400' : 'text-dc-text/50') + '">' + p2Score + '</span></div></div>';
+      + '<span class="text-[13px] truncate max-w-[120px] ' + (p2Win ? 'text-dc-textBright font-semibold' : 'text-dc-textBright') + '">' + p2Name + '</span></div>'
+      + '<span class="text-[13px] tabular-nums font-semibold ' + (p2Win ? 'text-dc-success' : 'text-dc-text') + '">' + p2Score + '</span></div></div>';
   }
 
   /* --- SVG bracket connector lines --------------------------- */
@@ -1489,20 +1489,20 @@
       var logoHtml = '';
       if (isTeam) {
         if (p.logo) {
-          logoHtml = '<img src="' + p.logo + '" alt="" class="w-6 h-6 rounded-full object-cover border border-dc-border/30 flex-shrink-0"'
+          logoHtml = '<img src="' + p.logo + '" alt="" class="w-6 h-6 rounded-full object-cover border border-dc-border flex-shrink-0"'
             + ' data-fallback="hide-show-next">'
-            + '<div class="w-6 h-6 rounded-full bg-theme-surface border border-theme-border items-center justify-center flex-shrink-0" style="display:none">'
-            + '<span class="text-[9px] font-bold text-theme">' + esc((p.name || '?')[0].toUpperCase()) + '</span></div>';
+            + '<div class="w-6 h-6 rounded-full bg-theme-muted border border-theme/40 items-center justify-center flex-shrink-0" style="display:none">'
+            + '<span class="text-xs font-semibold text-theme">' + esc((p.name || '?')[0].toUpperCase()) + '</span></div>';
         } else {
-          logoHtml = '<div class="w-6 h-6 rounded-full bg-theme-surface border border-theme-border flex items-center justify-center flex-shrink-0">'
-            + '<span class="text-[9px] font-bold text-theme">' + esc((p.name || '?')[0].toUpperCase()) + '</span></div>';
+          logoHtml = '<div class="w-6 h-6 rounded-full bg-theme-muted border border-theme/40 flex items-center justify-center flex-shrink-0">'
+            + '<span class="text-xs font-semibold text-theme">' + esc((p.name || '?')[0].toUpperCase()) + '</span></div>';
         }
       }
-      return '<div class="flex items-center gap-3 bg-dc-bg border border-dc-border rounded-lg px-3 py-2 hover:border-dc-borderLight transition-colors cursor-move" data-reg-id="' + p.id + '" draggable="true">'
-        + '<span class="w-6 h-6 rounded bg-dc-panel border border-dc-border flex items-center justify-center text-[10px] font-mono font-bold text-theme">' + (i + 1) + '</span>'
+      return '<div class="flex items-center gap-3 bg-dc-panel border border-dc-border rounded-lg px-3 py-2 hover:border-dc-border transition-colors cursor-move" data-reg-id="' + p.id + '" draggable="true">'
+        + '<span class="w-6 h-6 rounded bg-dc-panel border border-dc-border flex items-center justify-center text-xs tabular-nums font-semibold text-theme">' + (i + 1) + '</span>'
         + logoHtml
-        + '<span class="text-xs text-dc-textBright font-semibold flex-1">' + esc(p.name || 'Unknown') + '</span>'
-        + '<i data-lucide="grip-vertical" class="w-3 h-3 text-dc-text/20"></i></div>';
+        + '<span class="text-[13px] text-dc-textBright font-semibold flex-1">' + esc(p.name || 'Unknown') + '</span>'
+        + '<i data-lucide="grip-vertical" class="w-3 h-3 text-dc-text"></i></div>';
     }).join('');
 
     // Drag-and-drop
@@ -1753,47 +1753,47 @@
     const html = `
       <div class="p-6 space-y-5">
         <div class="flex items-center gap-3">
-          <div class="w-10 h-10 rounded-xl bg-theme/10 border border-theme/20 flex items-center justify-center">
+          <div class="w-10 h-10 rounded-xl bg-theme-muted border border-theme/40 flex items-center justify-center">
             <i data-lucide="share-2" class="w-5 h-5 text-theme"></i>
           </div>
           <div>
-            <h3 class="font-display font-black text-lg text-white">Share Bracket</h3>
-            <p class="text-[10px] text-dc-text font-mono">Public link & embed code — no login required</p>
+            <h3 class="font-semibold text-lg text-dc-textBright">Share Bracket</h3>
+            <p class="text-xs text-dc-text tabular-nums">Public link & embed code — no login required</p>
           </div>
         </div>
 
         <div class="space-y-4">
           <div class="space-y-2">
-            <label class="text-[10px] font-bold text-dc-text uppercase tracking-widest">Public Bracket Link</label>
+            <label class="text-xs font-medium text-dc-text">Public Bracket Link</label>
             <div class="flex gap-2">
               <input type="text" value="${publicUrl}" readonly
-                class="flex-1 bg-dc-base border border-dc-border rounded-lg px-3 py-2 text-xs font-mono text-dc-textBright outline-none focus:border-theme/50"
+                class="tc-input flex-1"
                 data-click="this.select">
               <button data-click-copy="${publicUrl}"
-                class="px-4 py-2 bg-theme text-dc-bg text-xs font-bold rounded-lg hover:opacity-90 transition-opacity flex items-center gap-1.5">
+                class="tc-btn tc-btn-primary">
                 <i data-lucide="copy" class="w-3.5 h-3.5"></i> Copy
               </button>
               <a href="${publicUrl}" target="_blank"
-                class="px-4 py-2 bg-dc-panel border border-dc-border text-dc-textBright text-xs font-bold rounded-lg hover:bg-white/5 transition-colors flex items-center gap-1.5">
+                class="tc-btn">
                 <i data-lucide="external-link" class="w-3.5 h-3.5"></i> Open
               </a>
             </div>
           </div>
 
           <div class="space-y-2">
-            <label class="text-[10px] font-bold text-dc-text uppercase tracking-widest">Embed Code (iframe)</label>
+            <label class="text-xs font-medium text-dc-text">Embed Code (iframe)</label>
             <div class="flex gap-2">
               <textarea id="bracket-share-embed" readonly rows="3"
-                class="flex-1 bg-dc-base border border-dc-border rounded-lg px-3 py-2 text-xs font-mono text-dc-text outline-none focus:border-theme/50 resize-none"
+                class="tc-input flex-1 resize-none"
                 data-click="this.select">${embedCode}</textarea>
               <button data-click="__copySelector" data-click-args="[&quot;#bracket-share-embed&quot;]"
-                class="px-4 py-2 bg-dc-panel border border-dc-border text-dc-textBright text-xs font-bold rounded-lg hover:bg-white/5 transition-colors flex items-center gap-1.5 self-start">
+                class="tc-btn self-start">
                 <i data-lucide="copy" class="w-3.5 h-3.5"></i> Copy
               </button>
             </div>
           </div>
 
-          <div class="bg-dc-panel/50 border border-dc-border/50 rounded-xl p-4 text-xs text-dc-text">
+          <div class="bg-dc-panel border border-dc-border rounded-xl p-4 text-[13px] text-dc-text">
             <i data-lucide="info" class="w-3.5 h-3.5 inline-block text-dc-info mr-1 align-[-3px]"></i>
             The public bracket view is accessible to everyone without login.
             It shows the bracket in read-only mode with live match results.
@@ -1801,7 +1801,7 @@
         </div>
 
         <div class="flex justify-end">
-          <button data-click="TOC.brackets.closeOverlay" data-click-args="[&quot;bracket-share-overlay&quot;]" class="px-4 py-2 bg-dc-panel border border-dc-border text-dc-text text-xs font-bold rounded-lg hover:bg-white/5 transition-colors">
+          <button data-click="TOC.brackets.closeOverlay" data-click-args="[&quot;bracket-share-overlay&quot;]" class="tc-btn">
             Close
           </button>
         </div>
@@ -1820,16 +1820,16 @@
     return (group.unresolved_ties || []).map(function (tie, tieIndex) {
       var options = tie.map(function (_, i) { return '<option value="' + (i + 1) + '">' + (i + 1) + '</option>'; }).join('');
       var rows = tie.map(function (p) {
-        return '<label class="flex items-center justify-between gap-3 py-1 text-xs text-dc-textBright"><span class="truncate">' + escapeTieText(p.name) + '</span>'
-          + '<select data-tie-player="' + p.participant_id + '" class="bg-dc-bg border border-dc-border rounded-md px-2 py-2 text-white text-xs"><option value="">Place</option>' + options + '</select></label>';
+        return '<label class="flex items-center justify-between gap-3 py-1 text-[13px] text-dc-textBright"><span class="truncate">' + escapeTieText(p.name) + '</span>'
+          + '<select data-tie-player="' + p.participant_id + '" class="tc-input"><option value="">Place</option>' + options + '</select></label>';
       }).join('');
       var key = group.id + '-' + tieIndex;
-      return '<div class="border-t border-amber-500/30 bg-amber-500/5 px-4 py-3" data-tie="' + key + '">'
-        + '<p class="text-xs font-bold text-amber-300">Tie to resolve before the playoffs</p>'
-        + '<p class="text-[11px] text-dc-text mt-1 mb-2">Level on points, goal difference, goals scored and head-to-head. Play a deciding match or apply your published rule, then record the order (1 = higher).</p>'
+      return '<div class="border-t border-dc-warning/30 bg-dc-warningBg px-4 py-3" data-tie="' + key + '">'
+        + '<p class="text-[13px] font-semibold text-dc-warning">Tie to resolve before the playoffs</p>'
+        + '<p class="text-xs text-dc-text mt-1 mb-2">Level on points, goal difference, goals scored and head-to-head. Play a deciding match or apply your published rule, then record the order (1 = higher).</p>'
         + rows
-        + '<input data-tie-reason maxlength="500" placeholder="How it was decided, e.g. deciding match 2-1" class="w-full mt-2 bg-dc-bg border border-dc-border rounded-md px-2 py-2 text-white text-xs">'
-        + '<button data-click="TOC.brackets.resolveTie" data-click-args="[&quot;' + key + '&quot;]" class="w-full mt-2 min-h-[44px] bg-theme text-dc-bg text-xs font-bold rounded-lg">Record decision</button></div>';
+        + '<input data-tie-reason maxlength="500" placeholder="How it was decided, e.g. deciding match 2-1" class="tc-input w-full mt-2">'
+        + '<button data-click="TOC.brackets.resolveTie" data-click-args="[&quot;' + key + '&quot;]" class="tc-btn tc-btn-primary w-full mt-2">Record decision</button></div>';
     }).join('');
   }
 
@@ -1923,55 +1923,55 @@
     for (var pos = 1; pos <= 10; pos++) {
       var val = placementPts[String(pos)] != null ? placementPts[String(pos)] : 0;
       placementHtml += '<div class="flex items-center gap-2">'
-        + '<span class="w-8 text-[10px] font-mono text-dc-text">#' + pos + '</span>'
-        + '<input type="number" min="0" data-fc-placement="' + pos + '" value="' + val + '" class="flex-1 bg-dc-bg border border-dc-border rounded-md px-2 py-1 text-white text-xs" />'
+        + '<span class="w-8 text-xs tabular-nums text-dc-text">#' + pos + '</span>'
+        + '<input type="number" min="0" data-fc-placement="' + pos + '" value="' + val + '" class="tc-input flex-1" />'
         + '</div>';
     }
 
     var html = '<div class="p-6 space-y-5 max-w-lg max-h-[80vh] overflow-y-auto">'
       + '<div>'
-      + '<h3 class="font-display font-black text-lg text-white">Battle Royale Settings</h3>'
-      + '<p class="text-[10px] text-dc-text mt-0.5 font-mono uppercase tracking-widest">Saved options apply to the next Generate Lobbies call.</p>'
+      + '<h3 class="font-semibold text-lg text-dc-textBright">Battle Royale Settings</h3>'
+      + '<p class="text-xs text-dc-text mt-0.5 tabular-nums">Saved options apply to the next Generate Lobbies call.</p>'
       + '</div>'
 
       // Lobbies per match day
       + '<div>'
-      + '<label class="text-[9px] font-bold text-dc-text uppercase tracking-widest block mb-1">Lobby Sessions to Create</label>'
-      + '<input id="fc-lobbies" type="number" value="' + lobbiesCount + '" min="1" max="50" class="w-full bg-dc-bg border border-dc-border rounded-lg px-3 py-2 text-white text-xs focus:border-theme outline-none">'
-      + '<p class="text-[10px] text-dc-text mt-1">Number of lobby/map sessions to generate up-front (e.g. 4 maps × phase). All teams play in every session.</p>'
+      + '<label class="text-xs font-medium text-dc-text block mb-1">Lobby Sessions to Create</label>'
+      + '<input id="fc-lobbies" type="number" value="' + lobbiesCount + '" min="1" max="50" class="tc-input w-full">'
+      + '<p class="text-xs text-dc-text mt-1">Number of lobby/map sessions to generate up-front (e.g. 4 maps × phase). All teams play in every session.</p>'
       + '</div>'
 
       // Advancement
       + '<div>'
-      + '<label class="text-[9px] font-bold text-dc-text uppercase tracking-widest block mb-1">Top N Advance to Next Phase</label>'
-      + '<input id="fc-advance" type="number" value="' + advance + '" min="1" class="w-full bg-dc-bg border border-dc-border rounded-lg px-3 py-2 text-white text-xs focus:border-theme outline-none">'
+      + '<label class="text-xs font-medium text-dc-text block mb-1">Top N Advance to Next Phase</label>'
+      + '<input id="fc-advance" type="number" value="' + advance + '" min="1" class="tc-input w-full">'
       + '</div>'
 
       // Kill points
       + '<div>'
-      + '<label class="text-[9px] font-bold text-dc-text uppercase tracking-widest block mb-1">Points per Kill</label>'
-      + '<input id="fc-kill-pts" type="number" value="' + killPts + '" min="0" class="w-full bg-dc-bg border border-dc-border rounded-lg px-3 py-2 text-white text-xs focus:border-theme outline-none">'
+      + '<label class="text-xs font-medium text-dc-text block mb-1">Points per Kill</label>'
+      + '<input id="fc-kill-pts" type="number" value="' + killPts + '" min="0" class="tc-input w-full">'
       + '</div>'
 
       // Placement points table
       + '<div>'
-      + '<label class="text-[9px] font-bold text-dc-text uppercase tracking-widest block mb-2">Placement Points (Top 10)</label>'
-      + '<div class="space-y-2 bg-dc-bg/30 border border-dc-border/30 rounded-lg p-3">' + placementHtml + '</div>'
-      + '<p class="text-[10px] text-dc-text mt-1">Finishes outside the top 10 score 0 placement points (kills only).</p>'
+      + '<label class="text-xs font-medium text-dc-text block mb-2">Placement Points (Top 10)</label>'
+      + '<div class="space-y-2 bg-dc-panel border border-dc-border rounded-lg p-3">' + placementHtml + '</div>'
+      + '<p class="text-xs text-dc-text mt-1">Finishes outside the top 10 score 0 placement points (kills only).</p>'
       + '</div>'
 
       // Screenshot enforcement (AI extraction)
       + '<div>'
       + '<label class="flex items-center gap-2 cursor-pointer select-none">'
-      + '<input id="fc-screenshot-required" type="checkbox" ' + (screenshotRequired ? 'checked' : '') + ' class="rounded border-dc-border bg-dc-bg text-theme">'
-      + '<span class="text-xs font-bold text-white uppercase tracking-widest">Require screenshot for score entry</span>'
+      + '<input id="fc-screenshot-required" type="checkbox" ' + (screenshotRequired ? 'checked' : '') + ' class="tc-check">'
+      + '<span class="text-[13px] font-medium text-dc-textBright">Require screenshot for score entry</span>'
       + '</label>'
-      + '<p class="text-[10px] text-dc-text mt-1 ml-6">When enabled, organizers must upload a result screenshot. The system reads placements + kills automatically; admin reviews before submitting.</p>'
+      + '<p class="text-xs text-dc-text mt-1 ml-6">When enabled, organizers must upload a result screenshot. The system reads placements + kills automatically; admin reviews before submitting.</p>'
       + '</div>'
 
       + '<div class="flex gap-2 pt-2">'
-      + '<button data-click="TOC.brackets.confirmFormatConfig" class="flex-1 py-2.5 bg-theme text-dc-bg text-xs font-black uppercase tracking-widest rounded-lg hover:opacity-90 transition-opacity">Save Settings</button>'
-      + '<button data-click="TOC.brackets.closeFormatConfig" class="px-4 py-2.5 bg-dc-bg border border-dc-border text-dc-text text-xs font-bold uppercase tracking-widest rounded-lg hover:text-white transition-colors">Cancel</button>'
+      + '<button data-click="TOC.brackets.confirmFormatConfig" class="tc-btn tc-btn-primary flex-1">Save Settings</button>'
+      + '<button data-click="TOC.brackets.closeFormatConfig" class="tc-btn">Cancel</button>'
       + '</div>'
       + '</div>';
 
@@ -1998,45 +1998,45 @@
       var checked = tieRules.indexOf(t.key) !== -1 ? 'checked' : '';
       var order   = tieRules.indexOf(t.key);
       var orderBadge = order >= 0
-        ? '<span class="ml-2 text-[9px] text-theme font-mono">#' + (order + 1) + '</span>'
+        ? '<span class="ml-2 text-xs text-theme tabular-nums">#' + (order + 1) + '</span>'
         : '';
-      return '<label class="flex items-center gap-2 px-2 py-1.5 rounded hover:bg-dc-bg/40 cursor-pointer">'
-        + '<input type="checkbox" class="fc-tie" data-key="' + t.key + '" ' + checked + ' />'
-        + '<span class="text-xs text-white">' + t.label + '</span>'
+      return '<label class="flex items-center gap-2 px-2 py-1.5 rounded hover:bg-dc-panel cursor-pointer">'
+        + '<input type="checkbox" class="tc-check fc-tie" data-key="' + t.key + '" ' + checked + ' />'
+        + '<span class="text-[13px] text-dc-textBright">' + t.label + '</span>'
         + orderBadge
         + '</label>';
     }).join('');
 
     var html = '<div class="p-6 space-y-5 max-w-lg">'
       + '<div>'
-      + '<h3 class="font-display font-black text-lg text-white">Swiss Settings</h3>'
-      + '<p class="text-[10px] text-dc-text mt-0.5 font-mono uppercase tracking-widest">Saved options apply to the next Generate Round 1 call.</p>'
+      + '<h3 class="font-semibold text-lg text-dc-textBright">Swiss Settings</h3>'
+      + '<p class="text-xs text-dc-text mt-0.5 tabular-nums">Saved options apply to the next Generate Round 1 call.</p>'
       + '</div>'
 
       // Total rounds
       + '<div>'
-      + '<label class="text-[9px] font-bold text-dc-text uppercase tracking-widest block mb-1">Total Rounds</label>'
-      + '<input id="fc-total-rounds" type="number" value="' + totalRounds + '" min="0" max="20" class="w-full bg-dc-bg border border-dc-border rounded-lg px-3 py-2 text-white text-xs focus:border-theme outline-none">'
-      + '<p class="text-[10px] text-dc-text mt-1">Set to <strong class="text-white">0</strong> for automatic ceil(log2(participants)). Override only if you want a fixed-length event.</p>'
+      + '<label class="text-xs font-medium text-dc-text block mb-1">Total Rounds</label>'
+      + '<input id="fc-total-rounds" type="number" value="' + totalRounds + '" min="0" max="20" class="tc-input w-full">'
+      + '<p class="text-xs text-dc-text mt-1">Set to <strong class="text-dc-textBright">0</strong> for automatic ceil(log2(participants)). Override only if you want a fixed-length event.</p>'
       + '</div>'
 
       // Drop-after-losses
       + '<div>'
-      + '<label class="text-[9px] font-bold text-dc-text uppercase tracking-widest block mb-1">Eliminate after N Losses</label>'
-      + '<input id="fc-drop-after" type="number" value="' + dropAfter + '" min="0" max="10" class="w-full bg-dc-bg border border-dc-border rounded-lg px-3 py-2 text-white text-xs focus:border-theme outline-none">'
-      + '<p class="text-[10px] text-dc-text mt-1">Set to <strong class="text-white">0</strong> to keep all participants until end (classic Swiss). Set to <strong class="text-white">3</strong> for FACEIT-style "3 losses → out".</p>'
+      + '<label class="text-xs font-medium text-dc-text block mb-1">Eliminate after N Losses</label>'
+      + '<input id="fc-drop-after" type="number" value="' + dropAfter + '" min="0" max="10" class="tc-input w-full">'
+      + '<p class="text-xs text-dc-text mt-1">Set to <strong class="text-dc-textBright">0</strong> to keep all participants until end (classic Swiss). Set to <strong class="text-dc-textBright">3</strong> for FACEIT-style "3 losses → out".</p>'
       + '</div>'
 
       // Tiebreakers
       + '<div>'
-      + '<label class="text-[9px] font-bold text-dc-text uppercase tracking-widest block mb-1">Tiebreaker Order</label>'
-      + '<p class="text-[10px] text-dc-text mb-2">Checked rules apply in the order shown (#1 first).</p>'
-      + '<div class="space-y-1 bg-dc-bg/30 border border-dc-border/30 rounded-lg p-2">' + tieHtml + '</div>'
+      + '<label class="text-xs font-medium text-dc-text block mb-1">Tiebreaker Order</label>'
+      + '<p class="text-xs text-dc-text mb-2">Checked rules apply in the order shown (#1 first).</p>'
+      + '<div class="space-y-1 bg-dc-panel border border-dc-border rounded-lg p-2">' + tieHtml + '</div>'
       + '</div>'
 
       + '<div class="flex gap-2 pt-2">'
-      + '<button data-click="TOC.brackets.confirmFormatConfig" data-fc-format="swiss" class="flex-1 py-2.5 bg-theme text-dc-bg text-xs font-black uppercase tracking-widest rounded-lg hover:opacity-90 transition-opacity">Save Settings</button>'
-      + '<button data-click="TOC.brackets.closeFormatConfig" class="px-4 py-2.5 bg-dc-bg border border-dc-border text-dc-text text-xs font-bold uppercase tracking-widest rounded-lg hover:text-white transition-colors">Cancel</button>'
+      + '<button data-click="TOC.brackets.confirmFormatConfig" data-fc-format="swiss" class="tc-btn tc-btn-primary flex-1">Save Settings</button>'
+      + '<button data-click="TOC.brackets.closeFormatConfig" class="tc-btn">Cancel</button>'
       + '</div>'
       + '</div>';
 
@@ -2068,25 +2068,25 @@
       var checked = tieRules.indexOf(t.key) !== -1 ? 'checked' : '';
       var order = tieRules.indexOf(t.key);
       var orderBadge = order >= 0
-        ? '<span class="ml-2 text-[9px] text-theme font-mono">#' + (order + 1) + '</span>'
+        ? '<span class="ml-2 text-xs text-theme tabular-nums">#' + (order + 1) + '</span>'
         : '';
-      return '<label class="flex items-center gap-2 px-2 py-1.5 rounded hover:bg-dc-bg/40 cursor-pointer">'
-        + '<input type="checkbox" class="fc-tie" data-key="' + t.key + '" ' + checked + ' />'
-        + '<span class="text-xs text-white">' + t.label + '</span>'
+      return '<label class="flex items-center gap-2 px-2 py-1.5 rounded hover:bg-dc-panel cursor-pointer">'
+        + '<input type="checkbox" class="tc-check fc-tie" data-key="' + t.key + '" ' + checked + ' />'
+        + '<span class="text-[13px] text-dc-textBright">' + t.label + '</span>'
         + orderBadge
         + '</label>';
     }).join('');
 
     var html = '<div class="p-6 space-y-5 max-w-lg">'
       + '<div>'
-      + '<h3 class="font-display font-black text-lg text-white">Round Robin Settings</h3>'
-      + '<p class="text-[10px] text-dc-text mt-0.5 font-mono uppercase tracking-widest">Saved options apply to the next Generate Fixtures call.</p>'
+      + '<h3 class="font-semibold text-lg text-dc-textBright">Round Robin Settings</h3>'
+      + '<p class="text-xs text-dc-text mt-0.5 tabular-nums">Saved options apply to the next Generate Fixtures call.</p>'
       + '</div>'
 
       // Rounds
       + '<div>'
-      + '<label class="text-[9px] font-bold text-dc-text uppercase tracking-widest block mb-1">Round-Robin Cycles</label>'
-      + '<select id="fc-rounds" class="w-full bg-dc-bg border border-dc-border rounded-lg px-3 py-2 text-white text-xs focus:border-theme outline-none">'
+      + '<label class="text-xs font-medium text-dc-text block mb-1">Round-Robin Cycles</label>'
+      + '<select id="fc-rounds" class="tc-input w-full">'
       + '<option value="1"' + (rounds === 1 ? ' selected' : '') + '>Single Round Robin (each pair plays once)</option>'
       + '<option value="2"' + (rounds === 2 ? ' selected' : '') + '>Double Round Robin (home + away)</option>'
       + '</select>'
@@ -2094,15 +2094,15 @@
 
       // Advancement
       + '<div>'
-      + '<label class="text-[9px] font-bold text-dc-text uppercase tracking-widest block mb-1">Top N Advance to Next Stage</label>'
-      + '<input id="fc-advance" type="number" value="' + advance + '" min="1" class="w-full bg-dc-bg border border-dc-border rounded-lg px-3 py-2 text-white text-xs focus:border-theme outline-none">'
-      + '<p class="text-[10px] text-dc-text mt-1">Number of top-ranked participants who qualify for the next stage / are declared champion (set to 1 for a single winner).</p>'
+      + '<label class="text-xs font-medium text-dc-text block mb-1">Top N Advance to Next Stage</label>'
+      + '<input id="fc-advance" type="number" value="' + advance + '" min="1" class="tc-input w-full">'
+      + '<p class="text-xs text-dc-text mt-1">Number of top-ranked participants who qualify for the next stage / are declared champion (set to 1 for a single winner).</p>'
       + '</div>'
 
       // Match format
       + '<div>'
-      + '<label class="text-[9px] font-bold text-dc-text uppercase tracking-widest block mb-1">Default Match Format</label>'
-      + '<select id="fc-match-format" class="w-full bg-dc-bg border border-dc-border rounded-lg px-3 py-2 text-white text-xs focus:border-theme outline-none">'
+      + '<label class="text-xs font-medium text-dc-text block mb-1">Default Match Format</label>'
+      + '<select id="fc-match-format" class="tc-input w-full">'
       + '<option value="bo1"' + (matchFormat === 'bo1' ? ' selected' : '') + '>Best of 1</option>'
       + '<option value="bo3"' + (matchFormat === 'bo3' ? ' selected' : '') + '>Best of 3</option>'
       + '<option value="bo5"' + (matchFormat === 'bo5' ? ' selected' : '') + '>Best of 5</option>'
@@ -2111,27 +2111,27 @@
 
       // Points system
       + '<div>'
-      + '<label class="text-[9px] font-bold text-dc-text uppercase tracking-widest block mb-1">Points System</label>'
+      + '<label class="text-xs font-medium text-dc-text block mb-1">Points System</label>'
       + '<div class="grid grid-cols-3 gap-2">'
-      + '<div><label class="block text-[9px] text-dc-text mb-1">Win</label>'
-      + '<input id="fc-pts-win" type="number" value="' + (pts.win == null ? 3 : pts.win) + '" class="w-full bg-dc-bg border border-dc-border rounded-lg px-2 py-1.5 text-white text-xs"></div>'
-      + '<div><label class="block text-[9px] text-dc-text mb-1">Draw</label>'
-      + '<input id="fc-pts-draw" type="number" value="' + (pts.draw == null ? 1 : pts.draw) + '" class="w-full bg-dc-bg border border-dc-border rounded-lg px-2 py-1.5 text-white text-xs"></div>'
-      + '<div><label class="block text-[9px] text-dc-text mb-1">Loss</label>'
-      + '<input id="fc-pts-loss" type="number" value="' + (pts.loss == null ? 0 : pts.loss) + '" class="w-full bg-dc-bg border border-dc-border rounded-lg px-2 py-1.5 text-white text-xs"></div>'
+      + '<div><label class="block text-xs text-dc-text mb-1">Win</label>'
+      + '<input id="fc-pts-win" type="number" value="' + (pts.win == null ? 3 : pts.win) + '" class="tc-input w-full"></div>'
+      + '<div><label class="block text-xs text-dc-text mb-1">Draw</label>'
+      + '<input id="fc-pts-draw" type="number" value="' + (pts.draw == null ? 1 : pts.draw) + '" class="tc-input w-full"></div>'
+      + '<div><label class="block text-xs text-dc-text mb-1">Loss</label>'
+      + '<input id="fc-pts-loss" type="number" value="' + (pts.loss == null ? 0 : pts.loss) + '" class="tc-input w-full"></div>'
       + '</div>'
       + '</div>'
 
       // Tiebreakers
       + '<div>'
-      + '<label class="text-[9px] font-bold text-dc-text uppercase tracking-widest block mb-1">Tiebreaker Order</label>'
-      + '<p class="text-[10px] text-dc-text mb-2">Checked rules apply in the order shown (#1 first). Uncheck to disable.</p>'
-      + '<div class="space-y-1 bg-dc-bg/30 border border-dc-border/30 rounded-lg p-2">' + tieHtml + '</div>'
+      + '<label class="text-xs font-medium text-dc-text block mb-1">Tiebreaker Order</label>'
+      + '<p class="text-xs text-dc-text mb-2">Checked rules apply in the order shown (#1 first). Uncheck to disable.</p>'
+      + '<div class="space-y-1 bg-dc-panel border border-dc-border rounded-lg p-2">' + tieHtml + '</div>'
       + '</div>'
 
       + '<div class="flex gap-2 pt-2">'
-      + '<button data-click="TOC.brackets.confirmFormatConfig" class="flex-1 py-2.5 bg-theme text-dc-bg text-xs font-black uppercase tracking-widest rounded-lg hover:opacity-90 transition-opacity">Save Settings</button>'
-      + '<button data-click="TOC.brackets.closeFormatConfig" class="px-4 py-2.5 bg-dc-bg border border-dc-border text-dc-text text-xs font-bold uppercase tracking-widest rounded-lg hover:text-white transition-colors">Cancel</button>'
+      + '<button data-click="TOC.brackets.confirmFormatConfig" class="tc-btn tc-btn-primary flex-1">Save Settings</button>'
+      + '<button data-click="TOC.brackets.closeFormatConfig" class="tc-btn">Cancel</button>'
       + '</div>'
       + '</div>';
 
@@ -2443,7 +2443,7 @@
       if (!list.length) list = recs;
       return list.map(function(r) {
         var active = r.format === stateObj.format && (r.format !== 'group_playoff' || r.mode === stateObj.mode);
-        return '<button type="button" class="toc-fmt-rec' + (active ? ' is-active' : '') + '" data-fmt-rec="' + esc(r.id) + '">'
+        return '<button type="button" class="tc-link toc-fmt-rec' + (active ? ' is-active' : '') + '" data-fmt-rec="' + esc(r.id) + '">'
           + '<span class="toc-fmt-badge">' + esc(r.badge) + '</span>'
           + '<strong>' + esc(r.title) + '</strong>'
           + '<span class="toc-fmt-sub">' + esc(r.sub) + '</span>'
@@ -2459,14 +2459,14 @@
       ['battle_royale', 'Battle Royale'],
       ['all', 'All Formats'],
     ].map(function(pair) {
-      return '<button type="button" class="toc-fmt-cat-btn' + (pair[0] === activeCat ? ' is-active' : '') + '" data-fmt-cat="' + pair[0] + '">' + esc(pair[1]) + '</button>';
+      return '<button type="button" class="tc-link toc-fmt-cat-btn' + (pair[0] === activeCat ? ' is-active' : '') + '" data-fmt-cat="' + pair[0] + '">' + esc(pair[1]) + '</button>';
     }).join('');
 
     var html = '<div class="toc-fmt-modal">'
       + '<div class="toc-fmt-head">'
       + '<div><p class="toc-fmt-eyebrow">' + esc(gameLabel) + ' · ' + esc(countLabel) + '</p>'
       + '<h3 class="toc-fmt-title">Tournament Format Advisor &amp; Setup</h3></div>'
-      + '<button type="button" data-click="TOC.brackets.closeOverlay" data-click-args="[&quot;group-config-overlay&quot;]" class="toc-sched-btn">Close</button>'
+      + '<button type="button" data-click="TOC.brackets.closeOverlay" data-click-args="[&quot;group-config-overlay&quot;]" class="tc-link toc-sched-btn">Close</button>'
       + '</div>'
       + (locked ? '<div class="toc-fmt-lock-note">Draws, brackets, or matches already exist. Reset active stages in TOC before switching primary tournament format.</div>' : '')
       + '<div class="toc-fmt-cats">' + catTabsHtml + '</div>'
@@ -2485,8 +2485,8 @@
       + '</select></div>'
       + '</div>'
       + '<div class="toc-fmt-foot">'
-      + '<button type="button" data-click="TOC.brackets.closeOverlay" data-click-args="[&quot;group-config-overlay&quot;]" class="toc-sched-btn">Cancel</button>'
-      + '<button type="button" id="fa-save-btn" class="toc-sched-btn toc-sched-btn--accent px-5 py-2.5 text-xs"' + (locked ? ' disabled' : '') + '>Apply Format &amp; Save</button>'
+      + '<button type="button" data-click="TOC.brackets.closeOverlay" data-click-args="[&quot;group-config-overlay&quot;]" class="tc-link toc-sched-btn">Cancel</button>'
+      + '<button type="button" id="fa-save-btn" class="tc-btn toc-sched-btn toc-sched-btn--accent"' + (locked ? ' disabled' : '') + '>Apply Format &amp; Save</button>'
       + '</div></div>';
 
     showOverlay('group-config-overlay', html, { maxWidthClass: 'max-w-4xl max-h-[90vh] overflow-y-auto' });
@@ -2810,12 +2810,12 @@
       if (context.has_groups) {
         emptyTitle = 'Group Matches Not Generated';
         emptyDesc = 'Groups are configured, but no group-stage matches exist yet. Go to Group Stage and generate round-robin matches first.';
-        actionHtml = '<button data-click="TOC.brackets.switchSubTab" data-click-args="[&quot;groups&quot;]" class="px-4 py-2 bg-theme/15 border border-theme/30 text-theme text-xs font-bold rounded-lg hover:bg-theme/20 transition-colors">Go to Group Stage</button>';
+        actionHtml = '<button data-click="TOC.brackets.switchSubTab" data-click-args="[&quot;groups&quot;]" class="tc-btn">Go to Group Stage</button>';
       }
       container.innerHTML = '<div class="flex flex-col items-center justify-center py-20 text-center">'
-        + '<div class="w-16 h-16 rounded-2xl bg-dc-panel border border-dc-border flex items-center justify-center mb-5">'
-        + '<i data-lucide="calendar" class="w-8 h-8 text-dc-text/30"></i></div>'
-        + '<h3 class="text-lg font-bold text-white mb-2">' + emptyTitle + '</h3>'
+        + '<div class="w-16 h-16 rounded-xl bg-dc-panel border border-dc-border flex items-center justify-center mb-5">'
+        + '<i data-lucide="calendar" class="w-8 h-8 text-dc-text"></i></div>'
+        + '<h3 class="text-lg font-semibold text-dc-textBright mb-2">' + emptyTitle + '</h3>'
         + '<p class="text-sm text-dc-text max-w-sm mb-6">' + emptyDesc + '</p>'
         + actionHtml
         + '</div>';
@@ -2833,23 +2833,23 @@
     ];
     statItems.forEach(function(s) {
       var isConflict = s.label === 'Conflicts' && s.value > 0;
-      statsHtml += '<div class="glass-box rounded-xl p-4 border border-dc-border' + (isConflict ? ' border-dc-danger/30 bg-dc-danger/[0.03]' : '') + '">'
-        + '<div class="flex items-center gap-2 mb-1"><i data-lucide="' + s.icon + '" class="w-3.5 h-3.5 ' + (isConflict ? 'text-dc-danger' : 'text-dc-text/40') + '"></i>'
-        + '<span class="text-[9px] font-bold text-dc-text uppercase tracking-widest">' + s.label + '</span></div>'
-        + '<p class="text-xl font-mono font-black ' + (isConflict ? 'text-dc-danger' : 'text-white') + '">' + s.value + '</p></div>';
+      statsHtml += '<div class="tc-card rounded-xl p-4 border border-dc-border' + (isConflict ? ' border-dc-danger/30 bg-dc-dangerBg' : '') + '">'
+        + '<div class="flex items-center gap-2 mb-1"><i data-lucide="' + s.icon + '" class="w-3.5 h-3.5 ' + (isConflict ? 'text-dc-danger' : 'text-dc-text') + '"></i>'
+        + '<span class="text-xs font-medium text-dc-text">' + s.label + '</span></div>'
+        + '<p class="text-xl tabular-nums font-semibold ' + (isConflict ? 'text-dc-danger' : 'text-dc-textBright') + '">' + s.value + '</p></div>';
     });
     statsHtml += '</div>';
 
     // Conflicts warning
     var conflictHtml = '';
     if (conflicts.length > 0) {
-      conflictHtml = '<div class="mb-6 p-4 glass-box rounded-xl border border-dc-danger/20 bg-dc-danger/[0.03]">'
+      conflictHtml = '<div class="mb-6 p-4 tc-card rounded-xl border border-dc-danger/30 bg-dc-dangerBg">'
         + '<div class="flex items-center gap-2 mb-2"><i data-lucide="alert-triangle" class="w-4 h-4 text-dc-danger"></i>'
-        + '<span class="text-xs font-bold text-dc-danger uppercase tracking-widest">Schedule Conflicts</span></div>'
+        + '<span class="text-[13px] font-medium text-dc-danger">Schedule Conflicts</span></div>'
         + '<div class="space-y-1">' + conflicts.slice(0, 5).map(function(c) {
-          return '<p class="text-[10px] text-dc-text">Match #' + c.match_a + ' overlaps with Match #' + c.match_b
-            + ' <span class="text-dc-text/40">(participant ' + c.participant_id + ')</span></p>';
-        }).join('') + (conflicts.length > 5 ? '<p class="text-[10px] text-dc-text/50">\u2026and ' + (conflicts.length - 5) + ' more</p>' : '') + '</div></div>';
+          return '<p class="text-xs text-dc-text">Match #' + c.match_a + ' overlaps with Match #' + c.match_b
+            + ' <span class="text-dc-text">(participant ' + c.participant_id + ')</span></p>';
+        }).join('') + (conflicts.length > 5 ? '<p class="text-xs text-dc-text">\u2026and ' + (conflicts.length - 5) + ' more</p>' : '') + '</div></div>';
     }
 
     // Group by stage first, then by day within each stage
@@ -2881,11 +2881,11 @@
       });
 
       var stageHeader = '<div class="flex items-center gap-2 mb-3 mt-4 first:mt-0">'
-        + '<i data-lucide="' + (stageIcons[stageKey] || 'swords') + '" class="w-4 h-4 ' + (isCurrentStage ? 'text-theme' : 'text-dc-text/30') + '"></i>'
-        + '<span class="text-xs font-black uppercase tracking-widest ' + (isCurrentStage ? 'text-theme' : 'text-dc-text/40') + '">' + (stageLabels[stageKey] || stageKey) + '</span>'
-        + (isCurrentStage ? '<span class="text-[8px] font-bold bg-theme/15 text-theme border border-theme/20 px-2 py-0.5 rounded-full uppercase">Current</span>' : '')
-        + (isHistorical ? '<span class="text-[8px] font-bold bg-dc-bg text-dc-text/40 border border-dc-border px-2 py-0.5 rounded-full uppercase">Historical</span>' : '')
-        + '<span class="text-[9px] text-dc-text/30 ml-auto">' + stageMatches.length + ' match' + (stageMatches.length !== 1 ? 'es' : '') + '</span></div>';
+        + '<i data-lucide="' + (stageIcons[stageKey] || 'swords') + '" class="w-4 h-4 ' + (isCurrentStage ? 'text-theme' : 'text-dc-text') + '"></i>'
+        + '<span class="text-[13px] font-medium ' + (isCurrentStage ? 'text-theme' : 'text-dc-text') + '">' + (stageLabels[stageKey] || stageKey) + '</span>'
+        + (isCurrentStage ? '<span class="text-xs font-medium bg-theme-muted text-theme border border-theme/40 px-2 py-0.5 rounded-full">Current</span>' : '')
+        + (isHistorical ? '<span class="text-xs font-medium bg-dc-panel text-dc-text border border-dc-border px-2 py-0.5 rounded-full">Historical</span>' : '')
+        + '<span class="text-xs text-dc-text ml-auto">' + stageMatches.length + ' match' + (stageMatches.length !== 1 ? 'es' : '') + '</span></div>';
 
       var dayHtml = Object.keys(byDay).map(function(day) {
         var dayMatches = byDay[day];
@@ -2893,20 +2893,20 @@
           var sc = stateColors[m.state] || stateColors.scheduled;
           var time = m.scheduled_time ? new Date(m.scheduled_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '\u2014';
           var roundLabel = m.bracket_round_label || ('R' + (m.round_number || '\u2014'));
-          return '<tr class="border-b border-dc-border/10 hover:bg-white/[0.02] transition-colors' + (isHistorical ? ' opacity-50' : '') + '">'
-            + '<td class="py-2.5 px-3 text-[10px] font-mono text-dc-text/60">' + time + '</td>'
-            + '<td class="py-2.5 px-3 text-[10px] font-mono text-dc-text/40">' + roundLabel + ' M' + (m.match_number || '\u2014') + '</td>'
-            + '<td class="py-2.5 px-3 text-xs text-white/80 font-medium">' + esc(m.participant1_name || 'TBD') + '</td>'
-            + '<td class="py-2.5 px-1 text-center text-dc-text/20 text-[10px]">vs</td>'
-            + '<td class="py-2.5 px-3 text-xs text-white/80 font-medium">' + esc(m.participant2_name || 'TBD') + '</td>'
-            + '<td class="py-2.5 px-3 text-center"><span class="text-[9px] font-bold uppercase px-2 py-0.5 rounded-full border ' + sc + '">' + (m.state || 'scheduled') + '</span></td>'
-            + '<td class="py-2.5 px-3 text-center font-mono text-xs text-white/60">'
+          return '<tr class="border-b border-dc-border hover:bg-dc-panel transition-colors' + (isHistorical ? ' opacity-50' : '') + '">'
+            + '<td class="py-2.5 px-3 text-xs tabular-nums text-dc-text">' + time + '</td>'
+            + '<td class="py-2.5 px-3 text-xs tabular-nums text-dc-text">' + roundLabel + ' M' + (m.match_number || '\u2014') + '</td>'
+            + '<td class="py-2.5 px-3 text-[13px] text-dc-textBright font-medium">' + esc(m.participant1_name || 'TBD') + '</td>'
+            + '<td class="py-2.5 px-1 text-center text-dc-text text-xs">vs</td>'
+            + '<td class="py-2.5 px-3 text-[13px] text-dc-textBright font-medium">' + esc(m.participant2_name || 'TBD') + '</td>'
+            + '<td class="py-2.5 px-3 text-center"><span class="text-xs font-medium px-2 py-0.5 rounded-full border ' + sc + '">' + (m.state || 'scheduled') + '</span></td>'
+            + '<td class="py-2.5 px-3 text-center tabular-nums text-[13px] text-dc-text">'
             + (m.participant1_score != null ? m.participant1_score + ' - ' + m.participant2_score : '\u2014') + '</td></tr>';
         }).join('');
 
-        return '<div class="mb-4"><div class="text-[10px] font-bold text-dc-text/50 uppercase tracking-widest mb-2 px-1">' + day + '</div>'
-          + '<div class="glass-box rounded-xl overflow-hidden border border-dc-border' + (isHistorical ? ' border-dc-border/50' : '') + '">'
-          + '<table class="w-full text-[10px]"><thead><tr class="text-dc-text/60 border-b border-dc-border/30 bg-dc-panel/20">'
+        return '<div class="mb-4"><div class="text-xs font-medium text-dc-text mb-2 px-1">' + day + '</div>'
+          + '<div class="tc-card rounded-xl overflow-hidden border border-dc-border' + (isHistorical ? ' border-dc-border' : '') + '">'
+          + '<table class="w-full text-xs"><thead><tr class="text-dc-text border-b border-dc-border bg-dc-panel">'
           + '<th class="text-left py-2 px-3 w-16">Time</th><th class="text-left py-2 px-3 w-20">Round</th>'
           + '<th class="text-left py-2 px-3">Home</th><th class="w-6"></th><th class="text-left py-2 px-3">Away</th>'
           + '<th class="text-center py-2 px-3 w-20">Status</th><th class="text-center py-2 px-3 w-16">Score</th>'
@@ -2914,7 +2914,7 @@
       }).join('');
 
       return stageHeader + dayHtml;
-    }).filter(Boolean).join('<div class="border-t border-dc-border/20 my-4"></div>');
+    }).filter(Boolean).join('<div class="border-t border-dc-border my-4"></div>');
 
     container.innerHTML = statsHtml + conflictHtml + tableHtml;
     iconsRefresh();
@@ -2929,9 +2929,9 @@
 
     if (!list || !list.length) {
       container.innerHTML = '<div class="flex flex-col items-center justify-center py-20 text-center">'
-        + '<div class="w-16 h-16 rounded-2xl bg-dc-panel border border-dc-border flex items-center justify-center mb-5">'
-        + '<i data-lucide="git-merge" class="w-8 h-8 text-dc-text/30"></i></div>'
-        + '<h3 class="text-lg font-bold text-white mb-2">No Pipelines Configured</h3>'
+        + '<div class="w-16 h-16 rounded-xl bg-dc-panel border border-dc-border flex items-center justify-center mb-5">'
+        + '<i data-lucide="git-merge" class="w-8 h-8 text-dc-text"></i></div>'
+        + '<h3 class="text-lg font-semibold text-dc-textBright mb-2">No Pipelines Configured</h3>'
         + '<p class="text-sm text-dc-text max-w-sm mb-6">Create qualifier pipelines to define multi-stage tournament paths.</p></div>';
       iconsRefresh();
       return;
@@ -2939,16 +2939,16 @@
 
     container.innerHTML = list.map(function(p) {
       var stages = (p.stages || []).map(function(s, i) {
-        return '<span class="text-[10px] bg-dc-bg border border-dc-border rounded-lg px-2.5 py-1 text-white/70 font-medium">' + esc(s.name) + '</span>'
-          + (i < (p.stages || []).length - 1 ? '<i data-lucide="arrow-right" class="w-3 h-3 text-dc-text/20"></i>' : '');
+        return '<span class="text-xs bg-dc-panel border border-dc-border rounded-lg px-2.5 py-1 text-dc-textBright font-medium">' + esc(s.name) + '</span>'
+          + (i < (p.stages || []).length - 1 ? '<i data-lucide="arrow-right" class="w-3 h-3 text-dc-text"></i>' : '');
       }).join('');
-      return '<div class="glass-box rounded-xl p-5 border border-dc-border hover:border-dc-borderLight transition-colors group">'
+      return '<div class="tc-card rounded-xl p-5 border border-dc-border hover:border-dc-border transition-colors group">'
         + '<div class="flex items-start justify-between mb-3"><div>'
-        + '<h4 class="text-sm font-bold text-white">' + esc(p.name) + '</h4>'
-        + '<span class="text-[9px] font-bold uppercase text-dc-text tracking-wider">' + p.status + '</span></div>'
-        + '<button data-click="TOC.brackets.deletePipeline" data-click-args="[&quot;' + p.id + '&quot;]" class="opacity-0 group-hover:opacity-100 transition-opacity w-7 h-7 rounded-lg bg-red-500/10 text-red-400 flex items-center justify-center hover:bg-red-500/20">'
+        + '<h4 class="text-sm font-semibold text-dc-textBright">' + esc(p.name) + '</h4>'
+        + '<span class="text-xs font-medium text-dc-text">' + p.status + '</span></div>'
+        + '<button data-click="TOC.brackets.deletePipeline" data-click-args="[&quot;' + p.id + '&quot;]" class="tc-icon-btn is-danger">'
         + '<i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button></div>'
-        + (p.description ? '<p class="text-xs text-dc-text mb-3">' + p.description + '</p>' : '')
+        + (p.description ? '<p class="text-[13px] text-dc-text mb-3">' + p.description + '</p>' : '')
         + '<div class="flex items-center gap-1.5 flex-wrap">' + stages + '</div></div>';
     }).join('');
     iconsRefresh();
@@ -2963,12 +2963,12 @@
 
   function openCreatePipeline() {
     var html = '<div class="p-6 space-y-4">'
-      + '<h3 class="font-display font-black text-lg text-white">New Pipeline</h3>'
-      + '<div><label class="text-[9px] font-bold text-dc-text uppercase tracking-widest block mb-1">Name</label>'
-      + '<input id="pl-name" class="w-full bg-dc-bg border border-dc-border rounded-lg px-3 py-2 text-white text-xs focus:border-theme outline-none" placeholder="e.g. Open Qualifier"></div>'
-      + '<div><label class="text-[9px] font-bold text-dc-text uppercase tracking-widest block mb-1">Description</label>'
-      + '<textarea id="pl-desc" rows="2" class="w-full bg-dc-bg border border-dc-border rounded-lg px-3 py-2 text-white text-xs focus:border-theme outline-none resize-none" placeholder="Optional description..."></textarea></div>'
-      + '<button data-click="TOC.brackets.confirmCreatePipeline" class="w-full py-2.5 bg-purple-600 text-white text-xs font-black uppercase tracking-widest rounded-lg hover:bg-purple-500 transition-colors">Create Pipeline</button></div>';
+      + '<h3 class="font-semibold text-lg text-dc-textBright">New Pipeline</h3>'
+      + '<div><label class="text-xs font-medium text-dc-text block mb-1">Name</label>'
+      + '<input id="pl-name" class="tc-input w-full" placeholder="e.g. Open Qualifier"></div>'
+      + '<div><label class="text-xs font-medium text-dc-text block mb-1">Description</label>'
+      + '<textarea id="pl-desc" rows="2" class="tc-input w-full resize-none" placeholder="Optional description..."></textarea></div>'
+      + '<button data-click="TOC.brackets.confirmCreatePipeline" class="tc-btn tc-btn-primary w-full">Create Pipeline</button></div>';
     showOverlay('pipeline-create-overlay', html);
   }
 
@@ -3013,9 +3013,9 @@
     var modal = document.createElement('div');
     modal.id = id;
     modal.className = 'fixed inset-0 z-[110] flex items-center justify-center p-4';
-    modal.innerHTML = '<div class="absolute inset-0 bg-black/80 backdrop-blur-md" data-click="TOC.brackets.closeOverlay" data-click-args="[&quot;' + id + '&quot;]"></div>'
-      + '<div class="bg-dc-surface border border-dc-borderLight shadow-[0_20px_60px_rgba(0,0,0,0.8)] rounded-xl w-full ' + widthCls + ' relative z-10 overflow-hidden" style="background:var(--ws-surface,#141419);color:var(--ws-ink,#f5f3ed)">'
-      + '<div class="h-1 w-full bg-theme"></div>' + innerHtml + '</div>';
+    modal.innerHTML = '<div class="absolute inset-0 bg-scrim" data-click="TOC.brackets.closeOverlay" data-click-args="[&quot;' + id + '&quot;]"></div>'
+      + '<div class="bg-dc-surface border border-dc-border rounded-xl w-full relative z-10 overflow-hidden ' + widthCls + '" style="background:var(--ws-surface,#141419);color:var(--ws-ink,#f5f3ed)">'
+      + '<div class="h-1 w-full bg-accent"></div>' + innerHtml + '</div>';
     document.body.appendChild(modal);
     modal._escHandler = function(ev) {
       if (ev.key === 'Escape') closeOverlay(id);
@@ -3043,39 +3043,39 @@
 
     var html = '<div class="p-6 space-y-4">'
       + '<div class="flex items-center justify-between">'
-      + '<h3 class="font-display font-black text-lg text-white">Match Details</h3>'
-      + '<span class="text-[9px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-full border ' + sc + '">' + state + '</span></div>'
-      + '<div class="bg-dc-bg rounded-xl border border-dc-border p-5">'
+      + '<h3 class="font-semibold text-lg text-dc-textBright">Match Details</h3>'
+      + '<span class="text-xs font-medium px-2 py-0.5 rounded-full border ' + sc + '">' + state + '</span></div>'
+      + '<div class="bg-dc-panel rounded-xl border border-dc-border p-5">'
       + '<div class="flex items-center justify-between">'
       + '<div class="flex-1 text-center">'
-      + '<p class="text-sm font-bold ' + (node.winner_id === node.participant1_id ? 'text-emerald-400' : 'text-white') + '">' + esc(p1Name) + '</p>'
-      + '<p class="text-2xl font-mono font-black mt-1 ' + (node.winner_id === node.participant1_id ? 'text-emerald-400' : 'text-dc-text') + '">' + (m && m.participant1_score != null ? m.participant1_score : '\u2014') + '</p></div>'
-      + '<div class="mx-4 text-dc-text/20 font-bold text-sm uppercase tracking-widest">vs</div>'
+      + '<p class="text-sm font-semibold ' + (node.winner_id === node.participant1_id ? 'text-dc-success' : 'text-dc-textBright') + '">' + esc(p1Name) + '</p>'
+      + '<p class="text-2xl tabular-nums font-semibold mt-1 ' + (node.winner_id === node.participant1_id ? 'text-dc-success' : 'text-dc-text') + '">' + (m && m.participant1_score != null ? m.participant1_score : '\u2014') + '</p></div>'
+      + '<div class="mx-4 text-dc-text font-semibold text-sm">vs</div>'
       + '<div class="flex-1 text-center">'
-      + '<p class="text-sm font-bold ' + (node.winner_id === node.participant2_id ? 'text-emerald-400' : 'text-white') + '">' + esc(p2Name) + '</p>'
-      + '<p class="text-2xl font-mono font-black mt-1 ' + (node.winner_id === node.participant2_id ? 'text-emerald-400' : 'text-dc-text') + '">' + (m && m.participant2_score != null ? m.participant2_score : '\u2014') + '</p></div></div></div>'
-      + '<div class="grid grid-cols-2 gap-2 text-[10px]">'
-      + '<div class="bg-dc-bg rounded-lg p-2.5 border border-dc-border/50"><span class="text-dc-text/60">Round</span>'
-      + '<p class="text-white font-mono font-bold mt-0.5">' + (node.round_number || '\u2014') + '</p></div>'
-      + '<div class="bg-dc-bg rounded-lg p-2.5 border border-dc-border/50"><span class="text-dc-text/60">Match</span>'
-      + '<p class="text-white font-mono font-bold mt-0.5">#' + (node.match_number || node.position || '\u2014') + '</p></div>'
-      + (m && m.scheduled_time ? '<div class="bg-dc-bg rounded-lg p-2.5 border border-dc-border/50 col-span-2"><span class="text-dc-text/60">Scheduled</span>'
-        + '<p class="text-white font-mono font-bold mt-0.5">' + new Date(m.scheduled_time).toLocaleString() + '</p></div>' : '')
+      + '<p class="text-sm font-semibold ' + (node.winner_id === node.participant2_id ? 'text-dc-success' : 'text-dc-textBright') + '">' + esc(p2Name) + '</p>'
+      + '<p class="text-2xl tabular-nums font-semibold mt-1 ' + (node.winner_id === node.participant2_id ? 'text-dc-success' : 'text-dc-text') + '">' + (m && m.participant2_score != null ? m.participant2_score : '\u2014') + '</p></div></div></div>'
+      + '<div class="grid grid-cols-2 gap-2 text-xs">'
+      + '<div class="bg-dc-panel rounded-lg p-2.5 border border-dc-border"><span class="text-dc-text">Round</span>'
+      + '<p class="text-dc-textBright tabular-nums font-semibold mt-0.5">' + (node.round_number || '\u2014') + '</p></div>'
+      + '<div class="bg-dc-panel rounded-lg p-2.5 border border-dc-border"><span class="text-dc-text">Match</span>'
+      + '<p class="text-dc-textBright tabular-nums font-semibold mt-0.5">#' + (node.match_number || node.position || '\u2014') + '</p></div>'
+      + (m && m.scheduled_time ? '<div class="bg-dc-panel rounded-lg p-2.5 border border-dc-border col-span-2"><span class="text-dc-text">Scheduled</span>'
+        + '<p class="text-dc-textBright tabular-nums font-semibold mt-0.5">' + new Date(m.scheduled_time).toLocaleString() + '</p></div>' : '')
       + '</div>';
 
     // Action buttons based on state
     if (m) {
       html += '<div class="flex gap-2 flex-wrap">';
       if (state === 'scheduled') {
-        html += '<button data-click="TOC.matches.markLive" data-click-args="[' + m.id + ']" data-click-also="TOC.brackets.closeOverlay" data-click-also-args="[&quot;bracket-match-detail&quot;]"  class="flex-1 py-2.5 bg-emerald-500/15 text-emerald-400 text-xs font-bold rounded-lg hover:bg-emerald-500/25 transition-colors">'
+        html += '<button data-click="TOC.matches.markLive" data-click-args="[' + m.id + ']" data-click-also="TOC.brackets.closeOverlay" data-click-also-args="[&quot;bracket-match-detail&quot;]"  class="tc-btn flex-1">'
           + '<i data-lucide="play" class="w-3 h-3 inline mr-1"></i>Start</button>';
       }
       if (state === 'live') {
-        html += '<button data-click="TOC.matches.openScoreDrawer" data-click-args="' + esc(JSON.stringify([m.id, p1Name, p2Name])) + '"  class="flex-1 py-2.5 bg-theme/15 text-theme text-xs font-bold rounded-lg hover:bg-theme/25 transition-colors">'
+        html += '<button data-click="TOC.matches.openScoreDrawer" data-click-args="' + esc(JSON.stringify([m.id, p1Name, p2Name])) + '"  class="tc-btn flex-1">'
           + '<i data-lucide="edit-3" class="w-3 h-3 inline mr-1"></i>Score</button>';
       }
       if (state !== 'completed' && state !== 'forfeit' && state !== 'cancelled') {
-        html += '<button data-click="TOC.brackets.forfeitFromBracket" data-click-args="[' + m.id + ']" class="py-2.5 px-4 bg-dc-danger/10 border border-dc-danger/20 text-dc-danger text-xs font-bold rounded-lg hover:bg-dc-danger/20 transition-colors">'
+        html += '<button data-click="TOC.brackets.forfeitFromBracket" data-click-args="[' + m.id + ']" class="tc-btn is-danger">'
           + '<i data-lucide="flag" class="w-3 h-3 inline mr-1"></i>Forfeit</button>';
       }
       html += '</div>';
@@ -3131,13 +3131,13 @@
     if (pointsSys.win != null) items.push({ icon: 'hash', label: 'Points', value: 'W=' + (pointsSys.win || 3) + '  D=' + (pointsSys.draw != null ? pointsSys.draw : 1) + '  L=' + (pointsSys.loss != null ? pointsSys.loss : 0) });
 
     var chips = items.map(function(it) {
-      return '<div class="flex items-center gap-2 px-3 py-2 border border-dc-border/30 rounded-lg" style="background:var(--ws-raised,rgba(255,255,255,0.03))">'
+      return '<div class="flex items-center gap-2 px-3 py-2 border border-dc-border rounded-lg" style="background:var(--ws-raised,rgba(255,255,255,0.03))">'
         + '<i data-lucide="' + it.icon + '" class="w-3 h-3 flex-shrink-0" style="color:var(--ws-muted)"></i>'
-        + '<span class="text-[10px] font-bold uppercase tracking-widest" style="color:var(--ws-muted)">' + it.label + '</span>'
-        + '<span class="text-[11px] font-semibold" style="color:var(--ws-ink)">' + it.value + '</span></div>';
+        + '<span class="text-xs font-medium" style="color:var(--ws-muted)">' + it.label + '</span>'
+        + '<span class="text-xs font-semibold" style="color:var(--ws-ink)">' + it.value + '</span></div>';
     }).join('');
 
-    return '<div class="mb-5 p-4 glass-box rounded-xl border border-dc-border/30 bg-gradient-to-r from-dc-panel/20 to-transparent">'
+    return '<div class="mb-5 p-4 tc-card rounded-xl border border-dc-border">'
       + '<div class="flex flex-wrap gap-2">' + chips + '</div></div>';
   }
 
@@ -3158,9 +3158,9 @@
       renderSwissView(data);
     } catch (e) {
       if (container) container.innerHTML = '<div class="flex flex-col items-center justify-center py-16">'
-        + '<i data-lucide="info" class="w-8 h-8 text-dc-border mb-3"></i>'
-        + '<p class="text-sm text-dc-text/50">No Swiss bracket generated yet.</p>'
-        + '<button data-click="TOC.brackets.generate" class="mt-4 px-5 py-2 bg-theme text-dc-bg text-xs font-black uppercase tracking-widest rounded-lg hover:opacity-90">'
+        + '<i data-lucide="info" class="w-8 h-8 text-dc-text mb-3"></i>'
+        + '<p class="text-sm text-dc-text">No Swiss bracket generated yet.</p>'
+        + '<button data-click="TOC.brackets.generate" class="tc-btn tc-btn-primary mt-4">'
         + '<i data-lucide="zap" class="w-3.5 h-3.5 inline mr-1.5"></i>Generate Swiss Bracket</button></div>';
       iconsRefresh();
     }
@@ -3184,37 +3184,37 @@
     var container = document.querySelector('#swiss-standings-container');
     if (!container) return;
     if (!standings.length) {
-      container.innerHTML = '<p class="text-dc-text/50 text-sm text-center py-12">No standings data yet.</p>';
+      container.innerHTML = '<p class="text-dc-text text-sm text-center py-12">No standings data yet.</p>';
       return;
     }
     var isSolo = (window.TOC_CONFIG || {}).isSolo;
     var entityLabel = isSolo ? 'Player' : 'Team';
-    var html = '<div class="glass-box rounded-xl overflow-hidden">'
+    var html = '<div class="tc-card rounded-xl overflow-hidden">'
       + '<div class="overflow-x-auto">'
-      + '<table class="w-full text-xs">'
-      + '<thead><tr class="border-b border-dc-border/40">'
-      + '<th class="px-4 py-3 text-left font-bold text-dc-text uppercase tracking-widest w-10">#</th>'
-      + '<th class="px-4 py-3 text-left font-bold text-dc-text uppercase tracking-widest">' + entityLabel + '</th>'
-      + '<th class="px-4 py-3 text-center font-bold text-dc-success uppercase tracking-widest">W</th>'
-      + '<th class="px-4 py-3 text-center font-bold text-dc-danger uppercase tracking-widest">L</th>'
-      + '<th class="px-4 py-3 text-center font-bold text-dc-text uppercase tracking-widest">Bye</th>'
-      + '<th class="px-4 py-3 text-center font-bold text-dc-text uppercase tracking-widest">Buchholz</th>'
+      + '<table class="w-full text-[13px]">'
+      + '<thead><tr class="border-b border-dc-border">'
+      + '<th class="px-4 py-3 text-left font-semibold text-dc-text w-10">#</th>'
+      + '<th class="px-4 py-3 text-left font-semibold text-dc-text">' + entityLabel + '</th>'
+      + '<th class="px-4 py-3 text-center font-semibold text-dc-success">W</th>'
+      + '<th class="px-4 py-3 text-center font-semibold text-dc-danger">L</th>'
+      + '<th class="px-4 py-3 text-center font-semibold text-dc-text">Bye</th>'
+      + '<th class="px-4 py-3 text-center font-semibold text-dc-text">Buchholz</th>'
       + '</tr></thead><tbody>';
 
     standings.forEach(function(s, i) {
       var isTop = i < 4;
-      var rowClass = isTop ? 'border-b border-dc-border/20 bg-theme/5' : 'border-b border-dc-border/10 hover:bg-dc-surface/60 transition-colors';
-      var rankClass = i === 0 ? 'text-amber-400 font-black' : i < 3 ? 'text-dc-textBright font-bold' : 'text-dc-text';
+      var rowClass = isTop ? 'border-b border-dc-border bg-theme-muted' : 'border-b border-dc-border hover:bg-dc-panel transition-colors';
+      var rankClass = i === 0 ? 'text-dc-warning font-semibold' : i < 3 ? 'text-dc-textBright font-semibold' : 'text-dc-text';
       html += '<tr class="' + rowClass + '">'
-        + '<td class="px-4 py-3 font-mono ' + rankClass + '">' + (i + 1) + '</td>'
+        + '<td class="px-4 py-3 tabular-nums ' + rankClass + '">' + (i + 1) + '</td>'
         + '<td class="px-4 py-3"><div class="flex items-center gap-2">'
-        + (s.seed ? '<span class="text-[10px] font-mono text-dc-text/50 w-5">\u00b7' + s.seed + '</span>' : '<span class="w-5"></span>')
-        + '<span class="font-bold text-white truncate max-w-[200px]">' + _swissEsc(s.name || 'TBD') + '</span>'
+        + (s.seed ? '<span class="text-xs tabular-nums text-dc-text w-5">\u00b7' + s.seed + '</span>' : '<span class="w-5"></span>')
+        + '<span class="font-semibold text-dc-textBright truncate max-w-[200px]">' + _swissEsc(s.name || 'TBD') + '</span>'
         + '</div></td>'
-        + '<td class="px-4 py-3 text-center font-mono text-dc-success font-bold">' + (s.wins || 0) + '</td>'
-        + '<td class="px-4 py-3 text-center font-mono text-dc-danger">' + (s.losses || 0) + '</td>'
-        + '<td class="px-4 py-3 text-center font-mono text-dc-text">' + (s.byes || 0) + '</td>'
-        + '<td class="px-4 py-3 text-center font-mono text-dc-textBright">' + (s.buchholz || 0) + '</td>'
+        + '<td class="px-4 py-3 text-center tabular-nums text-dc-success font-semibold">' + (s.wins || 0) + '</td>'
+        + '<td class="px-4 py-3 text-center tabular-nums text-dc-danger">' + (s.losses || 0) + '</td>'
+        + '<td class="px-4 py-3 text-center tabular-nums text-dc-text">' + (s.byes || 0) + '</td>'
+        + '<td class="px-4 py-3 text-center tabular-nums text-dc-textBright">' + (s.buchholz || 0) + '</td>'
         + '</tr>';
     });
 
@@ -3255,16 +3255,16 @@
     ];
     var html = '<div class="p-6 space-y-5 max-w-lg">'
       + '<div class="flex items-center gap-3 mb-2">'
-      + '<div class="w-10 h-10 rounded-xl bg-theme/10 border border-theme/20 flex items-center justify-center">'
-      + '<i data-lucide="help-circle" class="w-5 h-5 text-theme/70"></i></div>'
-      + '<h3 class="font-display font-black text-lg text-white">How does the Live Draw work?</h3></div>'
+      + '<div class="w-10 h-10 rounded-xl bg-theme-muted border border-theme/40 flex items-center justify-center">'
+      + '<i data-lucide="help-circle" class="w-5 h-5 text-theme"></i></div>'
+      + '<h3 class="font-semibold text-lg text-dc-textBright">How does the Live Draw work?</h3></div>'
       + '<div class="space-y-3 text-sm text-dc-text leading-relaxed">'
       + steps.map(function(s, i) {
         return '<div class="flex gap-3">'
-          + '<div class="w-6 h-6 rounded-full bg-theme/10 border border-theme/20 flex items-center justify-center flex-shrink-0 mt-0.5">'
-          + '<span class="text-theme text-[10px] font-black">' + (i + 1) + '</span></div>'
-          + '<div><span class="text-white font-semibold">' + s.title + '</span>'
-          + '<p class="text-dc-text/70 text-xs mt-1">' + s.desc + '</p></div></div>';
+          + '<div class="w-6 h-6 rounded-full bg-theme-muted border border-theme/40 flex items-center justify-center flex-shrink-0 mt-0.5">'
+          + '<span class="text-theme text-xs font-semibold">' + (i + 1) + '</span></div>'
+          + '<div><span class="text-dc-textBright font-semibold">' + s.title + '</span>'
+          + '<p class="text-dc-text text-[13px] mt-1">' + s.desc + '</p></div></div>';
       }).join('')
       + '</div></div>';
     showOverlay('draw-guide', html);
@@ -3296,22 +3296,22 @@
     try {
       var data = await API.get('groups/play-in/preview/');
       var blockersHtml = (data.blockers && data.blockers.length)
-        ? '<div class="p-3 rounded-lg bg-red-500/10 border border-red-500/30 text-xs text-red-200 space-y-1">' + data.blockers.map(function(b) { return '<div>&bull; ' + esc(b) + '</div>'; }).join('') + '</div>'
-        : '<div class="p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-300">Ready to publish ' + esc(data.config.name) + ' (' + data.expected_play_in_matches + ' matches).</div>';
+        ? '<div class="p-3 rounded-lg bg-dc-dangerBg border border-dc-danger/30 text-[13px] text-dc-danger space-y-1">' + data.blockers.map(function(b) { return '<div>&bull; ' + esc(b) + '</div>'; }).join('') + '</div>'
+        : '<div class="p-3 rounded-lg bg-dc-successBg border border-dc-success/30 text-[13px] text-dc-success">Ready to publish ' + esc(data.config.name) + ' (' + data.expected_play_in_matches + ' matches).</div>';
       var directList = (data.direct_qualifiers || []).map(function(q) {
-        return '<li class="text-xs text-dc-textBright flex justify-between"><span>' + esc(q.name) + '</span><span class="text-dc-text/60 font-mono">' + esc(q.group_name) + ' #' + q.rank + '</span></li>';
+        return '<li class="text-[13px] text-dc-textBright flex justify-between"><span>' + esc(q.name) + '</span><span class="text-dc-text tabular-nums">' + esc(q.group_name) + ' #' + q.rank + '</span></li>';
       }).join('');
       var piList = (data.play_in_qualifiers || []).map(function(q) {
-        return '<li class="text-xs text-amber-200 flex justify-between"><span>' + esc(q.name) + '</span><span class="text-dc-text/60 font-mono">' + esc(q.group_name) + ' #' + q.rank + '</span></li>';
+        return '<li class="text-[13px] text-dc-warning flex justify-between"><span>' + esc(q.name) + '</span><span class="text-dc-text tabular-nums">' + esc(q.group_name) + ' #' + q.rank + '</span></li>';
       }).join('');
       var html = '<div class="p-6 space-y-4 max-w-2xl">'
-        + '<h3 class="text-lg font-bold text-white">Stage 2 Qualification Preview</h3>'
+        + '<h3 class="text-lg font-semibold text-dc-textBright">Stage 2 Qualification Preview</h3>'
         + blockersHtml
         + '<div class="grid grid-cols-1 md:grid-cols-2 gap-4">'
-        + '<div class="p-4 rounded-xl bg-dc-bg border border-dc-border"><h4 class="text-xs font-mono uppercase text-emerald-400 mb-2">Direct to Knockout (' + (data.direct_qualifiers || []).length + ')</h4><ul class="space-y-1.5">' + (directList || '<li class="text-xs text-dc-text/50">None yet</li>') + '</ul></div>'
-        + '<div class="p-4 rounded-xl bg-dc-bg border border-amber-400/30"><h4 class="text-xs font-mono uppercase text-amber-300 mb-2">' + esc(data.config.name) + ' (' + (data.play_in_qualifiers || []).length + ')</h4><ul class="space-y-1.5">' + (piList || '<li class="text-xs text-dc-text/50">None yet</li>') + '</ul></div>'
+        + '<div class="p-4 rounded-xl bg-dc-panel border border-dc-border"><h4 class="text-[13px] tabular-nums text-dc-success mb-2">Direct to Knockout (' + (data.direct_qualifiers || []).length + ')</h4><ul class="space-y-1.5">' + (directList || '<li class="text-[13px] text-dc-text">None yet</li>') + '</ul></div>'
+        + '<div class="p-4 rounded-xl bg-dc-panel border border-dc-warning/30"><h4 class="text-[13px] tabular-nums text-dc-warning mb-2">' + esc(data.config.name) + ' (' + (data.play_in_qualifiers || []).length + ')</h4><ul class="space-y-1.5">' + (piList || '<li class="text-[13px] text-dc-text">None yet</li>') + '</ul></div>'
         + '</div>'
-        + (data.ready && !data.already_generated ? '<div class="flex justify-end"><button data-click="TOC.brackets.generatePlayIn" class="px-5 py-2.5 bg-theme text-dc-bg text-xs font-black uppercase rounded-lg">Confirm &amp; Generate Stage 2</button></div>' : '')
+        + (data.ready && !data.already_generated ? '<div class="flex justify-end"><button data-click="TOC.brackets.generatePlayIn" class="tc-btn tc-btn-primary">Confirm &amp; Generate Stage 2</button></div>' : '')
         + '</div>';
       showOverlay('play-in-preview', html);
     } catch (e) {
@@ -3334,19 +3334,19 @@
     try {
       var data = await API.get('brackets/knockout-preview/');
       var blockersHtml = (data.blockers && data.blockers.length)
-        ? '<div class="p-3 rounded-lg bg-red-500/10 border border-red-500/30 text-xs text-red-200 space-y-1">' + data.blockers.map(function(b) { return '<div>&bull; ' + esc(b) + '</div>'; }).join('') + '</div>'
-        : '<div class="p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-300">Ready: ' + data.direct_count + ' direct + ' + data.play_in_count + ' Second Chance = ' + data.total_qualifiers + ' Knockout qualifiers.</div>';
+        ? '<div class="p-3 rounded-lg bg-dc-dangerBg border border-dc-danger/30 text-[13px] text-dc-danger space-y-1">' + data.blockers.map(function(b) { return '<div>&bull; ' + esc(b) + '</div>'; }).join('') + '</div>'
+        : '<div class="p-3 rounded-lg bg-dc-successBg border border-dc-success/30 text-[13px] text-dc-success">Ready: ' + data.direct_count + ' direct + ' + data.play_in_count + ' Second Chance = ' + data.total_qualifiers + ' Knockout qualifiers.</div>';
       var matchupsHtml = (data.projected_round1_matchups || []).map(function(m) {
-        return '<div class="flex items-center justify-between py-2 px-3 rounded-lg bg-dc-bg border border-dc-border text-xs">'
-          + '<span class="text-white font-semibold">#' + m.seed1 + ' ' + esc(m.participant1 ? m.participant1.name : 'TBD') + '</span>'
-          + '<span class="text-dc-text/40 font-mono">vs</span>'
-          + '<span class="text-white font-semibold">#' + m.seed2 + ' ' + esc(m.participant2 ? m.participant2.name : 'TBD') + '</span></div>';
+        return '<div class="flex items-center justify-between py-2 px-3 rounded-lg bg-dc-panel border border-dc-border text-[13px]">'
+          + '<span class="text-dc-textBright font-semibold">#' + m.seed1 + ' ' + esc(m.participant1 ? m.participant1.name : 'TBD') + '</span>'
+          + '<span class="text-dc-text tabular-nums">vs</span>'
+          + '<span class="text-dc-textBright font-semibold">#' + m.seed2 + ' ' + esc(m.participant2 ? m.participant2.name : 'TBD') + '</span></div>';
       }).join('');
       var html = '<div class="p-6 space-y-4 max-w-2xl">'
-        + '<h3 class="text-lg font-bold text-white">Knockout Bracket Preview (Round of ' + (data.total_qualifiers || 16) + ')</h3>'
+        + '<h3 class="text-lg font-semibold text-dc-textBright">Knockout Bracket Preview (Round of ' + (data.total_qualifiers || 16) + ')</h3>'
         + blockersHtml
-        + '<div class="space-y-2">' + (matchupsHtml || '<p class="text-xs text-dc-text/50">No projected matchups yet.</p>') + '</div>'
-        + (data.ready ? '<div class="flex justify-end"><button data-click="TOC.brackets.generatePlayoffs" class="px-5 py-2.5 bg-theme text-dc-bg text-xs font-black uppercase rounded-lg">Generate Knockout Bracket</button></div>' : '')
+        + '<div class="space-y-2">' + (matchupsHtml || '<p class="text-[13px] text-dc-text">No projected matchups yet.</p>') + '</div>'
+        + (data.ready ? '<div class="flex justify-end"><button data-click="TOC.brackets.generatePlayoffs" class="tc-btn tc-btn-primary">Generate Knockout Bracket</button></div>' : '')
         + '</div>';
       showOverlay('knockout-preview', html);
     } catch (e) {
@@ -3361,23 +3361,23 @@
     }
     var pi = (groupsData && groupsData.play_in_stage) ? groupsData.play_in_stage : {};
     var html = '<div class="p-6 space-y-4 max-w-lg">'
-      + '<h3 class="text-lg font-bold text-white">Customize Multi-Stage Format</h3>'
-      + '<p class="text-xs text-dc-text">Configure Stage 2 (Second Chance Group) before generating Stage 2 or Knockout.</p>'
-      + '<label class="flex items-center gap-3 p-3 rounded-xl bg-dc-bg border border-dc-border cursor-pointer">'
-      + '<input type="checkbox" id="ms-pi-enabled" class="w-4 h-4 accent-amber-400" ' + (pi.enabled ? 'checked' : '') + '>'
-      + '<div><span class="text-sm font-bold text-white block">Enable Stage 2 · Second Chance Group</span>'
-      + '<span class="text-xs text-dc-text">Third-place finishers play a fresh 0-pt round-robin for remaining Knockout spots.</span></div></label>'
+      + '<h3 class="text-lg font-semibold text-dc-textBright">Customize Multi-Stage Format</h3>'
+      + '<p class="text-[13px] text-dc-text">Configure Stage 2 (Second Chance Group) before generating Stage 2 or Knockout.</p>'
+      + '<label class="flex items-center gap-3 p-3 rounded-xl bg-dc-panel border border-dc-border cursor-pointer">'
+      + '<input type="checkbox" id="ms-pi-enabled" class="tc-check" ' + (pi.enabled ? 'checked' : '') + '>'
+      + '<div><span class="text-sm font-semibold text-dc-textBright block">Enable Stage 2 · Second Chance Group</span>'
+      + '<span class="text-[13px] text-dc-text">Third-place finishers play a fresh 0-pt round-robin for remaining Knockout spots.</span></div></label>'
       + '<div class="grid grid-cols-2 gap-3">'
-      + '<div><label class="text-xs text-dc-text block mb-1">Stage 2 Name</label>'
-      + '<input id="ms-pi-name" type="text" value="' + esc(pi.name || 'Second Chance Group') + '" class="w-full px-3 py-2 rounded-lg bg-dc-bg border border-dc-border text-sm text-white"></div>'
-      + '<div><label class="text-xs text-dc-text block mb-1">Source Rank from Groups</label>'
-      + '<input id="ms-pi-rank" type="number" min="2" max="8" value="' + (pi.source_rank || 3) + '" class="w-full px-3 py-2 rounded-lg bg-dc-bg border border-dc-border text-sm text-white"></div>'
+      + '<div><label class="text-[13px] text-dc-text block mb-1">Stage 2 Name</label>'
+      + '<input id="ms-pi-name" type="text" value="' + esc(pi.name || 'Second Chance Group') + '" class="tc-input w-full"></div>'
+      + '<div><label class="text-[13px] text-dc-text block mb-1">Source Rank from Groups</label>'
+      + '<input id="ms-pi-rank" type="number" min="2" max="8" value="' + (pi.source_rank || 3) + '" class="tc-input w-full"></div>'
       + '</div>'
-      + '<div><label class="text-xs text-dc-text block mb-1">Qualifiers Advancing from Stage 2 to Knockout</label>'
-      + '<input id="ms-pi-adv" type="number" min="1" max="16" value="' + (pi.advancement_count || 4) + '" class="w-full px-3 py-2 rounded-lg bg-dc-bg border border-dc-border text-sm text-white"></div>'
+      + '<div><label class="text-[13px] text-dc-text block mb-1">Qualifiers Advancing from Stage 2 to Knockout</label>'
+      + '<input id="ms-pi-adv" type="number" min="1" max="16" value="' + (pi.advancement_count || 4) + '" class="tc-input w-full"></div>'
       + '<div class="flex justify-end gap-2 pt-2">'
-      + '<button type="button" data-click="TOC.brackets.closeOverlay" class="px-4 py-2 rounded-lg border border-dc-border text-xs font-bold text-dc-text">Cancel</button>'
-      + '<button type="button" data-click="TOC.brackets.saveMultiStageFormat" data-busy-label="Saving…" class="px-5 py-2 rounded-lg bg-theme text-dc-bg text-xs font-black uppercase">Save Format</button>'
+      + '<button type="button" data-click="TOC.brackets.closeOverlay" class="tc-btn">Cancel</button>'
+      + '<button type="button" data-click="TOC.brackets.saveMultiStageFormat" data-busy-label="Saving…" class="tc-btn tc-btn-primary">Save Format</button>'
       + '</div></div>';
     showOverlay('multi-stage-format', html);
   }

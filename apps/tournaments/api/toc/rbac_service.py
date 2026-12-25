@@ -150,7 +150,7 @@ class TOCRBACService:
             }
 
         # Resolve tabs from capabilities
-        tabs = set()
+        tabs = {"overview"}
         for cap in merged_caps:
             allowed = self.CAPABILITY_TAB_MAP.get(cap, [])
             if allowed == "*":

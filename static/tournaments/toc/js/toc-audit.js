@@ -44,29 +44,29 @@
         if (!feed) return;
 
         if (!auditState.entries.length) {
-            feed.innerHTML = '<p class="text-xs text-dc-text italic text-center py-6">No audit entries found.</p>';
+            feed.innerHTML = '<p class="text-[13px] text-dc-text text-center py-6">No audit entries found.</p>';
             return;
         }
 
         feed.innerHTML = auditState.entries.map(e => {
             const time = relativeTime(e.created_at);
             const tabBadge = e.detail?.tab
-                ? `<span class="text-[9px] uppercase bg-dc-panel border border-dc-border text-dc-text px-1.5 py-0.5 rounded">${esc(e.detail.tab)}</span>`
+                ? `<span class="text-xs bg-dc-panel border border-dc-border text-dc-text px-1.5 py-0.5 rounded">${esc(e.detail.tab)}</span>`
                 : '';
             return `
-                <div class="flex items-start gap-3 px-3 py-2 rounded-lg hover:bg-dc-panel/50 transition-colors text-xs group">
+                <div class="flex items-start gap-3 px-3 py-2 rounded-lg hover:bg-dc-panel transition-colors text-[13px] group">
                     <div class="w-6 h-6 rounded-full bg-dc-surface border border-dc-border flex items-center justify-center shrink-0 mt-0.5">
                         <i data-lucide="activity" class="w-3 h-3 text-dc-text"></i>
                     </div>
                     <div class="flex-1 min-w-0">
                         <div class="flex items-center gap-2 flex-wrap">
-                            <span class="font-bold text-white">${esc(e.username)}</span>
-                            <span class="text-dc-text font-mono">${esc(e.action)}</span>
+                            <span class="font-semibold text-dc-textBright">${esc(e.username)}</span>
+                            <span class="text-dc-text tabular-nums">${esc(e.action)}</span>
                             ${tabBadge}
                         </div>
-                        ${e.diff ? `<pre class="text-[10px] text-dc-text/70 mt-1 truncate max-w-full font-mono hidden group-hover:block">${esc(JSON.stringify(e.diff).slice(0, 200))}</pre>` : ''}
+                        ${e.diff ? `<pre class="text-xs text-dc-text mt-1 truncate max-w-full tabular-nums hidden group-hover:block">${esc(JSON.stringify(e.diff).slice(0, 200))}</pre>` : ''}
                     </div>
-                    <span class="text-[10px] text-dc-text/50 shrink-0 whitespace-nowrap">${time}</span>
+                    <span class="text-xs text-dc-text shrink-0 whitespace-nowrap">${time}</span>
                 </div>
             `;
         }).join('');
@@ -148,17 +148,17 @@
         const s = map[status] || map.disconnected;
         dot.className = `w-2 h-2 rounded-full transition-colors ${s.color} ${s.cls}`;
         label.textContent = s.text;
-        label.className = `text-[9px] font-mono uppercase ${status === 'connected' ? 'text-dc-success' : 'text-dc-text/50'}`;
+        label.className = `text-[9px] font-mono uppercase ${status === 'connected' ? 'text-dc-success' : 'text-dc-text'}`;
     }
 
     function showToast (message, type = 'info') {
         const container = document.getElementById('toc-toast-container') || createToastContainer();
         const toast = document.createElement('div');
         const colors = {
-            info: 'border-dc-info/30 bg-dc-info/10 text-dc-info',
-            success: 'border-dc-success/30 bg-dc-success/10 text-dc-success',
-            warning: 'border-dc-warning/30 bg-dc-warning/10 text-dc-warning',
-            error: 'border-dc-danger/30 bg-dc-danger/10 text-dc-danger',
+            info: 'border-dc-info/30 bg-dc-infoBg text-dc-info',
+            success: 'border-dc-success/30 bg-dc-successBg text-dc-success',
+            warning: 'border-dc-warning/30 bg-dc-warningBg text-dc-warning',
+            error: 'border-dc-danger/30 bg-dc-dangerBg text-dc-danger',
         };
         toast.className = `px-4 py-2 rounded-lg border text-xs font-bold ${colors[type] || colors.info} shadow-lg animate-slide-in`;
         toast.textContent = message;
@@ -218,7 +218,7 @@
         let badge = btn.querySelector('.ws-badge');
         if (!badge) {
             badge = document.createElement('span');
-            badge.className = 'ws-badge absolute -top-1 -right-1 w-4 h-4 flex items-center justify-center text-[8px] font-bold bg-dc-danger text-white rounded-full';
+            badge.className = 'ws-badge absolute -top-1 -right-1 w-4 h-4 flex items-center justify-center text-xs font-semibold bg-dc-dangerBg text-dc-danger rounded-full';
             badge.textContent = '0';
             btn.style.position = 'relative';
             btn.appendChild(badge);

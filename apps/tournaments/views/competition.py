@@ -59,7 +59,7 @@ class TOCCompetitionView(TOCRegistrationMethodView):
         except cs.CompetitionError as exc:
             plan, plan_error = None, str(exc)
         return render(request, self.template_name, {
-            'tournament': tournament, 'board': data, 'config': data['config'], 'players': players,
+            **workspace_shell(request, tournament, 'in-game'), 'board': data, 'config': data['config'], 'players': players,
             'plan': plan, 'plan_error': plan_error, 'solo': tournament.participation_type == tournament.SOLO,
             'note': NOTES.get(request.GET.get('ok', '')), 'lifetime': cs.room_lifetime_hours(),
             'warn_hours': cs.WARN_BEFORE, 'evidence_choices': EVIDENCE_CHOICES,
@@ -210,7 +210,7 @@ class TOCQuickOpsView(TOCRegistrationMethodView):
         outcome = request.GET.get('ok', '')
         note = f'Stage updated to {tournament.get_status_display()}.' if outcome == 'advance' else self.NOTES.get(outcome)
         return render(request, self.template_name, {
-            'tournament': tournament, 'step': step, 'can_review_entries': checker.can_manage_registrations(), 'step_blocked': qo.blocked(tournament), 'rows': rows, 'progress': progress, 'champion': champ,
+            **workspace_shell(request, tournament, 'overview'), 'step': step, 'can_review_entries': checker.can_manage_registrations(), 'step_blocked': qo.blocked(tournament), 'rows': rows, 'progress': progress, 'champion': champ,
             'join_url': join_url, 'page_url': page_url, 'board': board, 'duo_on': duo.is_duo(tournament),
             'seated': sum(r['status'] == 'confirmed' for r in rows),
             'pending': sum(r['status'] in ('pending', 'payment_submitted', 'needs_review', 'submitted') for r in rows),

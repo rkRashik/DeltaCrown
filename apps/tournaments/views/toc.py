@@ -25,6 +25,133 @@ from apps.tournaments.services.lifecycle_service import TournamentLifecycleServi
 from apps.tournaments.services.staff_permission_checker import StaffPermissionChecker
 
 
+STANDINGS_FORMATS = ('group_playoff', 'round_robin', 'swiss', 'battle_royale')
+
+# One plain sentence per screen: the menu tooltip and the line under the screen title.
+SCREENS = {
+    'overview': ('Overview', 'layout-dashboard', "What needs you now, and how the event is going"),
+    'participants': ('Participants', 'users', "Everyone who signed up: approve, reject or move to the waitlist"),
+    'payments': ('Payments', 'wallet', "Check entry fee payments before approving players"),
+    'checkin': ('Check-in', 'user-check', "Who has checked in before matches start"),
+    'rosters': ('Rosters', 'users-round', "Team line-ups and substitutes"),
+    'matches': ('Matches', 'swords', "Every match: results, scores and match rooms"),
+    'schedule': ('Schedule', 'calendar', "When each round and match is played"),
+    'brackets': ('Bracket', 'git-branch', "Build and run the competition structure"),
+    'standings': ('Standings', 'list-ordered', "Points and rankings"),
+    'disputes': ('Disputes', 'scale', "Result disagreements waiting for your decision"),
+    'lobby': ('Lobbies', 'server', "Match rooms, room codes and game servers"),
+    'match-stats': ('Stats', 'bar-chart-3', "Leader boards, match endings and player stats"),
+    'announcements': ('Announcements', 'megaphone', "Post news to players and the event page"),
+    'notifications': ('Notifications', 'bell', "Messages players get automatically, and ones you send"),
+    'public-hub-config': ('Page layout', 'monitor-smartphone', "What visitors see on the event page"),
+    'rules': ('Rules', 'book-open', "Rules and info players read before joining"),
+    'streams': ('Streams', 'tv', "Live stream links shown on the event page"),
+    'clips': ('Media', 'film', "Player videos: review, link to a match and publish"),
+    'fan-predictions': ('Fan predictions', 'pie-chart', "Let fans guess match winners"),
+    'match-center': ('Match page', 'monitor-play', "What the public match page shows"),
+    'prizes': ('Prizes', 'trophy', "Prize pool and how it is split"),
+    'results-achievements': ('Results and awards', 'award', "Final placings, awards and payouts"),
+    'settings': ('Settings', 'settings', "Dates, format, entry and other event settings"),
+    'analytics': ('Analytics', 'chart-line', "Sign-ups, matches and money in numbers"),
+    'logs': ('Activity log', 'activity', "Who changed what, and when"),
+}
+# Tools that are pages of their own: label, icon, hint, URL name.
+TOOL_PAGES = {
+    'registration-method': ('Ways to join', 'link', "Quick Join, the registration form and Google Forms", 'toc:registration_method'),
+    'registration-form': ('Registration form', 'clipboard-list', "Questions players answer when they join", 'toc:form_configuration'),
+    'in-game': ('In-game pools', 'gamepad-2', "Draw, rooms and results for games played outside OwnLobby", 'toc:competition'),
+}
+MENU = {
+    'workspace': ('Overview', 'layout-dashboard', ('overview',)),
+    'registration': ('Players', 'users', ('participants', 'payments', 'checkin', 'rosters', 'registration-method', 'registration-form')),
+    'competition': ('Competition', 'swords', ('matches', 'schedule', 'brackets', 'standings', 'disputes', 'lobby', 'match-stats', 'in-game')),
+    'communication': ('Messages', 'message-square', ('announcements', 'notifications')),
+    'event-page': ('Event page', 'panels-top-left', ('public-hub-config', 'rules', 'streams', 'clips', 'fan-predictions', 'match-center')),
+    'rewards': ('Prizes', 'trophy', ('prizes', 'results-achievements')),
+    'settings': ('Settings', 'settings-2', ('settings', 'analytics', 'logs')),
+}
+
+
+def workspace_shell(request, tournament, active=''):
+    """Menu, permissions and event switcher shared by the TOC and its tool pages."""
+    from apps.tournaments.api.toc.rbac_service import TOCRBACService
+    from apps.tournaments.services.format_strategy import format_has_strategy, get_strategy
+    from apps.tournaments.services.staff_permission_checker import accessible_tournaments
+
+    t, user, game = tournament, request.user, tournament.game
+    permissions = TOCRBACService(t).get_user_permissions(user)
+    capabilities = permissions['capabilities'] or ['view_all']
+    full = 'full_access' in capabilities
+    fmt = getattr(t, 'format', '')
+    is_solo = getattr(t, 'participation_type', 'team') == 'solo'
+
+    hidden = set()
+    if is_solo:
+        hidden.add('rosters')
+    else:
+        hidden.add('in-game')
+    if not fmt:
+        hidden.add('brackets')
+    if fmt not in STANDINGS_FORMATS:
+        hidden.add('standings')
+    if fmt == 'battle_royale':  # leader boards and match endings are for versus formats (TCR-19)
+        hidden.add('match-stats')
+    if is_solo and not getattr(game, 'has_servers', False) and getattr(game, 'category', 'OTHER') not in ('FPS', 'MOBA', 'BR', 'SPORTS'):
+        hidden.add('lobby')
+    if not (user.is_superuser or t.organizer_id == user.id):
+        hidden.add('logs')
+    if not (full or 'edit_settings' in capabilities):
+        hidden |= {'registration-method', 'registration-form'}
+    if not (full or {'manage_brackets', 'edit_settings'} & set(capabilities)):
+        hidden.add('in-game')
+
+    # Every format gets a competition-structure screen; its name follows the format.
+    labels = {
+        'round_robin': {'brackets': 'League table'},
+        'swiss': {'brackets': 'Swiss rounds'},
+        'battle_royale': {'brackets': 'Lobbies and scoring'},
+    }.get(fmt, {})
+    if fmt and format_has_strategy(fmt):
+        labels = {**labels, **get_strategy(fmt).get_toc_tab_labels()}
+
+    hub = reverse('toc:hub', kwargs={'slug': t.slug})
+    # Menu follows the event: match day puts the competition first, a finished event puts results first.
+    order = {
+        Tournament.LIVE: ('workspace', 'competition', 'communication', 'event-page', 'registration', 'rewards', 'settings'),
+        Tournament.COMPLETED: ('workspace', 'rewards', 'event-page', 'competition', 'communication', 'registration', 'settings'),
+    }.get(t.status, ('workspace', 'registration', 'competition', 'communication', 'rewards', 'event-page', 'settings'))
+    tabs, groups = [], []
+    for key in order:
+        name, icon, screens = MENU[key]
+        items = []
+        for screen in screens:
+            if screen in hidden:
+                continue
+            if screen in TOOL_PAGES:
+                label, screen_icon, hint, url_name = TOOL_PAGES[screen]
+                items.append({'id': screen, 'label': label, 'icon': screen_icon, 'hint': hint, 'page': True,
+                              'url': reverse(url_name, kwargs={'slug': t.slug})})
+                continue
+            label, screen_icon, hint = SCREENS[screen]
+            tab = {'id': screen, 'label': labels.get(screen, label), 'icon': screen_icon, 'hint': hint, 'group': name,
+                   'url': f'{hub}#{screen}'}
+            tabs.append(tab)
+            if permissions['tabs'] == '*' or screen in permissions['tabs']:
+                items.append(tab)
+        if items:
+            groups.append({'id': key, 'label': name, 'icon': icon, 'tabs': items, 'active': any(i['id'] == active for i in items)})
+    return {
+        'tournament': t,
+        'toc_tabs': tabs,
+        'workspace_groups': groups,
+        'workspace_active': active,
+        'user_capabilities': capabilities,
+        'workspace_other_events': (
+            accessible_tournaments(user).exclude(pk=t.pk).select_related('game').order_by('-tournament_start', 'name')
+        ),
+    }
+
+
 class TOCView(LoginRequiredMixin, TemplateView):
     """
     Tournament Operations Center — organizer SPA shell.
@@ -115,162 +242,20 @@ class TOCView(LoginRequiredMixin, TemplateView):
             or t.organizer_id == self.request.user.id
         )
 
-        # Inject user capabilities for frontend RBAC enforcement
         user = self.request.user
-        if user.is_superuser or t.organizer_id == user.id:
-            ctx['user_capabilities'] = ['full_access']
-        else:
-            from apps.tournaments.models.staffing import TournamentStaffAssignment
-            assignments = TournamentStaffAssignment.objects.filter(
-                tournament=t, user=user, is_active=True,
-            ).select_related('role')
-            caps = set()
-            for a in assignments:
-                role_caps = getattr(a.role, 'capabilities', {}) or {}
-                for cap_name, enabled in role_caps.items():
-                    if enabled:
-                        caps.add(cap_name)
-            ctx['user_capabilities'] = sorted(caps) if caps else ['view_all']
+        ctx.update(workspace_shell(self.request, t))
 
-        # Tab definitions for sidebar rendering — context-aware
         participation = getattr(t, 'participation_type', 'team')
         is_solo = participation == 'solo'
         fmt = getattr(t, 'format', '')
-
         # Tree-style knockout brackets (for legacy template/JS that check has_brackets).
         has_brackets = fmt in ('single_elimination', 'double_elimination', 'group_playoff')
-        # Standings tab — any format where points/rankings are primary.
-        has_standings = fmt in ('group_playoff', 'round_robin', 'swiss', 'battle_royale')
         # Backwards compatibility for templates/JS that still read has_groups.
-        has_groups = has_standings
-        game_has_servers = getattr(game, 'has_servers', False) if game else False
-
-        # Every format gets a competition-structure tab (brackets / league / lobbies).
-        # Label and icon differ per format so the sidebar is always meaningful.
-        _STRUCT_TAB: dict[str, tuple[str, str]] = {
-            'single_elimination': ('Brackets',        'git-branch'),
-            'double_elimination': ('Brackets',        'git-branch'),
-            'group_playoff':      ('Brackets',        'git-branch'),
-            'round_robin':        ('League Table',    'list-ordered'),
-            'swiss':              ('Swiss Rounds',    'list-ordered'),
-            'battle_royale':      ('Lobbies & Scoring', 'crosshair'),
-        }
-        _struct_label, _struct_icon = _STRUCT_TAB.get(fmt, ('Brackets', 'git-branch'))
-
-        base_tabs = [
-            {'id': 'overview', 'label': 'Overview', 'icon': 'layout-dashboard', 'group': 'Workspace'},
-            {'id': 'participants', 'label': 'Participants', 'icon': 'users', 'group': 'Registration'},
-        ]
-        base_tabs.append({'id': 'payments', 'label': 'Payments', 'icon': 'wallet', 'group': 'Registration'})
-        if not is_solo:
-            base_tabs.append({'id': 'rosters', 'label': 'Rosters', 'icon': 'users-round', 'group': 'Registration'})
-        base_tabs.append({'id': 'checkin', 'label': 'Check-in', 'icon': 'user-check', 'group': 'Registration'})
-        if fmt:  # every format with a known competition structure gets this tab
-            base_tabs.append({'id': 'brackets', 'label': _struct_label, 'icon': _struct_icon, 'group': 'Competition'})
-        base_tabs.extend([
-            {'id': 'matches', 'label': 'Matches', 'icon': 'swords', 'group': 'Competition'},
-            {'id': 'schedule', 'label': 'Schedule', 'icon': 'calendar', 'group': 'Competition'},
-            {'id': 'disputes', 'label': 'Disputes', 'icon': 'scale', 'group': 'Competition'},
-        ])
-        if has_standings:
-            base_tabs.append({'id': 'standings', 'label': 'Standings', 'icon': 'trophy', 'group': 'Competition'})
-        if fmt != 'battle_royale':  # leader boards, match endings, player stats, public sharing (TCR-19)
-            base_tabs.append({'id': 'match-stats', 'label': 'Stats', 'icon': 'bar-chart-3', 'group': 'Competition'})
-        # Show Lobbies for multiplayer/team games or when game has dedicated servers
-        game_category = getattr(game, 'category', 'OTHER') if game else 'OTHER'
-        show_lobby = game_has_servers or (not is_solo) or game_category in ('FPS', 'MOBA', 'BR', 'SPORTS')
-        if show_lobby:
-            base_tabs.append({'id': 'lobby', 'label': 'Lobbies', 'icon': 'server', 'group': 'Competition'})
-        base_tabs.extend([
-            {'id': 'announcements', 'label': 'Announcements', 'icon': 'megaphone', 'group': 'Communication'},
-            {'id': 'notifications', 'label': 'Notifications', 'icon': 'bell', 'group': 'Communication'},
-            {'id': 'prizes', 'label': 'Prize setup', 'icon': 'trophy', 'group': 'Rewards'},
-            {'id': 'results-achievements', 'label': 'Results & Achievements', 'icon': 'award', 'group': 'Rewards'},
-            {'id': 'public-hub-config', 'label': 'Public page layout', 'icon': 'monitor-smartphone', 'group': 'Event page'},
-            {'id': 'streams', 'label': 'Streams', 'icon': 'tv', 'group': 'Event page'},
-            {'id': 'clips', 'label': 'Media', 'icon': 'film', 'group': 'Event page'},
-            {'id': 'rules', 'label': 'Rules & Info', 'icon': 'book-open', 'group': 'Event page'},
-            {'id': 'fan-predictions', 'label': 'Fan predictions', 'icon': 'pie-chart', 'group': 'Event page'},
-            {'id': 'match-center', 'label': 'Match page layout', 'icon': 'monitor-play', 'group': 'Event page'},
-            {'id': 'settings', 'label': 'Settings', 'icon': 'settings', 'group': 'Settings and reporting'},
-            {'id': 'analytics', 'label': 'Analytics', 'icon': 'bar-chart-3', 'group': 'Settings and reporting'},
-        ])
-        if ctx['can_view_logs']:
-            base_tabs.append({'id': 'logs', 'label': 'Activity log', 'icon': 'activity', 'group': 'Settings and reporting'})
-
-        # Phase 4: apply format-specific tab label overrides and inject UI metadata
-        # via the strategy registry so each format can rename/relabel its tabs
-        # without touching the template (e.g. "Matches" → "Fixtures" for RR).
-        from apps.tournaments.services.format_strategy import (
-            format_has_strategy,
-            get_strategy,
-        )
-        format_primary_surface = 'Bracket'
-        format_hub_ui = {}
-        if fmt and format_has_strategy(fmt):
-            _strategy = get_strategy(fmt)
-            _label_overrides = _strategy.get_toc_tab_labels()
-            for tab in base_tabs:
-                if tab['id'] in _label_overrides:
-                    tab['label'] = _label_overrides[tab['id']]
-            format_primary_surface = _strategy.get_primary_surface_name()
-            format_hub_ui = _strategy.get_hub_ui()
-
-        # One plain sentence per screen, shown as the menu tooltip.
-        tab_hints = {
-            'overview': "What needs you now, and how the event is going",
-            'participants': "Everyone who signed up: approve, reject or move to the waitlist",
-            'payments': "Check entry fee payments before approving players",
-            'rosters': "Team line-ups and substitutes",
-            'checkin': "Who has checked in before matches start",
-            'brackets': "Build and run the competition structure",
-            'matches': "Every match: results, scores and match rooms",
-            'schedule': "When each round and match is played",
-            'disputes': "Result disagreements waiting for your decision",
-            'standings': "Points and rankings",
-            'match-stats': "Leader boards and player stats",
-            'lobby': "Game lobbies and server details for players",
-            'announcements': "Post news to players and the event page",
-            'notifications': "Messages sent to players",
-            'prizes': "Prize pool and how it is split",
-            'results-achievements': "Final placings, awards and badges",
-            'public-hub-config': "What visitors see on the event page",
-            'streams': "Live stream links shown on the event page",
-            'clips': "Player videos: review, link to a match and publish",
-            'rules': "Rules and info players read before joining",
-            'fan-predictions': "Let fans guess match winners",
-            'match-center': "What the public match page shows",
-            'settings': "Dates, format, entry and other event settings",
-            'analytics': "Sign-ups, views and match numbers",
-            'logs': "Who changed what, and when",
-        }
-        for tab in base_tabs:
-            tab['hint'] = tab_hints.get(tab['id'], '')
-        ctx['toc_tabs'] = base_tabs
-        groups = {
-            'workspace': ('Workspace', 'layout-dashboard', "Your event at a glance"),
-            'registration': ('Registration', 'users', "Sign-ups, payments and check-in"),
-            'competition': ('Competition', 'brackets', "Brackets, matches, schedule and results"),
-            'communication': ('Communication', 'message-square', "Announcements and messages to players"),
-            'rewards': ('Rewards', 'trophy', "Prizes, placings and awards"),
-            'event-page': ('Event page', 'panels-top-left', "What the public sees: layout, streams and videos"),
-            'settings': ('Settings and reporting', 'settings-2', "Event settings, numbers and activity"),
-        }
-        # Menu follows the event: match day puts the competition first, a finished event puts results first.
-        order = {
-            Tournament.LIVE: ('workspace', 'competition', 'communication', 'event-page', 'registration', 'rewards', 'settings'),
-            Tournament.COMPLETED: ('workspace', 'rewards', 'event-page', 'competition', 'communication', 'registration', 'settings'),
-        }.get(t.status, ('workspace', 'registration', 'competition', 'communication', 'rewards', 'event-page', 'settings'))
-        ctx['workspace_groups'] = [
-            {'id': key, 'label': groups[key][0], 'icon': groups[key][1], 'hint': groups[key][2],
-             'tabs': [tab for tab in base_tabs if tab['group'] == groups[key][0]]}
-            for key in order
-        ]
-        from apps.tournaments.services.staff_permission_checker import accessible_tournaments
-        ctx['workspace_other_events'] = (
-            accessible_tournaments(self.request.user).exclude(pk=t.pk)
-            .select_related('game').order_by('-tournament_start', 'name')
-        )
+        has_standings = has_groups = fmt in STANDINGS_FORMATS
+        from apps.tournaments.services.format_strategy import format_has_strategy, get_strategy
+        strategy = get_strategy(fmt) if fmt and format_has_strategy(fmt) else None
+        format_primary_surface = strategy.get_primary_surface_name() if strategy else 'Bracket'
+        format_hub_ui = strategy.get_hub_ui() if strategy else {}
         ctx['participation_type'] = participation
         ctx['is_solo'] = is_solo
         ctx['has_brackets'] = has_brackets
@@ -352,6 +337,11 @@ class TOCFormConfigurationView(TOCView):
 
     template_name = 'tournaments/toc/form_configuration.html'
 
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        ctx.update(workspace_shell(self.request, self.tournament, 'registration-form'))
+        return ctx
+
 
 class TOCRegistrationMethodView(TOCView):
     """Organizer turns on any mix of Quick Join, the OwnLobby form and a Google Form (CL-02)."""
@@ -373,6 +363,7 @@ class TOCRegistrationMethodView(TOCView):
             'public_url': request.build_absolute_uri(reverse('tournaments:detail', kwargs={'slug': tournament.slug})),
             'needs_full_form': quick_mode(tournament) == 'full_form',
             'saved': request.GET.get('saved') == '1',
+            **workspace_shell(request, tournament, 'registration-method'),
         }
         ctx.update(extra)
         return render(request, self.template_name, ctx)
@@ -405,7 +396,7 @@ class TOCResponseImportView(TOCRegistrationMethodView):
 
     def _render(self, request, tournament, **ctx):
         from django.shortcuts import render
-        return render(request, self.template_name, {'tournament': tournament, **ctx})
+        return render(request, self.template_name, {**workspace_shell(request, tournament, 'registration-method'), **ctx})
 
     def get(self, request, *args, **kwargs):
         tournament = self._load(request)

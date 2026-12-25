@@ -1,0 +1,145 @@
+<div id="view-prizes" data-tab-content="prizes" class="hidden-view p-6 lg:p-8 max-w-[1700px] mx-auto space-y-6">
+    <div class="toc-section-header">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+            <div>
+                <h2 class="text-dc-textBright">Prizes and awards</h2>
+                <p class="text-dc-text">Set the prize pool, placement shares and special awards.</p>
+                <span id="prizes-sync-status" class="text-[13px] text-dc-text" role="status">Not synced yet</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <button id="prizes-refresh-btn" class="tc-btn">
+                    <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Refresh
+                </button>
+                <button id="prizes-publish-btn" data-cap-require="edit_settings" class="tc-btn" title="Recompute placements (Top 4) and publish prize standings.">
+                    <i data-lucide="megaphone" class="w-3.5 h-3.5"></i> Publish Placements
+                </button>
+                <button id="prizes-save-btn" data-cap-require="edit_settings" class="toc-workspace-button toc-workspace-primary">
+                    <i data-lucide="save" class="w-3.5 h-3.5"></i> Save Prizes
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="prizes-error-banner" class="hidden rounded-lg border border-dc-danger/30 bg-dc-dangerBg px-4 py-3"></div>
+    <div class="grid grid-cols-1 xl:grid-cols-12 gap-6">
+        <div class="xl:col-span-7 space-y-6 min-w-0">
+
+            <div class="tc-card rounded-xl p-5 space-y-3 border border-theme/40">
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-lg bg-theme-muted border border-theme/40 flex items-center justify-center">
+                        <i data-lucide="cpu" class="w-4 h-4 text-theme"></i>
+                    </div>
+                    <div class="flex-1">
+                        <h3 class="text-sm font-semibold text-dc-textBright">Award templates</h3>
+                        <p class="text-xs text-dc-text">Load game-specific special awards as a starting point.</p>
+                    </div>
+                </div>
+                <div class="flex flex-col sm:flex-row gap-2">
+                    <select id="prizes-smart-template" class="tc-input flex-1">
+                        <option value="">Custom (start from scratch)</option>
+                        <option value="valorant">Valorant — Match MVP / Headshot Machine / Clutch Minister</option>
+                        <option value="efootball">eFootball — Golden Boot / Golden Glove / Goal of the Tournament</option>
+                        <option value="pubgm">PUBG Mobile — Terminator / Lone Survivor</option>
+                        <option value="dota2">Dota 2 — Aegis MVP / Master Support</option>
+                        <option value="generic">Generic — MVP / Fan Favorite</option>
+                    </select>
+                    <button id="prizes-apply-template-btn" class="tc-btn tc-btn-primary">
+                        <i data-lucide="wand-2" class="w-3.5 h-3.5"></i> Apply template
+                    </button>
+                </div>
+            </div>
+
+            <div class="tc-card rounded-xl p-5 space-y-4">
+                <h3 class="text-xs font-medium text-theme flex items-center gap-2">
+                    <i data-lucide="banknote" class="w-4 h-4"></i>
+                    Prize pool
+                </h3>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-[13px]">
+                    <label class="space-y-1">
+                        <span class="text-xs text-dc-text">Currency</span>
+                        <input id="prizes-currency" type="text" maxlength="10" class="tc-input w-full" placeholder="BDT">
+                    </label>
+                    <label class="space-y-1">
+                        <span class="text-xs text-dc-text">Fiat Pool</span>
+                        <input id="prizes-fiat-pool" type="number" min="0" step="1" class="tc-input w-full" placeholder="0">
+                    </label>
+                    <label class="space-y-1">
+                        <span class="text-xs text-dc-text">{{ brand.features.coins }} Pool</span>
+                        <input id="prizes-coin-pool" type="number" min="0" step="1" class="tc-input w-full" placeholder="0">
+                    </label>
+                </div>
+                <label class="flex items-center justify-between rounded-lg border border-dc-border bg-dc-panel px-3 py-2 text-[13px]">
+                    <span class="text-dc-textBright">Enable participation certificates</span>
+                    <input id="prizes-certificates-enabled" type="checkbox" class="tc-check">
+                </label>
+            </div>
+
+            <div class="tc-card rounded-xl p-5 space-y-3">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-xs font-medium text-theme flex items-center gap-2">
+                        <i data-lucide="medal" class="w-4 h-4"></i>
+                        Placement Tiers
+                    </h3>
+                    <div class="flex items-center gap-3">
+                        <span class="text-xs text-dc-text">Allocated</span>
+                        <span id="prizes-pct-total" class="text-[13px] tabular-nums text-dc-textBright px-2 py-0.5 rounded border border-dc-border">0%</span>
+                        <button id="prizes-add-tier-btn" class="tc-btn">
+                            <i data-lucide="plus" class="w-3 h-3"></i> Add Tier
+                        </button>
+                    </div>
+                </div>
+                <div class="grid grid-cols-12 gap-2 px-1 text-xs text-dc-text">
+                    <div class="col-span-1">Rank</div>
+                    <div class="col-span-4">Title</div>
+                    <div class="col-span-2 text-center">Split %</div>
+                    <div class="col-span-2 text-right">Fiat</div>
+                    <div class="col-span-2 text-right">Coins</div>
+                    <div class="col-span-1"></div>
+                </div>
+                <div id="prizes-tier-list" class="space-y-2"></div>
+            </div>
+
+            <div class="tc-card rounded-xl p-5 space-y-3">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-xs font-medium text-theme flex items-center gap-2">
+                        <i data-lucide="award" class="w-4 h-4"></i>
+                        Special Awards
+                    </h3>
+                    <button id="prizes-add-award-btn" type="button" data-cap-require="edit_settings" disabled class="tc-btn">
+                        <i data-lucide="plus" class="w-3 h-3"></i> Add Award
+                    </button>
+                </div>
+                <div id="prizes-award-list" class="space-y-2"></div>
+                <p id="prizes-award-empty" class="hidden text-[13px] text-dc-text">No special awards yet — add MVPs, hardware drops, or sponsor prizes that aren't tied to bracket placement.</p>
+            </div>
+        </div>
+
+        <div class="xl:col-span-5 space-y-6">
+            <div class="flex items-center gap-3 text-xs font-medium text-dc-text">
+                <span class="h-px w-10 bg-theme-muted"></span>
+                Setup Preview
+            </div>
+            <div class="tc-card rounded-xl p-5 space-y-4">
+                <h3 class="text-xs font-medium text-theme flex items-center gap-2">
+                    <i data-lucide="eye" class="w-4 h-4"></i>
+                    Public Preview
+                </h3>
+                <div id="prizes-preview-status" class="text-xs tabular-nums text-dc-text">Loading…</div>
+                <div id="prizes-preview-podium" class="grid grid-cols-3 gap-2"></div>
+                <div id="prizes-preview-list" class="space-y-1"></div>
+                <div id="prizes-preview-achievements" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+            </div>
+
+            <div class="tc-card rounded-xl p-5 space-y-3">
+                <h3 class="text-xs font-medium text-theme flex items-center gap-2">
+                    <i data-lucide="award" class="w-4 h-4"></i>
+                    Operational Workflow
+                </h3>
+                <p class="text-[13px] text-dc-text leading-relaxed">Placement assignment, Third Place Match repair, claim review, payout marking, and recipient operations live in Results &amp; Achievements.</p>
+                <button data-tab="results-achievements" data-click="TOC.switchTab" data-click-args='["results-achievements"]' class="tc-btn">
+                    <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i> Open Results &amp; Achievements
+                </button>
+            </div>
+        </div>
+    </div>
+</div>

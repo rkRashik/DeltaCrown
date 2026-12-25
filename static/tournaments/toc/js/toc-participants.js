@@ -33,24 +33,24 @@
 
   /* ── Semantic Status Badges ────────────────────────────────────── */
   const STATUS_CONFIG = {
-    payment_submitted:  { bg: 'bg-amber-500/10',    border: 'border-amber-500/20',   text: 'text-amber-400',   label: 'Awaiting Verification', icon: 'clock' },
-    submitted:          { bg: 'bg-amber-500/10',    border: 'border-amber-500/20',   text: 'text-amber-400',   label: 'Awaiting Verification', icon: 'clock' },
-    needs_review:       { bg: 'bg-amber-500/10',    border: 'border-amber-500/20',   text: 'text-amber-400',   label: 'Awaiting Verification', icon: 'clock' },
-    confirmed:          { bg: 'bg-emerald-500/10',  border: 'border-emerald-500/20', text: 'text-emerald-400', label: 'Ready to Play', icon: 'check-circle' },
-    auto_approved:      { bg: 'bg-emerald-500/10',  border: 'border-emerald-500/20', text: 'text-emerald-400', label: 'Ready to Play', icon: 'check-circle' },
-    pending:            { bg: 'bg-orange-500/10',   border: 'border-orange-500/20',  text: 'text-orange-400',  label: 'Action Required', icon: 'alert-circle' },
-    waitlisted:         { bg: 'bg-purple-500/10',   border: 'border-purple-500/20',  text: 'text-purple-400',  label: 'Waitlist', icon: 'clock-3' },
-    rejected:           { bg: 'bg-red-500/10',      border: 'border-red-500/20',     text: 'text-red-400',     label: 'Disqualified', icon: 'x-circle' },
-    cancelled:          { bg: 'bg-zinc-500/10',     border: 'border-zinc-500/20',    text: 'text-zinc-400',    label: 'Cancelled', icon: 'minus-circle' },
-    no_show:            { bg: 'bg-red-500/10',      border: 'border-red-500/20',     text: 'text-red-400',     label: 'Disqualified', icon: 'x-circle' },
-    draft:              { bg: 'bg-zinc-500/10',     border: 'border-zinc-500/20',    text: 'text-zinc-400',    label: 'Draft', icon: 'file-edit' },
+    payment_submitted:  { bg: 'bg-dc-warningBg',    border: 'border-dc-warning/30',   text: 'text-dc-warning',   label: 'Awaiting Verification', icon: 'clock' },
+    submitted:          { bg: 'bg-dc-warningBg',    border: 'border-dc-warning/30',   text: 'text-dc-warning',   label: 'Awaiting Verification', icon: 'clock' },
+    needs_review:       { bg: 'bg-dc-warningBg',    border: 'border-dc-warning/30',   text: 'text-dc-warning',   label: 'Awaiting Verification', icon: 'clock' },
+    confirmed:          { bg: 'bg-dc-successBg',  border: 'border-dc-success/30', text: 'text-dc-success', label: 'Ready to Play', icon: 'check-circle' },
+    auto_approved:      { bg: 'bg-dc-successBg',  border: 'border-dc-success/30', text: 'text-dc-success', label: 'Ready to Play', icon: 'check-circle' },
+    pending:            { bg: 'bg-dc-warningBg',   border: 'border-dc-warning/30',  text: 'text-dc-warning',  label: 'Action Required', icon: 'alert-circle' },
+    waitlisted:         { bg: 'bg-theme-muted',   border: 'border-dc-border',  text: 'text-theme',  label: 'Waitlist', icon: 'clock-3' },
+    rejected:           { bg: 'bg-dc-dangerBg',      border: 'border-dc-danger/30',     text: 'text-dc-danger',     label: 'Disqualified', icon: 'x-circle' },
+    cancelled:          { bg: 'bg-dc-panel',     border: 'border-dc-border',    text: 'text-dc-text',    label: 'Cancelled', icon: 'minus-circle' },
+    no_show:            { bg: 'bg-dc-dangerBg',      border: 'border-dc-danger/30',     text: 'text-dc-danger',     label: 'Disqualified', icon: 'x-circle' },
+    draft:              { bg: 'bg-dc-panel',     border: 'border-dc-border',    text: 'text-dc-text',    label: 'Draft', icon: 'file-edit' },
   };
 
   const PAYMENT_CONFIG = {
-    Verified: { bg: 'bg-emerald-500/10', border: 'border-emerald-500/20', text: 'text-emerald-400' },
-    Pending:  { bg: 'bg-amber-500/10',   border: 'border-amber-500/20',   text: 'text-amber-400' },
-    Rejected: { bg: 'bg-red-500/10',     border: 'border-red-500/20',     text: 'text-red-400'  },
-    None:     { bg: 'bg-zinc-500/5',     border: 'border-zinc-500/10',    text: 'text-zinc-500' },
+    Verified: { bg: 'bg-dc-successBg', border: 'border-dc-success/30', text: 'text-dc-success' },
+    Pending:  { bg: 'bg-dc-warningBg',   border: 'border-dc-warning/30',   text: 'text-dc-warning' },
+    Rejected: { bg: 'bg-dc-dangerBg',     border: 'border-dc-danger/30',     text: 'text-dc-danger'  },
+    None:     { bg: 'bg-dc-panel',     border: 'border-dc-border',    text: 'text-dc-text' },
   };
 
   /* ── Load ───────────────────────────────────────────────────────── */
@@ -81,8 +81,8 @@
       if (tbody) {
         tbody.innerHTML = `
           <tr><td colspan="9" class="px-6 py-12 text-center">
-            <p class="text-red-400 text-sm">Failed to load participants.</p>
-            <button data-click="TOC.participants.load" class="mt-3 text-theme text-xs underline">Retry</button>
+            <p class="text-dc-danger text-sm">Failed to load participants.</p>
+            <button data-click="TOC.participants.load" class="tc-link mt-3 underline">Retry</button>
           </td></tr>`;
       }
     }
@@ -210,9 +210,9 @@
       tbody.innerHTML = `
         <tr><td colspan="9" class="px-6 py-16 text-center">
           <div class="flex flex-col items-center gap-3">
-            <i data-lucide="inbox" class="w-10 h-10 text-zinc-600"></i>
-            <p class="text-zinc-400 text-sm">No participants found.</p>
-            <p class="text-zinc-500 text-xs">Adjust filters or wait for registrations.</p>
+            <i data-lucide="inbox" class="w-10 h-10 text-dc-text"></i>
+            <p class="text-dc-text text-sm">No participants found.</p>
+            <p class="text-dc-text text-[13px]">Adjust filters or wait for registrations.</p>
           </div>
         </td></tr>`;
       return;
@@ -221,17 +221,17 @@
     tbody.innerHTML = rows.map(row => {
       const scBase = STATUS_CONFIG[row.status] || STATUS_CONFIG.draft;
       const sc = row.is_hard_blocked
-        ? { bg: 'bg-red-600/10', border: 'border-red-600/30', text: 'text-red-300', label: 'Blocked', icon: 'ban' }
+        ? { bg: 'bg-dc-dangerBg', border: 'border-dc-danger/30', text: 'text-dc-danger', label: 'Blocked', icon: 'ban' }
         : scBase;
       const pc = PAYMENT_CONFIG[row.payment_status] || PAYMENT_CONFIG.None;
       const checked = selectedIds.has(row.id) ? 'checked' : '';
       const isAwaitingVerification = ['payment_submitted', 'submitted', 'needs_review'].includes(row.status);
 
       let html = `
-        <tr class="border-b border-dc-border/30 hover:bg-white/[0.02] transition-colors cursor-pointer group"
+        <tr class="border-b border-dc-border hover:bg-dc-panel transition-colors cursor-pointer group"
             data-reg-id="${row.id}">
           <td class="px-3 py-2.5" data-click="event.stopPropagation">
-            <input type="checkbox" class="toc-checkbox row-select" value="${row.id}" ${checked}
+            <input type="checkbox" class="tc-check row-select" value="${row.id}" ${checked}
                    data-change="TOC.participants.toggleSelect" data-change-args="[${row.id}]" data-change-pass="checked">
           </td>
           <td class="px-3 py-2.5" data-click="TOC.participants.openDetail" data-click-args="[${row.id}]">
@@ -239,30 +239,30 @@
               ${(row.team_logo_url || row.profile_avatar_url)
                 ? `<img src="${esc(row.team_logo_url || row.profile_avatar_url)}" alt="" class="w-7 h-7 rounded-lg object-cover flex-shrink-0"
                        data-fallback="hide-show-next">
-                   <div class="w-7 h-7 rounded-lg bg-theme-surface border border-theme-border items-center justify-center flex-shrink-0" style="display:none">
-                     <span class="text-[10px] font-bold text-theme">${(row.participant_name || '?')[0].toUpperCase()}</span>
+                   <div class="w-7 h-7 rounded-lg bg-theme-muted border border-theme/40 items-center justify-center flex-shrink-0" style="display:none">
+                     <span class="text-xs font-semibold text-theme">${(row.participant_name || '?')[0].toUpperCase()}</span>
                    </div>`
-                : `<div class="w-7 h-7 rounded-lg bg-theme-surface border border-theme-border flex items-center justify-center flex-shrink-0">
-                     <span class="text-[10px] font-bold text-theme">${(row.participant_name || '?')[0].toUpperCase()}</span>
+                : `<div class="w-7 h-7 rounded-lg bg-theme-muted border border-theme/40 flex items-center justify-center flex-shrink-0">
+                     <span class="text-xs font-semibold text-theme">${(row.participant_name || '?')[0].toUpperCase()}</span>
                    </div>`}
               <div class="min-w-0">
                 <div class="flex items-center gap-1.5">
-                  <p class="text-white text-xs font-semibold truncate max-w-[160px]">${esc(row.participant_name)}</p>
-                  ${row.team_tag ? `<span class="text-[8px] px-1 py-0.5 rounded bg-theme/10 text-theme border border-theme/20 font-bold leading-none">${esc(row.team_tag)}</span>` : ''}
+                  <p class="text-dc-textBright text-[13px] font-semibold truncate max-w-[160px]">${esc(row.participant_name)}</p>
+                  ${row.team_tag ? `<span class="text-xs px-1 py-0.5 rounded bg-theme-muted text-theme border border-theme/40 font-semibold leading-none">${esc(row.team_tag)}</span>` : ''}
                 </div>
-                <p class="text-zinc-500 text-[10px] font-mono truncate">${esc(row.registration_number || row.username || '')}</p>
+                <p class="text-dc-text text-xs tabular-nums truncate">${esc(row.registration_number || row.username || '')}</p>
               </div>
-              ${row.is_guest_team ? '<span class="px-1.5 py-0.5 bg-purple-500/10 border border-purple-500/20 text-purple-400 text-[8px] font-bold uppercase tracking-widest rounded">Guest</span>' : ''}
+              ${row.is_guest_team ? '<span class="px-1.5 py-0.5 bg-theme-muted border border-dc-border text-theme text-xs font-medium rounded">Guest</span>' : ''}
             </div>
           </td>
           <td class="px-3 py-2.5" data-click="TOC.participants.openDetail" data-click-args="[${row.id}]">
-            <span class="inline-flex items-center gap-1 px-2 py-0.5 ${sc.bg} border ${sc.border} ${sc.text} text-[9px] font-bold uppercase tracking-widest rounded-md">
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 border text-xs font-medium rounded-md ${sc.bg} ${sc.border} ${sc.text}">
               <i data-lucide="${sc.icon}" class="w-2.5 h-2.5"></i>
               ${esc(sc.label)}
             </span>
           </td>
           <td class="px-3 py-2.5" data-click="TOC.participants.openDetail" data-click-args="[${row.id}]">
-            <span class="inline-flex px-2 py-0.5 ${pc.bg} border ${pc.border} ${pc.text} text-[9px] font-bold uppercase tracking-widest rounded-md">
+            <span class="inline-flex px-2 py-0.5 border text-xs font-medium rounded-md ${pc.bg} ${pc.border} ${pc.text}">
               ${esc(row.payment_status)}
             </span>
           </td>
@@ -271,37 +271,37 @@
           </td>
           <td class="px-3 py-2.5 text-center" data-click="event.stopPropagation">
             <button data-click="TOC.participants.toggleCheckin" data-click-args="[${row.id}]"
-                    class="w-8 h-5 rounded-full border transition-all relative ${
+                    class="tc-icon-btn ${
                       row.checked_in
-                        ? 'bg-emerald-500/20 border-emerald-500/40'
+                        ? 'bg-dc-successBg border-dc-success/30'
                         : 'bg-dc-panel border-dc-border'
                     }">
               <span class="absolute top-0.5 w-3.5 h-3.5 rounded-full transition-all ${
                 row.checked_in
-                  ? 'left-[14px] bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.4)]'
-                  : 'left-0.5 bg-zinc-500'
+                  ? 'left-[14px] bg-dc-success'
+                  : 'left-0.5 bg-dc-panel'
               }"></span>
             </button>
           </td>
-          <td class="px-3 py-2.5 text-center font-mono text-white text-xs" data-click="TOC.participants.openDetail" data-click-args="[${row.id}]">
-            ${row.seed != null ? row.seed : '<span class="text-zinc-600">—</span>'}
+          <td class="px-3 py-2.5 text-center tabular-nums text-dc-textBright text-[13px]" data-click="TOC.participants.openDetail" data-click-args="[${row.id}]">
+            ${row.seed != null ? row.seed : '<span class="text-dc-text">—</span>'}
           </td>
-          <td class="px-3 py-2.5 font-mono text-zinc-400 text-[10px]" data-click="TOC.participants.openDetail" data-click-args="[${row.id}]">
+          <td class="px-3 py-2.5 tabular-nums text-dc-text text-xs" data-click="TOC.participants.openDetail" data-click-args="[${row.id}]">
             ${row.team_id
               ? (row.coordinator
-                  ? `<div class="flex flex-col"><span class="text-theme text-[10px] not-italic">${esc(row.coordinator)}</span>${row.coordinator_game_id ? `<span class="text-zinc-500 text-[9px] font-mono">${esc(row.coordinator_game_id)}</span>` : ''}</div>`
-                  : '<span class="text-zinc-600">—</span>')
-              : `${esc(row.game_id || '—')}${row.game_id_self_reported ? '<span class="block text-[9px] font-sans text-zinc-500">Self-reported</span>' : ''}`}
+                  ? `<div class="flex flex-col"><span class="text-theme text-xs not-italic">${esc(row.coordinator)}</span>${row.coordinator_game_id ? `<span class="text-dc-text text-xs tabular-nums">${esc(row.coordinator_game_id)}</span>` : ''}</div>`
+                  : '<span class="text-dc-text">—</span>')
+              : `${esc(row.game_id || '—')}${row.game_id_self_reported ? '<span class="block text-xs font-sans text-dc-text">Self-reported</span>' : ''}`}
           </td>
           <td class="px-3 py-2.5 text-right" data-click="event.stopPropagation">
             <div class="flex items-center justify-end gap-1 opacity-80 group-hover:opacity-100 transition-opacity">
               <button data-click="TOC.participants.openDetail" data-click-args="[${row.id}]"
-                title="View participant" class="participant-view-button w-7 h-7 rounded-lg border flex items-center justify-center transition-colors">
+                title="View participant" class="tc-icon-btn participant-view-button">
                 <i data-lucide="eye" class="w-3 h-3 text-dc-text"></i>
               </button>
               ${isAwaitingVerification ? `
                 <button data-click="TOC.participants.toggleQuickReview" data-click-args="[${row.id}]"
-                  title="Quick Review" class="w-7 h-7 rounded-lg border border-theme/20 bg-theme/5 hover:bg-theme/15 flex items-center justify-center transition-colors">
+                  title="Quick Review" class="tc-icon-btn">
                   <i data-lucide="scan-eye" class="w-3 h-3 text-theme"></i>
                 </button>` : ''}
               ${actionButton(row, 'approve', 'check', 'emerald-400', 'Approve')}
@@ -330,14 +330,14 @@
   function renderCheckIcon(regId) {
     const flags = systemChecks[String(regId)] || systemChecks[regId];
     if (!flags || flags.length === 0) {
-      return `<span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-emerald-500/10" title="All checks passed">
-                <i data-lucide="check" class="w-3 h-3 text-emerald-400"></i>
+      return `<span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-dc-successBg" title="All checks passed">
+                <i data-lucide="check" class="w-3 h-3 text-dc-success"></i>
               </span>`;
     }
     const hasCritical = flags.some(f => f.severity === 'critical');
     const color = hasCritical ? 'red' : 'amber';
     const tooltip = flags.map(f => `${f.severity.toUpperCase()}: ${f.message}`).join('&#10;');
-    return `<span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-${color}-500/10 cursor-help"
+    return `<span class="inline-flex items-center justify-center w-5 h-5 rounded-full cursor-help bg-${color}-500/10"
                   title="${tooltip}">
               <i data-lucide="alert-triangle" class="w-3 h-3 text-${color}-400"></i>
             </span>`;
@@ -356,25 +356,25 @@
   function renderQuickReviewPanel(row) {
     const qp = row.quick_payment;
     if (!qp) {
-      return `<tr class="quick-review-row border-b border-theme/20 bg-theme/[0.03]" data-qr-id="${row.id}">
+      return `<tr class="quick-review-row border-b border-theme/40 bg-theme-muted" data-qr-id="${row.id}">
         <td colspan="9" class="px-6 py-4">
-          <p class="text-zinc-400 text-xs italic">No payment data found for this registration.</p>
+          <p class="text-dc-text text-[13px]">No payment data found for this registration.</p>
         </td>
       </tr>`;
     }
-    return `<tr class="quick-review-row border-b border-theme/20 bg-theme/[0.03]" data-qr-id="${row.id}">
+    return `<tr class="quick-review-row border-b border-theme/40 bg-theme-muted" data-qr-id="${row.id}">
       <td colspan="9" class="px-4 py-3">
         <div class="flex items-start gap-6 max-w-3xl">
-          <div class="flex-1 space-y-2 text-xs">
+          <div class="flex-1 space-y-2 text-[13px]">
             <div class="flex items-center gap-2 mb-2">
               <i data-lucide="scan-eye" class="w-3.5 h-3.5 text-theme"></i>
-              <span class="text-[9px] font-bold text-theme uppercase tracking-widest">Quick Review</span>
+              <span class="text-xs font-medium text-theme">Quick Review</span>
             </div>
             <div class="grid grid-cols-2 gap-x-6 gap-y-1.5">
-              <div><span class="text-zinc-500 text-[10px]">Transaction ID</span><p class="text-white font-mono text-xs font-bold">${esc(qp.transaction_id || '—')}</p></div>
-              <div><span class="text-zinc-500 text-[10px]">Sender Phone</span><p class="text-white font-mono text-xs font-bold">${esc(qp.payer_account_number || '—')}</p></div>
-              <div><span class="text-zinc-500 text-[10px]">Amount</span><p class="text-white font-mono text-xs">${qp.amount_bdt ? '৳' + esc(qp.amount_bdt) : '—'}</p></div>
-              <div><span class="text-zinc-500 text-[10px]">Method</span><p class="text-white text-xs">${esc(qp.method || '—')}</p></div>
+              <div><span class="text-dc-text text-xs">Transaction ID</span><p class="text-dc-textBright tabular-nums text-[13px] font-semibold">${esc(qp.transaction_id || '—')}</p></div>
+              <div><span class="text-dc-text text-xs">Sender Phone</span><p class="text-dc-textBright tabular-nums text-[13px] font-semibold">${esc(qp.payer_account_number || '—')}</p></div>
+              <div><span class="text-dc-text text-xs">Amount</span><p class="text-dc-textBright tabular-nums text-[13px]">${qp.amount_bdt ? '৳' + esc(qp.amount_bdt) : '—'}</p></div>
+              <div><span class="text-dc-text text-xs">Method</span><p class="text-dc-textBright text-[13px]">${esc(qp.method || '—')}</p></div>
             </div>
           </div>
           <div class="flex-shrink-0">
@@ -383,16 +383,16 @@
                       data-click="window.open" data-click-args="['${qp.proof_url}', &quot;_blank&quot;]"
                       class="w-20 h-20 object-cover rounded-lg border border-dc-border cursor-zoom-in hover:opacity-80 hover:border-theme/40 transition-all" />`
               : `<div class="w-20 h-20 rounded-lg border border-dc-border bg-dc-panel flex items-center justify-center">
-                   <i data-lucide="image-off" class="w-5 h-5 text-zinc-600"></i>
+                   <i data-lucide="image-off" class="w-5 h-5 text-dc-text"></i>
                  </div>`}
           </div>
           <div class="flex flex-col gap-2 flex-shrink-0 pt-2">
             <button data-click="TOC.participants.rowAction" data-click-args="[&quot;verify&quot;, ${row.id}]" data-cap-require="approve_payments"
-                    class="px-4 py-2 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-[10px] font-bold uppercase tracking-widest rounded-lg hover:bg-emerald-500/20 transition-colors flex items-center gap-1.5">
+                    class="tc-btn">
               <i data-lucide="check-circle" class="w-3 h-3"></i> Verify
             </button>
             <button data-click="TOC.participants.rowAction" data-click-args="[&quot;reject&quot;, ${row.id}]" data-cap-require="manage_registrations"
-                    class="px-4 py-2 bg-red-500/10 border border-red-500/20 text-red-400 text-[10px] font-bold uppercase tracking-widest rounded-lg hover:bg-red-500/20 transition-colors flex items-center gap-1.5">
+                    class="tc-btn is-danger">
               <i data-lucide="x-circle" class="w-3 h-3"></i> Reject
             </button>
           </div>
@@ -435,7 +435,7 @@
 
     return `<button data-click="TOC.participants.rowAction" data-click-args='["${action}", ${row.id}]'
               title="${title}"${capAttr}
-              class="w-7 h-7 rounded-lg border border-${color}/20 bg-${color}/5 hover:bg-${color}/15 flex items-center justify-center transition-colors">
+              class="tc-icon-btn border-${color}/20 bg-${color}/5 hover:bg-${color}/15">
               <i data-lucide="${icon}" class="w-3 h-3 text-${color}"></i>
             </button>`;
   }
@@ -461,28 +461,27 @@
     let html = '';
     // Prev
     html += `<button ${data.page <= 1 ? 'disabled' : ''} data-click="TOC.participants.goPage" data-click-args="[${data.page - 1}]"
-              class="w-7 h-7 rounded border border-dc-border text-zinc-400 hover:text-white hover:border-dc-borderLight disabled:opacity-30 disabled:cursor-not-allowed flex items-center justify-center transition-colors text-xs">
+              class="tc-icon-btn">
               <i data-lucide="chevron-left" class="w-3 h-3"></i></button>`;
 
     // Page numbers (show up to 7: first ... middle ... last)
     const pages = buildPageNumbers(data.page, data.pages);
     for (const p of pages) {
       if (p === '...') {
-        html += `<span class="px-1 text-zinc-600 text-[10px]">…</span>`;
+        html += `<span class="px-1 text-dc-text text-xs">…</span>`;
       } else {
         const active = p === data.page;
         html += `<button data-click="TOC.participants.goPage" data-click-args="[${p}]"
-                  class="w-7 h-7 rounded border text-[10px] font-bold flex items-center justify-center transition-colors
-                    ${active
-                      ? 'border-theme bg-theme/10 text-theme'
-                      : 'border-dc-border text-zinc-400 hover:text-white hover:border-dc-borderLight'
+                  class="tc-icon-btn ${active
+                      ? 'border-theme/40 bg-theme-muted text-theme'
+                      : 'border-dc-border text-dc-text hover:text-dc-textBright hover:border-dc-border'
                     }">${p}</button>`;
       }
     }
 
     // Next
     html += `<button ${data.page >= data.pages ? 'disabled' : ''} data-click="TOC.participants.goPage" data-click-args="[${data.page + 1}]"
-              class="w-7 h-7 rounded border border-dc-border text-zinc-400 hover:text-white hover:border-dc-borderLight disabled:opacity-30 disabled:cursor-not-allowed flex items-center justify-center transition-colors text-xs">
+              class="tc-icon-btn">
               <i data-lucide="chevron-right" class="w-3 h-3"></i></button>`;
 
     controls.innerHTML = html;
@@ -752,7 +751,7 @@
   /* ── Participant Detail Drawer — Card-based Layout ────────────── */
 
   async function openDetail(id) {
-    const revision = TOC.drawer.open('Loading participant...', '<div role="status" aria-label="Loading participant" class="flex items-center justify-center h-40"><div class="w-5 h-5 border-2 border-theme border-t-transparent rounded-full animate-spin"></div></div>');
+    const revision = TOC.drawer.open('Loading participant...', '<div role="status" aria-label="Loading participant" class="flex items-center justify-center h-40"><div class="w-5 h-5 border-2 border-theme/40 border-t-transparent rounded-full animate-spin"></div></div>');
 
     try {
       const d = await TOC.fetch(`${TOC.config.apiBase}/participants/${id}/`);
@@ -764,15 +763,15 @@
 
       // Team avatar — with onerror fallback for broken/missing logos
       const initials = (d.participant_name || '?')[0].toUpperCase();
-      const avatarFallback = `<div class="w-10 h-10 rounded-xl bg-theme-surface border border-theme-border flex items-center justify-center flex-shrink-0">
-            <span class="text-base font-bold text-theme">${initials}</span>
+      const avatarFallback = `<div class="w-10 h-10 rounded-xl bg-theme-muted border border-theme/40 flex items-center justify-center flex-shrink-0">
+            <span class="text-base font-semibold text-theme">${initials}</span>
           </div>`;
       const avatarSrc = ti.logo_url || d.profile_avatar_url || '';
       const avatarHtml = avatarSrc
-        ? `<img src="${esc(avatarSrc)}" alt="" class="w-10 h-10 rounded-xl object-cover border border-dc-border/50"
+        ? `<img src="${esc(avatarSrc)}" alt="" class="w-10 h-10 rounded-xl object-cover border border-dc-border"
                data-fallback="hide-show-next">
-           <div class="w-10 h-10 rounded-xl bg-theme-surface border border-theme-border items-center justify-center flex-shrink-0" style="display:none">
-            <span class="text-base font-bold text-theme">${initials}</span>
+           <div class="w-10 h-10 rounded-xl bg-theme-muted border border-theme/40 items-center justify-center flex-shrink-0" style="display:none">
+            <span class="text-base font-semibold text-theme">${initials}</span>
            </div>`
         : avatarFallback;
 
@@ -782,31 +781,31 @@
           <div class="toc-participant-details-heading">
             <h3>${d.team_id ? 'Team' : 'Player'} Identity</h3>
           </div>
-          <div class="toc-participant-details-body space-y-2.5 ">
+          <div class="toc-participant-details-body space-y-2.5">
             <div class="flex items-center gap-3 mb-3">
               ${avatarHtml}
               <div class="min-w-0">
                 <div class="flex items-center gap-2">
-                  ${d.team_slug ? `<a href="/teams/${esc(d.team_slug)}/" target="_blank" class="text-white font-bold text-sm hover:text-theme transition-colors">${esc(d.participant_name)}</a>` : `<strong class="text-sm">${esc(d.participant_name)}</strong>`}
-                  ${ti.tag ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-dc-surface border border-dc-border/50 text-dc-text font-mono">[${esc(ti.tag)}]</span>` : ''}
+                  ${d.team_slug ? `<a href="/teams/${esc(d.team_slug)}/" target="_blank" class="text-dc-textBright font-semibold text-sm hover:text-theme transition-colors">${esc(d.participant_name)}</a>` : `<strong class="text-sm">${esc(d.participant_name)}</strong>`}
+                  ${ti.tag ? `<span class="text-xs px-1.5 py-0.5 rounded bg-dc-surface border border-dc-border text-dc-text tabular-nums">[${esc(ti.tag)}]</span>` : ''}
                 </div>
-                <p class="toc-participant-muted text-[10px] font-mono">${esc(d.registration_number || '')}</p>
+                <p class="toc-participant-muted text-xs tabular-nums">${esc(d.registration_number || '')}</p>
               </div>
             </div>
-            ${d.username ? `<div class="flex justify-between"><span class="toc-participant-muted">Username</span><span class="text-white">@${esc(d.username)}</span></div>` : ''}
+            ${d.username ? `<div class="flex justify-between"><span class="toc-participant-muted">Username</span><span class="text-dc-textBright">@${esc(d.username)}</span></div>` : ''}
             <div class="flex justify-between"><span class="toc-participant-muted">Status</span>
               <span class="inline-flex items-center gap-1 px-2 py-0.5 toc-participant-status" data-tone="${sc.icon === 'check-circle' ? 'success' : sc.icon === 'x-circle' ? 'danger' : 'neutral'}">
                 <i data-lucide="${sc.icon}" class="w-2.5 h-2.5"></i> ${esc(sc.label)}
               </span>
             </div>
             <div class="flex justify-between"><span class="toc-participant-muted">Check-In</span>
-              <span class="${d.checked_in ? 'toc-participant-success font-bold' : 'toc-participant-muted'}">${d.checked_in ? '✓ Checked In' : 'Not checked in'}</span>
+              <span class="${d.checked_in ? 'toc-participant-success font-semibold' : 'toc-participant-muted'}">${d.checked_in ? '✓ Checked In' : 'Not checked in'}</span>
             </div>
-            ${d.seed != null ? `<div class="flex justify-between"><span class="toc-participant-muted">Seed</span><span class="text-white font-mono font-bold">#${d.seed}</span></div>` : ''}
-            ${d.slot_number != null ? `<div class="flex justify-between"><span class="toc-participant-muted">Slot</span><span class="text-white font-mono">${d.slot_number}</span></div>` : ''}
-            ${d.waitlist_position != null ? `<div class="flex justify-between"><span class="toc-participant-muted">Waitlist</span><span class="text-white font-mono">#${d.waitlist_position}</span></div>` : ''}
-            ${d.is_guest_team ? '<div class="flex justify-between"><span class="toc-participant-muted">Guest Team</span><span class="text-purple-400 font-bold">Yes</span></div>' : ''}
-            <div class="flex justify-between"><span class="toc-participant-muted">Registered</span><span class="text-white font-mono text-[10px]">${formatDate(d.registered_at)}</span></div>
+            ${d.seed != null ? `<div class="flex justify-between"><span class="toc-participant-muted">Seed</span><span class="text-dc-textBright tabular-nums font-semibold">#${d.seed}</span></div>` : ''}
+            ${d.slot_number != null ? `<div class="flex justify-between"><span class="toc-participant-muted">Slot</span><span class="text-dc-textBright tabular-nums">${d.slot_number}</span></div>` : ''}
+            ${d.waitlist_position != null ? `<div class="flex justify-between"><span class="toc-participant-muted">Waitlist</span><span class="text-dc-textBright tabular-nums">#${d.waitlist_position}</span></div>` : ''}
+            ${d.is_guest_team ? '<div class="flex justify-between"><span class="toc-participant-muted">Guest Team</span><span class="text-theme font-semibold">Yes</span></div>' : ''}
+            <div class="flex justify-between"><span class="toc-participant-muted">Registered</span><span class="text-dc-textBright tabular-nums text-xs">${formatDate(d.registered_at)}</span></div>
           </div>
         </div>`;
 
@@ -817,18 +816,18 @@
         coordinatorCard = `
           <div class="toc-participant-details-section">
             <div class="toc-participant-details-heading flex items-center gap-2">
-              <i data-lucide="crown" class="w-3 h-3 text-amber-400"></i>
+              <i data-lucide="crown" class="w-3 h-3 text-dc-warning"></i>
               <h3>IGL / Coordinator</h3>
             </div>
-            <div class="toc-participant-details-body space-y-2 ">
+            <div class="toc-participant-details-body space-y-2">
               <div class="flex justify-between">
                 <span class="toc-participant-muted">Name</span>
                 ${coord.profile_slug
                   ? `<a href="/u/${esc(coord.profile_slug)}/" target="_blank" class="text-theme hover:underline font-medium">${esc(coord.display_name)}</a>`
-                  : `<span class="text-white font-medium">${esc(coord.display_name)}</span>`}
+                  : `<span class="text-dc-textBright font-medium">${esc(coord.display_name)}</span>`}
               </div>
-              <div class="flex justify-between"><span class="toc-participant-muted">Role</span><span class="text-amber-400 text-[10px] font-bold">${esc(coord.role || 'IGL')}</span></div>
-              ${coord.game_id ? `<div class="flex justify-between"><span class="toc-participant-muted">${esc(gameIdLabel)}</span><span class="toc-participant-success font-mono text-[10px]">${esc(coord.game_id)}</span></div>` : ''}
+              <div class="flex justify-between"><span class="toc-participant-muted">Role</span><span class="text-dc-warning text-xs font-semibold">${esc(coord.role || 'IGL')}</span></div>
+              ${coord.game_id ? `<div class="flex justify-between"><span class="toc-participant-muted">${esc(gameIdLabel)}</span><span class="toc-participant-success tabular-nums text-xs">${esc(coord.game_id)}</span></div>` : ''}
             </div>
           </div>`;
       }
@@ -843,13 +842,13 @@
             <div class="toc-participant-details-heading">
               <h3>Communication</h3>
             </div>
-            <div class="toc-participant-details-body space-y-2 ">
+            <div class="toc-participant-details-body space-y-2">
               ${channels.map(ch => {
                 const icon = iconMap[(ch.key || '').toLowerCase()] || 'globe';
                 const val = ch.value || '—';
                 return `<div class="flex items-center justify-between">
                   <span class="flex items-center gap-1.5 toc-participant-muted"><i data-lucide="${icon}" class="w-3 h-3"></i>${esc(ch.label)}</span>
-                  <span class="text-white font-mono text-[10px]">${esc(val)}</span>
+                  <span class="text-dc-textBright tabular-nums text-xs">${esc(val)}</span>
                 </div>`;
               }).join('')}
             </div>
@@ -863,20 +862,20 @@
           <div class="toc-participant-details-heading">
             <h3>Automated Checks</h3>
           </div>
-          <div class="toc-participant-details-body ">
+          <div class="toc-participant-details-body">
             ${regFlags.length === 0
               ? `<div class="flex items-center gap-2 toc-participant-success">
                    <i data-lucide="check-circle" class="w-4 h-4"></i>
-                   <span class="font-bold">All system checks passed</span>
+                   <span class="font-semibold">All system checks passed</span>
                  </div>`
               : `<div class="space-y-2">${regFlags.map(f => {
                   const c = f.severity === 'critical' ? 'red' : f.severity === 'warning' ? 'amber' : 'sky';
-                  return `<div class="flex items-start gap-2 p-2 rounded-lg bg-${c}-500/5 border border-${c}-500/10">
-                    <i data-lucide="${f.severity === 'info' ? 'info' : 'alert-triangle'}" class="w-3.5 h-3.5 text-${c}-400 flex-shrink-0 mt-0.5"></i>
+                  return `<div class="flex items-start gap-2 p-2 rounded-lg border bg-${c}-500/5 border-${c}-500/10">
+                    <i data-lucide="${f.severity === 'info' ? 'info' : 'alert-triangle'}" class="w-3.5 h-3.5 flex-shrink-0 mt-0.5 text-${c}-400"></i>
                     <div>
-                      <span class="text-[9px] font-bold text-${c}-400 uppercase tracking-widest">${esc(f.severity)}</span>
-                      <p class="text-zinc-300 text-xs mt-0.5">${esc(f.message)}</p>
-                      ${f.details ? `<p class="toc-participant-muted text-[10px] mt-0.5">${esc(f.details)}</p>` : ''}
+                      <span class="text-xs font-medium text-${c}-400">${esc(f.severity)}</span>
+                      <p class="text-dc-textBright text-[13px] mt-0.5">${esc(f.message)}</p>
+                      ${f.details ? `<p class="toc-participant-muted text-xs mt-0.5">${esc(f.details)}</p>` : ''}
                     </div>
                   </div>`;
                 }).join('')}</div>`
@@ -893,18 +892,18 @@
             <div class="toc-participant-details-heading">
               <h3>Payment Details</h3>
             </div>
-            <div class="toc-participant-details-body space-y-2 ">
-              <div class="flex justify-between"><span class="toc-participant-muted">Status</span><span class="${ppc.text} font-bold">${esc(d.payment.status_display)}</span></div>
-              ${d.payment.method ? `<div class="flex justify-between"><span class="toc-participant-muted">Method</span><span class="text-white">${esc(d.payment.method)}</span></div>` : ''}
-              ${d.payment.amount_bdt ? `<div class="flex justify-between"><span class="toc-participant-muted">Amount</span><span class="text-white font-mono font-bold">৳${esc(d.payment.amount_bdt)}</span></div>` : ''}
-              ${d.payment.transaction_id ? `<div class="flex justify-between"><span class="toc-participant-muted">Transaction ID</span><span class="text-white font-mono text-[10px]">${esc(d.payment.transaction_id)}</span></div>` : ''}
-              ${d.payment.payer_account_number ? `<div class="flex justify-between"><span class="toc-participant-muted">Sender Phone</span><span class="text-white font-mono text-[10px]">${esc(d.payment.payer_account_number)}</span></div>` : ''}
-              ${d.payment.reference_number ? `<div class="flex justify-between"><span class="toc-participant-muted">Reference</span><span class="text-white font-mono text-[10px]">${esc(d.payment.reference_number)}</span></div>` : ''}
-              ${d.payment.verified_by ? `<div class="flex justify-between"><span class="toc-participant-muted">Verified By</span><span class="text-white">${esc(d.payment.verified_by)}</span></div>` : ''}
+            <div class="toc-participant-details-body space-y-2">
+              <div class="flex justify-between"><span class="toc-participant-muted">Status</span><span class="font-semibold ${ppc.text}">${esc(d.payment.status_display)}</span></div>
+              ${d.payment.method ? `<div class="flex justify-between"><span class="toc-participant-muted">Method</span><span class="text-dc-textBright">${esc(d.payment.method)}</span></div>` : ''}
+              ${d.payment.amount_bdt ? `<div class="flex justify-between"><span class="toc-participant-muted">Amount</span><span class="text-dc-textBright tabular-nums font-semibold">৳${esc(d.payment.amount_bdt)}</span></div>` : ''}
+              ${d.payment.transaction_id ? `<div class="flex justify-between"><span class="toc-participant-muted">Transaction ID</span><span class="text-dc-textBright tabular-nums text-xs">${esc(d.payment.transaction_id)}</span></div>` : ''}
+              ${d.payment.payer_account_number ? `<div class="flex justify-between"><span class="toc-participant-muted">Sender Phone</span><span class="text-dc-textBright tabular-nums text-xs">${esc(d.payment.payer_account_number)}</span></div>` : ''}
+              ${d.payment.reference_number ? `<div class="flex justify-between"><span class="toc-participant-muted">Reference</span><span class="text-dc-textBright tabular-nums text-xs">${esc(d.payment.reference_number)}</span></div>` : ''}
+              ${d.payment.verified_by ? `<div class="flex justify-between"><span class="toc-participant-muted">Verified By</span><span class="text-dc-textBright">${esc(d.payment.verified_by)}</span></div>` : ''}
               ${d.payment.reject_reason ? `<div class="flex justify-between"><span class="toc-participant-muted">Reject Reason</span><span class="toc-participant-danger">${esc(d.payment.reject_reason)}</span></div>` : ''}
               ${d.payment.proof_image ? `
-                <div class="mt-2 pt-2 border-t border-dc-border/30">
-                  <p class="text-[9px] toc-participant-muted uppercase tracking-widest mb-2">Payment Proof</p>
+                <div class="mt-2 pt-2 border-t border-dc-border">
+                  <p class="text-xs toc-participant-muted mb-2">Payment Proof</p>
                   <img src="${d.payment.proof_image}" alt="Payment proof"
                        data-click="window.open" data-click-args="['${d.payment.proof_image}', &quot;_blank&quot;]"
                        class="w-full max-h-48 object-contain rounded-lg border border-dc-border cursor-zoom-in hover:opacity-80 transition-opacity" />
@@ -925,11 +924,11 @@
             <div class="toc-participant-details-heading">
               <h3>Registration Answers</h3>
             </div>
-            <div class="toc-participant-details-body space-y-2 ">
+            <div class="toc-participant-details-body space-y-2">
               ${regDataFiltered.map(([k, v]) => `
                 <div class="flex justify-between gap-3">
                   <span class="toc-participant-muted shrink-0">${esc(identityLabels[k] || k.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase()))}</span>
-                  <span class="text-white text-right font-mono text-[10px] break-all">${esc(typeof v === 'object' ? JSON.stringify(v) : String(v))}</span>
+                  <span class="text-dc-textBright text-right tabular-nums text-xs break-all">${esc(typeof v === 'object' ? JSON.stringify(v) : String(v))}</span>
                 </div>
               `).join('')}
             </div>
@@ -940,27 +939,27 @@
       let lineupCard = '';
       if (d.lineup_snapshot && d.lineup_snapshot.length > 0) {
         const roleIcon = (p) => {
-          if (p.role === 'OWNER' || p.is_igl || p.is_tournament_captain) return `<span class="inline-flex items-center gap-0.5 text-[9px] px-1.5 py-0.5 rounded font-bold bg-amber-500/20 text-amber-400"><i data-lucide="crown" class="w-2.5 h-2.5"></i>IGL</span>`;
-          if (p.roster_slot === 'SUBSTITUTE') return `<span class="text-[9px] px-1.5 py-0.5 rounded bg-slate-500/20 text-slate-400">SUB</span>`;
-          return `<span class="text-[9px] px-1.5 py-0.5 rounded bg-dc-surface/60 text-dc-text border border-dc-border/30">START</span>`;
+          if (p.role === 'OWNER' || p.is_igl || p.is_tournament_captain) return `<span class="inline-flex items-center gap-0.5 text-xs px-1.5 py-0.5 rounded font-semibold bg-dc-warningBg text-dc-warning"><i data-lucide="crown" class="w-2.5 h-2.5"></i>IGL</span>`;
+          if (p.roster_slot === 'SUBSTITUTE') return `<span class="text-xs px-1.5 py-0.5 rounded bg-dc-panel text-dc-text">SUB</span>`;
+          return `<span class="text-xs px-1.5 py-0.5 rounded bg-dc-panel text-dc-text border border-dc-border">START</span>`;
         };
         lineupCard = `
           <div class="toc-participant-details-section">
             <div class="toc-participant-details-heading">
               <h3>Roster (${d.lineup_snapshot.length})</h3>
             </div>
-            <table class="w-full text-[10px]">
-              <thead><tr class="border-b border-dc-border/30 toc-participant-muted">
+            <table class="w-full text-xs">
+              <thead><tr class="border-b border-dc-border toc-participant-muted">
                 <th class="text-left px-4 py-1.5">Player</th>
                 <th class="text-left px-2 py-1.5">Role</th>
                 <th class="text-left px-2 py-1.5">${esc(gameIdLabel)}</th>
               </tr></thead>
-              <tbody class="divide-y divide-dc-border/20">
+              <tbody class="divide-y divide-dc-border">
                 ${d.lineup_snapshot.map(p => {
                   const name = p.display_name || p.username || 'Unknown';
-                  const profileLink = p.profile_slug ? `<a href="/u/${esc(p.profile_slug)}/" target="_blank" class="text-white hover:text-theme transition-colors">${esc(name)}</a>` : `<span class="text-white">${esc(name)}</span>`;
-                  const gid = p.game_id ? `<span class="font-mono toc-participant-success">${esc(p.game_id)}</span>` : `<span class="toc-participant-muted italic">—</span>`;
-                  return `<tr class="hover:bg-white/[.02]">
+                  const profileLink = p.profile_slug ? `<a href="/u/${esc(p.profile_slug)}/" target="_blank" class="text-dc-textBright hover:text-theme transition-colors">${esc(name)}</a>` : `<span class="text-dc-textBright">${esc(name)}</span>`;
+                  const gid = p.game_id ? `<span class="tabular-nums toc-participant-success">${esc(p.game_id)}</span>` : `<span class="toc-participant-muted">—</span>`;
+                  return `<tr class="hover:bg-dc-panel">
                     <td class="px-4 py-1.5">${profileLink}</td>
                     <td class="px-2 py-1.5">${roleIcon(p)}</td>
                     <td class="px-2 py-1.5">${gid}</td>
@@ -980,16 +979,16 @@
               <h3>Team Links</h3>
             </div>
             <div class="p-4 flex flex-wrap gap-2">
-              ${ti.discord_invite_url ? `<a href="${esc(ti.discord_invite_url)}" target="_blank" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#5865F2]/10 border border-[#5865F2]/20 text-[#7289DA] text-[10px] font-medium hover:bg-[#5865F2]/20"><i data-lucide="message-circle" class="w-3 h-3"></i>Discord</a>` : ''}
-              ${ti.twitter_url ? `<a href="${esc(ti.twitter_url)}" target="_blank" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-500/10 border border-sky-500/20 text-sky-400 text-[10px] font-medium hover:bg-sky-500/20"><i data-lucide="twitter" class="w-3 h-3"></i>Twitter</a>` : ''}
-              ${ti.website_url ? `<a href="${esc(ti.website_url)}" target="_blank" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-dc-surface border border-dc-border/50 text-dc-text text-[10px] font-medium hover:border-dc-borderLight"><i data-lucide="globe" class="w-3 h-3"></i>Website</a>` : ''}
+              ${ti.discord_invite_url ? `<a href="${esc(ti.discord_invite_url)}" target="_blank" class="tc-btn"><i data-lucide="message-circle" class="w-3 h-3"></i>Discord</a>` : ''}
+              ${ti.twitter_url ? `<a href="${esc(ti.twitter_url)}" target="_blank" class="tc-btn"><i data-lucide="twitter" class="w-3 h-3"></i>Twitter</a>` : ''}
+              ${ti.website_url ? `<a href="${esc(ti.website_url)}" target="_blank" class="tc-btn"><i data-lucide="globe" class="w-3 h-3"></i>Website</a>` : ''}
             </div>
           </div>`;
       }
 
       // ━━ Timestamps ━━
       const timestampsHtml = `
-        <div class="pt-3 border-t border-dc-border/30 text-[10px] toc-participant-muted space-y-1">
+        <div class="pt-3 border-t border-dc-border text-xs toc-participant-muted space-y-1">
           <p>Created: ${formatDate(d.created_at)}</p>
           <p>Updated: ${formatDate(d.updated_at)}</p>
         </div>`;

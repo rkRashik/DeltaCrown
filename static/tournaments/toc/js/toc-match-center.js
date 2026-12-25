@@ -76,22 +76,22 @@
         if (!el) return;
 
         if (tone === 'loading') {
-            el.className = 'text-[10px] font-mono text-dc-warning mt-2';
+            el.className = 'text-xs tabular-nums text-dc-warning mt-2';
             el.textContent = message || 'Syncing...';
             return;
         }
         if (tone === 'error') {
-            el.className = 'text-[10px] font-mono text-dc-danger mt-2';
+            el.className = 'text-xs tabular-nums text-dc-danger mt-2';
             el.textContent = message || 'Sync failed';
             return;
         }
         if (tone === 'success') {
-            el.className = 'text-[10px] font-mono text-dc-success mt-2';
+            el.className = 'text-xs tabular-nums text-dc-success mt-2';
             el.textContent = message || 'Synced';
             return;
         }
 
-        el.className = 'text-[10px] font-mono text-dc-text mt-2';
+        el.className = 'text-xs tabular-nums text-dc-text mt-2';
         el.textContent = message || 'Not synced yet';
     }
 
@@ -110,8 +110,8 @@
             + '<div class="flex items-start gap-2">'
             + '<i data-lucide="triangle-alert" class="w-4 h-4 text-dc-danger shrink-0 mt-0.5"></i>'
             + '<div class="min-w-0 flex-1">'
-            + '<p class="text-xs font-bold text-white">Match Center sync failed</p>'
-            + '<p class="text-[11px] text-dc-text mt-1">' + String(message || 'Unknown error') + '</p>'
+            + '<p class="text-[13px] font-semibold text-dc-textBright">Match Center sync failed</p>'
+            + '<p class="text-xs text-dc-text mt-1">' + String(message || 'Unknown error') + '</p>'
             + '</div></div>';
         refreshIcons();
     }

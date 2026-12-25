@@ -53,8 +53,8 @@
        S0-J3: Tab Router (hash-based)
        ─────────────────────────────────────────────── */
 
-    const ACTIVE_NAV_CLASSES = ['bg-theme-surface', 'text-theme', 'font-bold'];
-    const INACTIVE_NAV_CLASSES = ['text-dc-text', 'hover:bg-dc-panel', 'hover:text-white', 'font-medium'];
+    const ACTIVE_NAV_CLASSES = ['bg-theme-muted', 'text-theme', 'font-semibold'];
+    const INACTIVE_NAV_CLASSES = ['text-dc-text', 'hover:bg-dc-panel', 'hover:text-dc-textBright', 'font-medium'];
 
     function navigate(tabId, { replace = false } = {}) {
         if (!tabId) tabId = 'overview';
@@ -469,31 +469,31 @@
         document.getElementById(id)?.remove();
 
         const isDanger  = variant !== 'warning';
-        const btnCls    = isDanger ? 'bg-dc-danger hover:opacity-90 text-white' : 'bg-dc-warning hover:opacity-90 text-dc-bg';
-        const borderCls = isDanger ? 'border-t-dc-danger/60'  : 'border-t-dc-warning/60';
+        const btnCls    = isDanger ? 'bg-dc-dangerBg hover:opacity-90 text-dc-danger' : 'bg-dc-warningBg hover:opacity-90 text-dc-warning';
+        const borderCls = isDanger ? 'border-dc-danger/30'  : 'border-dc-warning/30';
         const iconCls   = isDanger ? 'text-dc-danger' : 'text-dc-warning';
-        const bgCls     = isDanger ? 'bg-dc-danger/10' : 'bg-dc-warning/10';
+        const bgCls     = isDanger ? 'bg-dc-dangerBg' : 'bg-dc-warningBg';
         const icon      = isDanger ? 'alert-triangle' : 'alert-circle';
 
         const modal = document.createElement('div');
         modal.id = id;
         modal.className = 'fixed inset-0 z-[200] flex items-center justify-center';
         modal.innerHTML =
-            `<div class="absolute inset-0 bg-black/80 backdrop-blur-md" data-dc-backdrop></div>
-            <div class="bg-dc-surface border border-dc-borderLight border-t-2 ${borderCls} shadow-[0_20px_60px_rgba(0,0,0,0.8)] rounded-xl w-full max-w-sm relative z-10 overflow-hidden">
+            `<div class="absolute inset-0 bg-scrim" data-dc-backdrop></div>
+            <div class="bg-dc-surface border border-dc-border border-t-2 rounded-xl w-full max-w-sm relative z-10 overflow-hidden ${borderCls}">
                 <div class="p-5 space-y-4">
                     <div class="flex items-start gap-3">
-                        <div class="w-9 h-9 rounded-lg ${bgCls} flex items-center justify-center shrink-0">
+                        <div class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${bgCls}">
                             <i data-lucide="${icon}" class="w-4 h-4 ${iconCls}"></i>
                         </div>
                         <div>
-                            <h3 class="font-display font-black text-base text-white">${escapeHtml(title)}</h3>
-                            ${message ? `<p class="text-xs text-dc-text mt-1">${escapeHtml(message)}</p>` : ''}
+                            <h3 class="font-semibold text-base text-dc-textBright">${escapeHtml(title)}</h3>
+                            ${message ? `<p class="text-[13px] text-dc-text mt-1">${escapeHtml(message)}</p>` : ''}
                         </div>
                     </div>
                     <div class="flex gap-3">
-                        <button data-dc-confirm class="flex-1 ${btnCls} text-sm font-bold py-2 rounded-lg transition">${escapeHtml(confirmText)}</button>
-                        <button data-dc-cancel class="text-dc-text text-sm py-2 px-4 hover:text-white transition">Cancel</button>
+                        <button data-dc-confirm class="tc-btn flex-1 ${btnCls}">${escapeHtml(confirmText)}</button>
+                        <button data-dc-cancel class="tc-btn">Cancel</button>
                     </div>
                 </div>
             </div>`;
@@ -525,7 +525,7 @@
         success: { border: 'border-dc-success/30', bg: 'bg-dc-successBg', text: 'text-dc-success' },
         error:   { border: 'border-dc-danger/30',  bg: 'bg-dc-dangerBg',  text: 'text-dc-danger'  },
         warning: { border: 'border-dc-warning/30', bg: 'bg-dc-warningBg', text: 'text-dc-warning' },
-        info:    { border: 'border-theme/30',       bg: 'bg-theme-surface', text: 'text-theme'     },
+        info:    { border: 'border-theme/40',       bg: 'bg-theme-muted', text: 'text-theme'     },
     };
 
     function toast(message, type = 'info', opts = {}) {
@@ -540,9 +540,9 @@
         el.className = `pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-lg border ${colors.border} ${colors.bg} bg-dc-surface shadow-[0_10px_30px_rgba(0,0,0,0.6)] min-w-[280px] max-w-[400px] opacity-0 translate-y-2 transition-all duration-300`;
 
         el.innerHTML = `
-            <i data-lucide="${iconName}" class="w-4 h-4 ${colors.text} shrink-0"></i>
-            <span class="text-xs text-dc-textBright flex-1">${escapeHtml(message)}</span>
-            <button class="text-dc-text hover:text-white p-1 shrink-0" data-toast-dismiss>
+            <i data-lucide="${iconName}" class="w-4 h-4 shrink-0 ${colors.text}"></i>
+            <span class="text-[13px] text-dc-textBright flex-1">${escapeHtml(message)}</span>
+            <button class="tc-icon-btn shrink-0" data-toast-dismiss>
                 <i data-lucide="x" class="w-3.5 h-3.5"></i>
             </button>
         `;
