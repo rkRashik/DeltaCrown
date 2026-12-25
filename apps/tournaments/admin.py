@@ -21,7 +21,7 @@ from unfold.widgets import UnfoldBooleanSwitchWidget
 from django.utils.html import format_html
 from django.urls import reverse
 from django.utils.safestring import mark_safe
-from django.db.models import Count, Q
+from django.db.models import Count, Exists, OuterRef, Q
 from django.contrib import messages
 from django.utils import timezone
 
@@ -493,6 +493,11 @@ class TournamentAdmin(SafeUploadMixin, ModelAdmin):
         """Annotate with counts. Archived/cancelled hidden by default (ShowArchivedFilter opt-in)."""
         qs = Tournament.all_objects.all()
         qs = qs.select_related('game', 'organizer')
+        # The status badge needs "has a winner" on every row; one subquery instead of one query per row.
+        from apps.tournaments.models.result import TournamentResult
+        qs = qs.annotate(has_winner_result=Exists(
+            TournamentResult.objects.filter(tournament=OuterRef('pk'), is_deleted=False, winner__isnull=False)
+        ))
         qs = qs.annotate(reg_count=Count('registrations', distinct=True))
         # Exclude archived/cancelled unless the ShowArchivedFilter is active
         if request.GET.get('show_archived') != '1':
@@ -1702,6 +1707,7 @@ class TournamentPaymentMethodAdmin(ModelAdmin):
 @admin.register(PaymentVerification)
 class PaymentVerificationAdmin(ModelAdmin):
     list_display = ['registration', 'method', 'status', 'amount_bdt', 'created_at']
+    list_select_related = ['registration__user', 'registration__tournament']  # the registration column shows both
     list_filter = ['status', 'method']
     search_fields = ['registration__team_name', 'transaction_id']
     readonly_fields = ['created_at', 'updated_at']

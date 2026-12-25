@@ -44,6 +44,9 @@ except Exception:
 
 # Import competition admin status view (safe - no model queries)
 from apps.competition.admin import competition_admin_status
+from apps.staffconsole import views as control_views
+
+admin.site.index_title = "Database"  # the raw Django admin, opened from OwnLobby Control
 
 # User preferences API (consumed by match-room-core.js)
 from apps.user_profile.views.settings_api import get_platform_preferences as _user_prefs_view
@@ -91,6 +94,9 @@ urlpatterns = [
     # System maintenance panel — before admin catch-all
     path("admin/maintenance/", include(("apps.games.urls_maintenance", "maintenance"), namespace="maintenance")),
 
+    # /admin/ is the one door into OwnLobby Control; sign-in goes through the rate-limited site login
+    path("admin/", control_views.admin_entry, name="admin_entry"),
+    path("admin/login/", control_views.admin_login, name="admin_login_redirect"),
     path("admin/", admin.site.urls),
     path("account/", include(("apps.accounts.urls", "account"), namespace="account")),
 
@@ -140,8 +146,8 @@ urlpatterns = [
     # Tournament Operations Center (TOC) — organizer SPA (Sprint 0)
     path("toc/", include("apps.tournaments.urls_toc")),
 
-    # Staff console: simple daily tools for staff; /admin/ stays for raw data
-    path("staff/", include("apps.staffconsole.urls")),
+    # OwnLobby Control: the staff panel (reached through /admin/)
+    path("control/", include("apps.staffconsole.urls")),
     
     # REMOVED: Legacy apps.teams URL patterns — apps/teams is now a frozen stub
     # Organizations app handles all /teams/ routes at root level above

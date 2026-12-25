@@ -1,15 +1,21 @@
-"""Staff console: one calm overview of what needs a person today, plus a real-visitor counter."""
+"""OwnLobby Control: the staff panel. One door (/admin/), menus by role, a real-visitor counter.
+
+The raw Django admin stays available as "Database" for superusers and staff with model permissions.
+"""
 import hashlib
 import re
 from datetime import timedelta
 from zoneinfo import ZoneInfo
 
 from django.conf import settings
-from django.contrib.admin.views.decorators import staff_member_required
+from functools import wraps
+
+from django.contrib import admin
+from django.contrib.auth.views import redirect_to_login
 from django.contrib.auth import get_user_model
 from django.db.models import Count, Q
-from django.http import HttpResponse
-from django.shortcuts import render
+from django.http import Http404, HttpResponse
+from django.shortcuts import redirect, render
 from django.urls import NoReverseMatch, reverse
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
@@ -93,33 +99,61 @@ def _visitors(today):
 
 
 TOOLS = [
-    # (group, label, icon, url name, query)
-    ("Events", "Tournaments", "trophy", "admin:tournaments_tournament_changelist", ""),
-    ("Events", "Registrations", "user-check", "admin:tournaments_registration_changelist", ""),
-    ("Events", "Matches", "sword", "admin:tournaments_match_changelist", ""),
-    ("Events", "Add a player", "user-plus", "admin_add_player", ""),
-    ("Money", "Payment checks", "receipt", "admin:tournaments_paymentverification_changelist", ""),
-    ("Money", "Withdrawals", "hand-coins", "admin:economy_withdrawalrequest_changelist", ""),
-    ("People", "Users", "user", "admin:accounts_user_changelist", ""),
-    ("People", "Teams", "users-three", "admin:organizations_team_changelist", ""),
-    ("People", "Organizations", "buildings", "admin:organizations_organization_changelist", ""),
-    ("People", "Game passports", "identification-card", "game_passport_admin:dashboard", ""),
-    ("Safety", "Reports", "flag", "admin:moderation_abusereport_changelist", ""),
-    ("Safety", "Disputes", "gavel", "admin:tournaments_disputerecord_changelist", ""),
-    ("Safety", "Sanctions", "prohibit", "admin:moderation_moderationsanction_changelist", ""),
+    # (group, label, icon, url name, permission needed)
+    ("Events", "Tournaments", "trophy", "admin:tournaments_tournament_changelist", "tournaments.view_tournament"),
+    ("Events", "Registrations", "user-check", "admin:tournaments_registration_changelist", "tournaments.view_registration"),
+    ("Events", "Matches", "sword", "admin:tournaments_match_changelist", "tournaments.view_match"),
+    ("Events", "Add a player", "user-plus", "admin_add_player", "tournaments.add_registration"),
+    ("Money", "Payment checks", "receipt", "admin:tournaments_paymentverification_changelist", "tournaments.view_paymentverification"),
+    ("Money", "Withdrawals", "hand-coins", "admin:economy_withdrawalrequest_changelist", "economy.view_withdrawalrequest"),
+    ("People", "Users", "user", "admin:accounts_user_changelist", "accounts.view_user"),
+    ("People", "Teams", "users-three", "admin:organizations_team_changelist", "organizations.view_team"),
+    ("People", "Organizations", "buildings", "admin:organizations_organization_changelist", "organizations.view_organization"),
+    ("People", "Game passports", "identification-card", "game_passport_admin:dashboard", "user_profile.view_gameprofile"),
+    ("Safety", "Reports", "flag", "admin:moderation_abusereport_changelist", "moderation.view_abusereport"),
+    ("Safety", "Disputes", "gavel", "admin:tournaments_disputerecord_changelist", "tournaments.view_disputerecord"),
+    ("Safety", "Sanctions", "prohibit", "admin:moderation_moderationsanction_changelist", "moderation.view_moderationsanction"),
 ]
 
 
-def nav_groups():
+def nav_groups(user):
+    """Menu for this person: only the tools their role may open."""
     groups = {}
-    for group, label, icon, name, query in TOOLS:
-        url = _link(name, query)
+    for group, label, icon, name, perm in TOOLS:
+        url = _link(name) if user.has_perm(perm) else ""
         if url:
             groups.setdefault(group, []).append({"label": label, "icon": icon, "url": url})
     return list(groups.items())
 
 
-@staff_member_required
+def staff_required(view):
+    """Signed-out people go to the site sign-in; signed-in people who are not staff get a plain 404."""
+    @wraps(view)
+    def wrapped(request, *args, **kwargs):
+        if not request.user.is_authenticated:
+            return redirect_to_login(request.get_full_path(), reverse("account:login"))
+        if not (request.user.is_active and request.user.is_staff):
+            raise Http404
+        return view(request, *args, **kwargs)
+    return wrapped
+
+
+@staff_required
+def admin_entry(request):
+    """/admin/ is the one door: Control for everyone on staff; ?db=1 opens the Database home."""
+    if request.GET.get("db") is not None:
+        return admin.site.admin_view(admin.site.index)(request)
+    return redirect("control:overview")
+
+
+def admin_login(request):
+    """Django admin sign-in goes through the site sign-in, which is rate limited."""
+    if request.user.is_authenticated and not request.user.is_staff:
+        raise Http404
+    return redirect_to_login(request.GET.get("next") or reverse("control:overview"), reverse("account:login"))
+
+
+@staff_required
 def overview(request):
     from apps.tournaments.models import Match, Registration, Tournament
 
@@ -151,14 +185,15 @@ def overview(request):
     context = {
         "greeting": f"{greeting}, {request.user.get_short_name() or request.user.username}",
         "now": now,
-        "needs": _needs_action(pending_regs),
+        "needs": _needs_action(pending_regs, request.user),
         "visitors": _visitors(today),
         "live": live,
         "upcoming": upcoming,
         "matches": matches,
         "new_users": new_users,
         "recent_users": User.objects.order_by("-date_joined").only("username", "date_joined")[:6],
-        "nav": nav_groups(),
+        "nav": nav_groups(request.user),
+        "can_open_database": request.user.is_superuser or bool(admin.site.get_app_list(request)),
         "create_url": _link("tournaments:create"),
     }
     return render(request, "staffconsole/overview.html", context)

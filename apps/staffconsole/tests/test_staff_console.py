@@ -1,5 +1,6 @@
 import pytest
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group, Permission
 from django.urls import reverse
 
 from apps.staffconsole.models import DailyVisit
@@ -7,26 +8,73 @@ from apps.staffconsole.models import DailyVisit
 BROWSER = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36"
 
 
-@pytest.mark.django_db
-def test_overview_is_staff_only(client):
-    url = reverse("staff:overview")
-    assert client.get(url).status_code == 302
-
+def _user(username, superuser=False):
     User = get_user_model()
-    player = User.objects.create_user(username="sc_player", email="sc_player@example.test", password="x")
-    client.force_login(player)
-    assert client.get(url).status_code == 302
+    make = User.objects.create_superuser if superuser else User.objects.create_user
+    return make(username=username, email=f"{username}@example.test", password="x")
 
-    staff = User.objects.create_superuser(username="sc_staff", email="sc_staff@example.test", password="x")
-    client.force_login(staff)
+
+def _support_staff():
+    """A Support Staff member who may view registrations but nothing about money."""
+    user = _user("sc_support")
+    group, _ = Group.objects.get_or_create(name="Support Staff")
+    group.permissions.add(Permission.objects.get(codename="view_registration", content_type__app_label="tournaments"))
+    user.groups.add(group)  # the accounts signal turns on is_staff for staff groups
+    user.refresh_from_db()
+    assert user.is_staff
+    return user
+
+
+@pytest.mark.django_db
+def test_control_signed_out_goes_to_site_login_and_non_staff_get_404(client):
+    url = reverse("control:overview")
     resp = client.get(url)
+    assert resp.status_code == 302 and resp["Location"].startswith(reverse("account:login"))
+
+    client.force_login(_user("sc_player"))
+    assert client.get(url).status_code == 404
+    assert client.get("/admin/").status_code == 404
+
+
+@pytest.mark.django_db
+def test_superuser_sees_everything_and_the_database(client):
+    client.force_login(_user("sc_root", superuser=True))
+    resp = client.get(reverse("control:overview"))
     assert resp.status_code == 200
-    assert b"Needs you" in resp.content and b"Real visitors" in resp.content
+    for text in (b"Needs you", b"Real visitors", b"Withdrawals", b"Super admin", b"?db=1"):
+        assert text in resp.content
+
+
+@pytest.mark.django_db
+def test_menus_follow_the_role(client):
+    client.force_login(_support_staff())
+    resp = client.get(reverse("control:overview"))
+    assert resp.status_code == 200
+    assert b"Registrations" in resp.content
+    assert b"Withdrawals" not in resp.content and b"Payment checks" not in resp.content
+
+
+@pytest.mark.django_db
+def test_admin_door_and_login(client):
+    resp = client.get("/admin/login/?next=/admin/accounts/user/")
+    assert resp.status_code == 302
+    assert resp["Location"].startswith(reverse("account:login")) and "next=" in resp["Location"]
+
+    client.force_login(_user("sc_root2", superuser=True))
+    resp = client.get("/admin/")
+    assert resp.status_code == 302 and resp["Location"] == reverse("control:overview")
+    assert client.get("/admin/?db=1").status_code == 200  # Database home
+
+
+@pytest.mark.django_db
+def test_staff_session_ends_within_12_hours(client):
+    client.force_login(_user("sc_root3", superuser=True))  # force_login sends user_logged_in too
+    assert client.session.get_expiry_age() <= 12 * 60 * 60
 
 
 @pytest.mark.django_db
 def test_hit_counts_each_browser_once_a_day_and_skips_bots(client):
-    url = reverse("staff:hit")
+    url = reverse("control:hit")
     client.post(url, {"p": "/tournaments/"}, HTTP_USER_AGENT=BROWSER, REMOTE_ADDR="10.0.0.1")
     client.post(url, {"p": "/arena/"}, HTTP_USER_AGENT=BROWSER, REMOTE_ADDR="10.0.0.1")
     assert DailyVisit.objects.count() == 1
@@ -40,10 +88,9 @@ def test_hit_counts_each_browser_once_a_day_and_skips_bots(client):
 
 @pytest.mark.django_db
 def test_guest_who_signs_in_is_marked_signed_in(client):
-    url = reverse("staff:hit")
+    url = reverse("control:hit")
     client.post(url, {"p": "/"}, HTTP_USER_AGENT=BROWSER, REMOTE_ADDR="10.0.0.9")
-    user = get_user_model().objects.create_user(username="sc_guest", email="sc_guest@example.test", password="x")
+    user = _user("sc_guest")
     client.force_login(user)
     client.post(url, {"p": "/"}, HTTP_USER_AGENT=BROWSER, REMOTE_ADDR="10.0.0.9")
-    visit = DailyVisit.objects.get()
-    assert visit.user_id == user.pk
+    assert DailyVisit.objects.get().user_id == user.pk

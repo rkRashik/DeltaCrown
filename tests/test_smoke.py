@@ -37,16 +37,17 @@ class TestAdminSmoke:
     """Smoke tests for Django admin."""
     
     def test_admin_index_loads(self, client, admin_user):
-        """Admin index should load without errors."""
+        """/admin/ opens OwnLobby Control; ?db=1 opens the Database home (Django admin index)."""
         client.force_login(admin_user)
-        response = client.get('/admin/')
+        assert client.get('/admin/').status_code == 302
+        response = client.get('/admin/?db=1')
         assert response.status_code == 200
-        assert b'Django administration' in response.content or b'DeltaCrown' in response.content
     
     def test_admin_login_page(self, client):
-        """Admin login page should be accessible."""
+        """Admin sign-in goes through the rate-limited site login."""
         response = client.get('/admin/login/')
-        assert response.status_code == 200
+        assert response.status_code == 302
+        assert response['Location'].startswith('/account/login/')
 
 
 @pytest.mark.django_db

@@ -4,7 +4,7 @@
   try {
     var key = new Date().toLocaleDateString('en-CA') + '{% if user.is_authenticated %}u{% else %}g{% endif %}';
     if (localStorage.getItem('ol-seen') === key || !navigator.sendBeacon) return;
-    navigator.sendBeacon('{% url "staff:hit" %}', new URLSearchParams({ p: location.pathname }));
+    navigator.sendBeacon('{% url "control:hit" %}', new URLSearchParams({ p: location.pathname }));
     localStorage.setItem('ol-seen', key);
   } catch (e) {}
 })();

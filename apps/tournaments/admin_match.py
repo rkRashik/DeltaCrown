@@ -44,6 +44,13 @@ from apps.tournaments.services.match_service import MatchService
 # Match Admin
 # ===========================
 
+class TournamentListFilter(admin.RelatedFieldListFilter):
+    """Tournament filter whose labels ("Name (Game)") load every game in one query, not one per tournament."""
+
+    def field_choices(self, field, request, model_admin):
+        return [(t.pk, str(t)) for t in field.related_model._default_manager.select_related("game").order_by("-tournament_start")]
+
+
 @admin.register(Match)
 class MatchAdmin(ModelAdmin):
     """
@@ -71,7 +78,7 @@ class MatchAdmin(ModelAdmin):
     
     list_filter = [
         'state',
-        'tournament',
+        ('tournament', TournamentListFilter),
         'round_number',
         'scheduled_time',
         'is_deleted',
@@ -98,7 +105,7 @@ class MatchAdmin(ModelAdmin):
     def get_queryset(self, request):
         """Optimize queryset with select_related for FK fields used in list_display."""
         return super().get_queryset(request).select_related(
-            'tournament', 'bracket', 'deleted_by'
+            'tournament__game', 'bracket', 'deleted_by'
         )
 
     fieldsets = (

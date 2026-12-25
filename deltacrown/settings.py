@@ -1829,7 +1829,7 @@ from django.templatetags.static import static as static_url
 
 if _HAS_UNFOLD:
     UNFOLD = {
-    "SITE_TITLE": BRAND["name"] + " Admin",
+    "SITE_TITLE": BRAND["name"] + " Database",
     "SITE_HEADER": BRAND["name"],
     "SITE_SUBHEADER": "Staff console",
     "SITE_URL": "/",
@@ -1904,14 +1904,14 @@ if _HAS_UNFOLD:
                 "title": "Daily work",
                 "items": [
                     {
-                        "title": "Dashboard",
+                        "title": "Back to Control",
                         "icon": "dashboard",
-                        "link": reverse_lazy("admin:index"),
+                        "link": reverse_lazy("control:overview"),
                     },
                     {
-                        "title": "Staff console",
-                        "icon": "space_dashboard",
-                        "link": reverse_lazy("staff:overview"),
+                        "title": "Database home",
+                        "icon": "database",
+                        "link": "/admin/?db=1",
                     },
                     {
                         "title": "Tournaments",
@@ -2533,6 +2533,5 @@ if _HAS_UNFOLD:
     # ---------------------------------------------------------------------------
     # Dashboard callback (Phase 1.5.2)
     # ---------------------------------------------------------------------------
-    "DASHBOARD_CALLBACK": "deltacrown.admin_callbacks.dashboard_callback",
     "STYLES": [lambda request: static_url("ownlobby/admin.css")],
 }

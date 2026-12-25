@@ -51,7 +51,10 @@ i.ph { font-size: 18px; line-height: 1; }
 .sc-main { min-width: 0; padding: 0 32px 40px; max-width: 1480px; width: 100%; }
 .sc-topbar { display: flex; align-items: center; gap: 12px; height: 56px; color: var(--muted); font-size: 14px; }
 .sc-topbar__title { font-weight: 600; color: var(--ink); }
-.sc-user { margin-left: auto; }
+.sc-user { margin-left: auto; color: var(--ink); font-weight: 500; }
+.sc-role { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 99px; background: var(--raised); color: var(--muted); }
+.sc-logout { margin: 0; }
+.sc-btn--quiet { height: 32px; padding: 0 10px; font-size: 13px; background: none; cursor: pointer; font-family: inherit; }
 .sc-burger, .sc-menu-toggle, .sc-scrim { display: none; }
 .sc-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin: 8px 0 20px; }
 .sc-head h1 { margin: 0; font-size: 26px; line-height: 1.2; font-weight: 700; letter-spacing: -0.01em; }
@@ -141,6 +144,8 @@ i.ph { font-size: 18px; line-height: 1; }
   .sc-menu-toggle:checked ~ .sc-scrim { display: block; position: fixed; inset: 0; z-index: 20; background: rgb(0 0 0 / .45); }
   .sc-burger { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 9px; border: 1px solid var(--line); color: var(--ink); cursor: pointer; }
   .sc-main { padding: 0 16px 32px; }
+  .sc-user, .sc-role { display: none; }
+  .sc-logout { margin-left: auto; }
   .sc-head h1 { font-size: 22px; }
   .sc-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .sc-stat strong { font-size: 24px; }
