@@ -149,6 +149,8 @@
 .dx-road li.is-done::before { background: var(--d-ok); }
 .dx-road li.is-now::before { background: linear-gradient(90deg, var(--d-ok), var(--d-acc)); }
 .dx-road b { font-size: 13.5px; font-weight: 680; }
+.dx-road b .s { display: none; }
+.dx-mc__t .nm.is-tbd { color: var(--d-text3); font-weight: 500; }
 .dx-road span { font-size: 12px; color: var(--d-text3); }
 .dx-road li.is-next b { color: var(--d-text2); }
 
@@ -679,8 +681,15 @@ a.dx-li:hover { background: var(--d-seg); }
   .dx-stats > div:nth-child(even) { padding-left: 14px; border-left: 1px solid var(--d-line); }
   .dx-stats > div:nth-child(n+3) { border-top: 1px solid var(--d-line); }
   .dx-hero .dx-cta { display: none; }
-  .dx-road { margin: 0 -16px; padding: 0 16px 18px; }
-  .dx-road li { flex-basis: 112px; }
+  /* every stage fits the width: short names, and dates only on the current one */
+  .dx-road { gap: 3px; padding-bottom: 18px; overflow: visible; }
+  .dx-road li { flex: 1 1 0; min-width: 0; }
+  .dx-road b .f { display: none; }
+  .dx-road b .s { display: inline; }
+  .dx-road b { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dx-road li:not(.is-now) > span { display: none; }
+  .dx-road li.is-now { flex-grow: 1.8; }
+  .dx-road li.is-now > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .dx-tabs__mini { display: none; }
   .dx-tab { min-height: 48px; font-size: 14.5px; padding: 0 11px; }
   .dx-panel { padding-top: 16px; padding-bottom: 140px; }

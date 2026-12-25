@@ -6,7 +6,7 @@
     <div class="dx-hero__copy">
       <div class="dx-tags">
         {% if tournament.is_official %}<span class="dx-tag dx-tag--off"><i data-lucide="badge-check" aria-hidden="true"></i>Official</span>{% endif %}
-        {% if dx.phase == 'live' %}<span class="dx-tag t-live"><span class="dx-dot is-pulse t-live" aria-hidden="true"></span>Live{% if dx.now_label %} · {{ dx.now_label }}{% endif %}</span>
+        {% if dx.phase == 'live' %}<span class="dx-tag t-live"><span class="dx-dot is-pulse t-live" aria-hidden="true"></span>Live{% if dx.now_label and not dx.road %} · {{ dx.now_label }}{% endif %}</span>
         {% elif dx.phase == 'registration' %}<span class="dx-tag t-ok"><span class="dx-dot t-ok" aria-hidden="true"></span>Registration open</span>
         {% elif dx.phase == 'completed' %}<span class="dx-tag t-gold"><i data-lucide="trophy" aria-hidden="true"></i>Finished</span>
         {% elif dx.phase == 'cancelled' %}<span class="dx-tag t-live"><i data-lucide="ban" aria-hidden="true"></i>Cancelled</span>
@@ -14,7 +14,7 @@
         {% if tournament.registration_form_overrides.private_event or tournament.registration_form_overrides.invite_only %}<span class="dx-tag"><i data-lucide="lock" aria-hidden="true"></i>Invite only</span>{% endif %}
         <span class="dx-tag"><i data-lucide="{% if tournament.platform == 'mobile' %}smartphone{% else %}monitor{% endif %}" aria-hidden="true"></i>{{ tournament_platform_label }} · {{ tournament_mode_label }}</span>
       </div>
-      <h1 class="dx-hero__h">{{ tournament.name }}<span>{{ game_spec.display_name|default:tournament.game.name }} · {{ tournament_format_label }}</span></h1>
+      <h1 class="dx-hero__h">{{ tournament.name }}<span>{{ game_spec.display_name|default:tournament.game.name }}{% if not dx.road %} · {{ tournament_format_label }}{% endif %}</span></h1>
       <p class="dx-hero__org">
         <span class="dx-hero__om">{% if tournament.is_official %}<img src="{% static brand.symbol_dark %}" alt="">{% elif tournament.organizer.profile.avatar %}<img src="{% image_url tournament.organizer.profile.avatar 'icon' %}" alt="">{% else %}{{ tournament.organizer.username|slice:":2"|upper }}{% endif %}</span>
         Hosted by <b>{% if tournament.is_official %}{{ brand.name }}{% else %}{{ tournament.organizer.username }}{% endif %}</b>{% if tournament.is_official %}<i data-lucide="badge-check" aria-label="Verified"></i>{% endif %}
@@ -67,7 +67,7 @@
   {% if dx.road %}
   <div class="dx-wrap">
     <ol class="dx-road" aria-label="Tournament stages">
-      {% for s in dx.road %}<li class="is-{{ s.state }}"{% if s.state == 'now' %} aria-current="step"{% endif %}><b>{{ s.label }}</b><span>{% if s.state == 'now' %}Now{% if s.dates %} · {% endif %}{% endif %}{{ s.dates }}{% if s.bo and dx.kind != 'br' %}{% if s.dates or s.state == 'now' %} · {% endif %}BO{{ s.bo }}{% endif %}</span></li>{% endfor %}
+      {% for s in dx.road %}<li class="is-{{ s.state }}"{% if s.state == 'now' %} aria-current="step"{% endif %}><b><span class="f">{{ s.label }}</span><span class="s" aria-hidden="true">{{ s.short }}</span></b><span>{% if s.state == 'now' %}Now{% if s.dates %} · {% endif %}{% endif %}{{ s.dates }}{% if s.bo > 1 and dx.kind != 'br' %}{% if s.dates or s.state == 'now' %} · {% endif %}BO{{ s.bo }}{% endif %}</span></li>{% endfor %}
     </ol>
   </div>
   {% endif %}

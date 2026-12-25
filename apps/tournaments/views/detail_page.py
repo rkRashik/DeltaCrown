@@ -66,6 +66,8 @@ ROUND_SHORT = {
     'semi-finals': 'SF', 'quarter final': 'QF', 'quarter-final': 'QF', 'quarter finals': 'QF',
     'quarter-finals': 'QF', 'round of 16': 'R16', 'round of 32': 'R32', 'third place': '3rd place',
 }
+ROAD_SHORT = {'Playoff Round': 'Playoffs', 'Quarter-finals': 'QF', 'Semi-finals': 'SF', 'Round of 16': 'R16',
+              'Round of 32': 'R32', 'Upper bracket': 'Upper', 'Lower bracket': 'Lower', 'Grand final': 'GF', 'Swiss rounds': 'Swiss'}
 ROUND_FULL = {'SF': 'Semi-finals', 'QF': 'Quarter-finals', 'R16': 'Round of 16', 'R32': 'Round of 32'}
 
 
@@ -210,7 +212,7 @@ def _match_view(m, *, slug, fmt, kind, terms, viewer_ids, now, today, time_fmt):
     match_id = m.get('id')
     return {
         'tone': tone, 'icon': icon, 'short': short, 'note': note, 'section': section, 'mine': mine, 'me1': me1, 'me2': me2,
-        'stage': _stage_short(m, fmt, kind), 'bo': f"BO{m.get('best_of') or 1}",
+        'stage': _stage_short(m, fmt, kind), 'bo': f"BO{m['best_of']}" if (m.get('best_of') or 1) > 1 else '',
         'group': str(m.get('group_name') or '').strip(), 'day': m.get('schedule_day_key') or 'tba',
         'ts': int(at.timestamp()) if at else 0, 'time': time_txt, 'at': at,
         'scores': (m.get('score1'), m.get('score2')) if show_scores else None, 'winner': winner,
@@ -219,9 +221,22 @@ def _match_view(m, *, slug, fmt, kind, terms, viewer_ids, now, today, time_fmt):
         'href': reverse('tournaments:match_detail', args=[slug, match_id]) if match_id else '',
         'room': reverse('tournaments:match_room', kwargs={'slug': slug, 'match_id': match_id})
         if (match_id and mine and state in OPEN_STATES | LIVE_STATES) else '',
-        'tbd1': not m.get('team1_id') and str(m.get('team1_name') or 'TBD').upper() == 'TBD',
-        'tbd2': not m.get('team2_id') and str(m.get('team2_name') or 'TBD').upper() == 'TBD',
+        'tbd1': not m.get('team1_id') and (m.get('planned') or str(m.get('team1_name') or 'TBD').upper() == 'TBD'),
+        'tbd2': not m.get('team2_id') and (m.get('planned') or str(m.get('team2_name') or 'TBD').upper() == 'TBD'),
     }
+
+
+def _planned_match(it):
+    """A knockout slot with a TOC-planned kick-off but no match yet (it is created once both feeders finish)."""
+    def side(p):
+        p = p or {}
+        return p.get('id'), p.get('name') or p.get('tbd') or 'TBD', p.get('img') or ''
+    (id1, n1, l1), (id2, n2, l2) = side(it.get('a')), side(it.get('b'))
+    at = _local(it.get('at'))
+    return {'id': None, 'planned': True, 'state': 'scheduled', 'starts_at': at, 'round_label': it.get('code') or '',
+            'best_of': int(str(it.get('bo') or 'BO1')[2:] or 1), 'group_name': '',
+            'team1_id': id1, 'team1_name': n1, 'team1_logo_url': l1, 'team2_id': id2, 'team2_name': n2, 'team2_logo_url': l2,
+            'schedule_day_key': at.date().isoformat() if at else 'tba'}
 
 
 SECTION_META = [('you', 'Your match', 'accent'), ('live', 'Live now', 'live'), ('next', 'Up next', 'ok'),
@@ -374,7 +389,7 @@ def _road(tournament, matches, context, bracket=None):
         if st == 'now':
             st = 'next' if seen_now else 'now'
             seen_now = True
-        road.append({'label': label, 'dates': _dates(ms), 'bo': _bo(ms), 'state': st})
+        road.append({'label': label, 'short': ROAD_SHORT.get(label, label), 'dates': _dates(ms), 'bo': _bo(ms), 'state': st})
     if live and not seen_now:
         nxt = next((s for s in road if s['state'] == 'next'), None)
         if nxt:
@@ -628,7 +643,7 @@ def _step(context, matches, groups, viewer_ids, terms, slug, page_phase):
                 'url': m['dx']['room'], 'label': 'Open match room'}
     if m:
         return {'tone': 'ok', 'icon': 'door-open', 'kicker': 'Your next step', 'title': 'Your room is open',
-                'text': f"vs {vs(m) or 'TBD'} · {m['dx']['stage']} · {m['dx']['bo']}. Check in, get the room code, play, then send the score.",
+                'text': f"vs {vs(m) or 'TBD'} · {' · '.join(x for x in (m['dx']['stage'], m['dx']['bo']) if x)}. Check in, get the room code, play, then send the score.",
                 'url': m['dx']['room'], 'label': 'Open match room'}
     m = pick('wait')
     if m:
@@ -641,7 +656,7 @@ def _step(context, matches, groups, viewer_ids, terms, slug, page_phase):
         at = m['dx']['at']
         when = f"{at:%a} {at.day} {at:%b} · {m['dx']['time']}" if at else 'Time to be set'
         return {'tone': 'accent', 'icon': 'calendar-clock', 'kicker': f"Your next {terms['start'].lower()}", 'title': when,
-                'text': f"vs {vs(m) or 'TBD'} · {m['dx']['stage']} · {m['dx']['bo']}. The room opens 30 min before.",
+                'text': f"vs {vs(m) or 'TBD'} · {' · '.join(x for x in (m['dx']['stage'], m['dx']['bo']) if x)}. The room opens 30 min before.",
                 'url': hub, 'label': 'Open my Hub'}
     if page_phase in ('registration', 'upcoming'):
         return {'tone': 'ok', 'icon': 'check', 'kicker': 'Registered', 'title': 'You are in',
@@ -772,10 +787,25 @@ def build(tournament, context, user):
     if context.get('view_as_spectator'):
         viewer_ids = set()
     matches = list(context.get('matches') or [])
+    prize_total = configured_placement_rewards(tournament)
+    tree_vm = None
+    if tournament.format in ('single_elimination', 'group_playoff'):
+        from apps.tournaments.services import bracket_view_model
+        try:
+            tree_vm = bracket_view_model.build(tournament, viewer_ids=viewer_ids, prize=prize_total)
+        except Exception:  # the older round columns still render
+            logger.exception('Bracket view model failed for tournament %s', tournament.id)
+    tree_items = [i for r in (tree_vm or {}).get('rounds', []) for i in r['items'] if i.get('kind') == 'match']
+    if tree_vm and tree_vm.get('third'):
+        tree_items.append(tree_vm['third'])
+    codes = {i['mid']: i['code'] for i in tree_items if i.get('mid') and i.get('code')}
+    matches += [_planned_match(i) for i in tree_items if not i.get('mid') and i.get('at')]
     for m in matches:
         m['dx'] = _match_view(m, slug=tournament.slug, fmt=tournament.format, kind=kind, terms=terms,
                               viewer_ids=viewer_ids, now=now, today=today,
                               time_fmt=context.get('detail_time_format') or '12h')
+        if m.get('id') in codes:  # the bracket's own code (P3, QF1, SF2, Final) is short and matches the tree
+            m['dx']['stage'] = _round_short(codes[m['id']])
     matches.sort(key=lambda m: (m['dx']['ts'] or 10 ** 12, m.get('match_number') or 0))
     # Changes whenever any match state or score changes: keys the short-lived caches below.
     fingerprint = hashlib.md5(repr([(m.get('id'), m.get('state'), m.get('participant1_score'), m.get('participant2_score'))
@@ -885,14 +915,7 @@ def build(tournament, context, user):
     poster = getattr(tournament, 'banner_image', None) or None
     thumb = getattr(tournament, 'thumbnail_image', None) or None
 
-    prize_total = configured_placement_rewards(tournament)
-    bracket_vm = None
-    if bracket and fmt in ('single_elimination', 'group_playoff'):
-        from apps.tournaments.services import bracket_view_model
-        try:
-            bracket_vm = bracket_view_model.build(tournament, viewer_ids=viewer_ids, prize=prize_total)
-        except Exception:  # the older round columns still render
-            logger.exception('Bracket view model failed for tournament %s', tournament.id)
+    bracket_vm = tree_vm if bracket and fmt in ('single_elimination', 'group_playoff') else None
     step = _step(context, matches, groups, viewer_ids, terms, tournament.slug, page_phase)
     stream = context.get('featured_stream') or {}
     layout = _layout(

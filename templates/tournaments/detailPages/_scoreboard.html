@@ -21,7 +21,7 @@
     </div>
     <div class="dx-sb__tm{% if d.winner == 1 %} is-lose{% endif %}">{% dx_av m.team2_name m.team2_logo_url 60 %}<b>{{ m.team2_name|default:'TBD' }}</b></div>
   </div>
-  <div class="dx-sb__meta"><span>{{ d.stage }}</span><span>{{ d.bo }}</span>{% if d.map %}<span>{{ d.map }}</span>{% endif %}</div>
+  <div class="dx-sb__meta"><span>{{ d.stage }}</span>{% if d.bo %}<span>{{ d.bo }}</span>{% endif %}{% if d.map %}<span>{{ d.map }}</span>{% endif %}</div>
   {% endif %}
 </a>
 {% endwith %}

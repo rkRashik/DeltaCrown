@@ -49,3 +49,20 @@ def test_widgets_render_only_with_content_and_never_the_placeholder_poll():
     assert dp._widgets({'sponsor': {'enabled': True}}) == []
     assert dp._widgets({'sponsor': {'enabled': True, 'title': 'Nitro'}}) == [('sponsor', 'n')]
     assert dp._widgets({'sponsor': {'enabled': False, 'title': 'Nitro'}}) == []
+
+
+def test_planned_knockout_slot_becomes_a_fixture_with_a_placeholder_side():
+    it = {'kind': 'match', 'code': 'QF2', 'bo': 'BO3', 'at': '2026-12-25T15:30:00+00:00', 'mid': None,
+          'a': {'id': 7, 'name': 'Tayeb Islam', 'img': ''}, 'b': {'tbd': 'Winner of P4'}}
+    m = dp._planned_match(it)
+    assert m['planned'] and m['id'] is None and m['best_of'] == 3 and m['round_label'] == 'QF2'
+    assert (m['team1_id'], m['team1_name']) == (7, 'Tayeb Islam')
+    assert (m['team2_id'], m['team2_name']) == (None, 'Winner of P4')
+    assert m['schedule_day_key'] != 'tba'
+    view = dp._match_view(m, slug='cup', fmt='group_playoff', kind='sport', terms=dict(dp.KIND_TERMS['sport']),
+                          viewer_ids=set(), now=None, today=None, time_fmt='12h')
+    assert view['tbd2'] and not view['tbd1'] and view['href'] == '' and view['section'] == 'next'
+    assert view['stage'] == 'QF2' and view['bo'] == 'BO3'
+    assert dp._match_view({**m, 'best_of': 1}, slug='cup', fmt='group_playoff', kind='sport',
+                          terms=dict(dp.KIND_TERMS['sport']), viewer_ids=set(), now=None, today=None,
+                          time_fmt='12h')['bo'] == ''  # BO1 says nothing, so it is not shown
