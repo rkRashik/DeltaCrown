@@ -87,3 +87,35 @@ button.tc-tie:hover { border-color: var(--ws-accent); }
 .tc-places .tc-input { padding-inline: 6px; text-align: center; }
 .tc-line { margin: 22px 0; border: 0; border-top: 1px solid var(--ws-border); }
 @media (max-width: 860px) { .tc-ties { padding-inline: 14px; } }
+
+/* Schedule */
+#schedule-stats { margin-bottom: 0; }
+.tc-row__time { flex: 0 0 74px; white-space: nowrap; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.tc-vs { font-weight: 450; color: var(--ws-muted); }
+.tc-form-row.is-two { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; }
+.tc-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+.tc-days label { position: relative; }
+.tc-days input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.tc-days span { display: grid; place-items: center; min-height: 40px; border: 1px solid var(--ws-border); border-radius: 9px; font-size: 13px; color: var(--ws-muted); }
+.tc-days input:checked + span { border-color: var(--ws-accent); background: var(--ws-amber-bg); color: var(--ws-ink); font-weight: 600; }
+.tc-days input:focus-visible + span { outline: 2px solid var(--ws-focus); outline-offset: 2px; }
+.tc-fold.is-plain { border: 0; background: none; }
+.tc-fold.is-plain summary { padding-inline: 0; }
+.tc-check-label { display: inline-flex; align-items: center; gap: 9px; min-height: 40px; cursor: pointer; }
+/* Unsaved work stays one tap away while the list scrolls */
+.tc-savebar { position: sticky; bottom: 12px; z-index: 20; grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px 14px; padding: 12px 16px; border: 1px solid var(--ws-border); border-radius: 14px; background: var(--ws-surface); box-shadow: 0 8px 30px rgb(0 0 0 / .14); }
+.tc-savebar .tc-check-label { margin-right: auto; }
+@media (max-width: 860px) {
+  .tc-savebar { bottom: calc(72px + env(safe-area-inset-bottom)); }
+  .tc-savebar { padding: 10px 12px; gap: 6px 10px; }
+  .tc-savebar .tc-btn { flex: 1; }
+  .tc-savebar .tc-hint:not(:empty) + .tc-btn { flex-basis: 40%; }
+  #schedule-plan > aside { order: -1; }
+  .tc-row__time { flex-basis: 66px; font-size: 13.5px; }
+  .tc-row__time + .tc-row__main { flex: 1 1 calc(100% - 78px); }
+  .tc-row:has(> .tc-row__time) { flex-wrap: wrap; row-gap: 6px; }
+  .tc-row__time ~ .tc-row__badges { margin-left: 78px; }
+  .tc-row__time ~ .tc-row__actions { margin-left: auto; }
+  .tc-row.is-field { flex-wrap: wrap; }
+  .tc-row.is-field .tc-row__field { flex: 1 0 100%; max-width: none; }
+}

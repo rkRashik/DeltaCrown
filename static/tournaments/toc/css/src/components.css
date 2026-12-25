@@ -55,6 +55,8 @@ input[type="color"].tc-input { width: 48px; padding: 4px; }
 
 /* Surfaces */
 .tc-card { min-width: 0; border: 1px solid var(--ws-border); border-radius: var(--tc-radius); background: var(--ws-surface); }
+.tc-card.tc-form, .tc-card:not(.tc-form) > .tc-option { padding: 16px 18px; }
+.tc-card.tc-form h2 { font-size: 16px; font-weight: 650; }
 .tc-panel { min-width: 0; border: 1px solid var(--ws-border); border-radius: var(--tc-radius); background: var(--ws-surface); }
 .tc-panel__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; padding: 15px 18px 0; }
 .tc-panel__head h2, .tc-panel__head h3 { font-size: 15.5px; font-weight: 650; line-height: 1.35; }
@@ -127,6 +129,7 @@ button.tc-stat:hover, a.tc-stat:hover { background: var(--ws-raised); }
 .tc-row__main.is-text small { margin-top: 4px; }
 .tc-row.is-off .tc-row__main { opacity: .55; }
 .tc-row__field { flex: none; width: 200px; }
+.tc-row__field[type="datetime-local"] { width: 236px; }
 fieldset.tc-field { display: grid; gap: 8px; }
 .tc-field > legend { margin-bottom: 8px; font-size: 13px; font-weight: 600; color: var(--ws-ink); }
 .tc-row__actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; }
@@ -199,7 +202,7 @@ fieldset.tc-field { display: grid; gap: 8px; }
 .cmdk-item strong { font-weight: 550; }
 .cmdk-item small { margin-left: auto; font-size: 13px; color: var(--ws-muted); text-align: right; }
 .cmdk-item:hover, .cmdk-item[data-on] { background: var(--ws-raised); }
-.tc-toasts { position: fixed; right: 24px; bottom: 24px; z-index: 220; display: grid; gap: 10px; width: min(380px, calc(100vw - 32px)); pointer-events: none; }
+.tc-toasts { position: fixed; right: 24px; top: 76px; z-index: 220; display: grid; gap: 10px; width: min(380px, calc(100vw - 32px)); pointer-events: none; }
 .tc-toast { display: flex; align-items: flex-start; gap: 11px; padding: 12px 8px 12px 14px; border: 1px solid var(--ws-border); border-radius: 12px; background: var(--ws-surface); box-shadow: var(--ws-shadow); pointer-events: auto; animation: tc-rise .18s ease-out; }
 .tc-toast > svg { width: 18px; height: 18px; margin-top: 2px; }
 .tc-toast > span { flex: 1; min-width: 0; padding-top: 1px; overflow-wrap: anywhere; }
@@ -221,7 +224,7 @@ fieldset.tc-field { display: grid; gap: 8px; }
   .tc-row { padding-inline: 14px; }
   .tc-panel__head { padding-inline: 14px; }
   .tc-panel__body { padding-inline: 14px; }
-  .tc-toasts { inset: auto 16px calc(84px + env(safe-area-inset-bottom)); width: auto; }
+  .tc-toasts { inset: calc(62px + env(safe-area-inset-top)) 16px auto; width: auto; }
   .tc-sheet__panel { inset: auto 0 0; width: 100%; max-height: 92dvh; border: 0; border-radius: 20px 20px 0 0; animation-name: tc-rise; }
   .tc-palette { padding: 0; }
   .tc-palette__box { width: 100%; height: 100dvh; border: 0; border-radius: 0; }
