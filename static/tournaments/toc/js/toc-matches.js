@@ -54,8 +54,15 @@
   const badge = (map, key) => { const [tone, label] = map[key] || ['', key]; return `<span class="tc-badge ${tone}">${esc(label)}</span>`; };
   const name = (match, side) => match[`participant${side}_name`] || 'To be decided';
   const known = (match) => match.participant1_id && match.participant2_id;
-  const codeOf = (match) => match.match_code || (match.group_label ? `Group ${match.group_label.replace(/^group\s+/i, '')}` : `Match ${match.match_number}`);
-  const roundOf = (match) => [codeOf(match), match.bracket_round_label].filter((part, index, all) => part && all.indexOf(part) === index).join(', ');
+  const isLobby = (match) => match.lobby_info?.br_session;
+  const codeOf = (match) => {
+    if (isLobby(match)) return `Lobby ${match.lobby_info.session_number}`;
+    if (match.match_code) return match.match_code;
+    if (match.group_label) return `Group ${match.group_label.replace(/^group\s+/i, '')}`;
+    const round = TOC.round(match.bracket_round_label);
+    return !round ? `Match ${match.match_number}` : /(?<!semi|quarter)final$|^Decider$/i.test(round) ? round : `${round}, match ${match.match_number}`;
+  };
+  const roundOf = (match) => (match.group_label ? `${codeOf(match)}, ${match.bracket_round_label || ''}` : match.match_code ? [...new Set([codeOf(match), match.bracket_round_label])].filter(Boolean).join(', ') : codeOf(match)).replace(/, $/, '');
   const shootout = (match) => (match.shootout ? match.shootout.join('–') : '');
   const isPlayed = (match) => PLAYED.includes(match.state);
   const canScore = () => TOC.can('manage_brackets') || TOC.can('resolve_disputes');
@@ -68,7 +75,7 @@
     const side = (n) => `<span class="tc-match__side ${isPlayed(match) && match.winner_side === n ? 'is-won' : ''}">${TOC.face(name(match, n), match[`p${n}_logo_url`])}<span>${esc(name(match, n))}</span>${score ? `<b>${match[`participant${n}_score`] ?? 0}</b>` : ''}</span>`;
     const note = shootout(match) ? `Penalties ${shootout(match)}` : match.scheduled_time ? TOC.time.formatTime(match.scheduled_time, { hour: 'numeric', minute: '2-digit' }) : '';
     return `<button type="button" class="tc-match" ${current?.match.id === match.id ? 'aria-current="true"' : ''} data-click="TOC.matches.open" data-click-args="[${match.id}]">
-      <span class="tc-match__top"><strong>${esc(codeOf(match))}</strong><span>${esc(note)}</span>${isPlayed(match) && match.state !== 'forfeit' ? '' : badge(STATE, match.state)}</span>${side(1)}${side(2)}</button>`;
+      <span class="tc-match__top"><strong>${esc(codeOf(match))}</strong><span>${esc(note)}</span>${isPlayed(match) && match.state !== 'forfeit' ? '' : badge(STATE, match.state)}</span>${isLobby(match) ? '' : side(1) + side(2)}</button>`;
   }
 
   function renderList() {
@@ -80,7 +87,7 @@
     const round = $('matches-round');
     if (round.options.length !== list.round_options.length + 1) {
       const chosen = round.value;
-      round.innerHTML = `<option value="">All rounds</option>${list.round_options.map((option) => `<option value="${option.value}">${esc(option.label)}</option>`).join('')}`;
+      round.innerHTML = `<option value="">All rounds</option>${list.round_options.map((option) => `<option value="${option.value}">${esc(TOC.round(option.label))}</option>`).join('')}`;
       round.value = chosen;
     }
     const time = (match) => match.scheduled_time || '9999';
@@ -229,7 +236,7 @@
     view.dataset.open = data ? data.match.id : '';
     if (!data) { box.innerHTML = `<div class="tc-panel">${TOC.empty('mouse-pointer-click', 'Pick a match', 'Its result, what the players sent and its history open here.')}</div>`; TOC.icons(); return; }
     const { match } = data;
-    const royale = match.lobby_info.br_session;
+    const royale = isLobby(match);
     const locked = isPlayed(match) && !editing;
     const actions = canScore() && known(match) ? (TO_PLAY.includes(match.state) ? '<button type="button" class="tc-btn" data-click="TOC.matches.start"><i data-lucide="play" aria-hidden="true"></i>Start match</button>'
       : match.state === 'live' ? `<button type="button" class="tc-btn" data-click="TOC.matches.pause"><i data-lucide="${match.is_paused ? 'play' : 'pause'}" aria-hidden="true"></i>${match.is_paused ? 'Continue' : 'Pause'}</button>` : '') : '';

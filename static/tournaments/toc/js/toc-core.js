@@ -544,6 +544,15 @@
         icons();
     }
 
+    /** "A vs B", or just the name of a battle royale lobby. */
+    const versus = (a, b) => (b ? `${a} vs ${b}` : a);
+
+    /** A server round name in plain words: "LB R2" is "Lower round 2", "WB Semifinal" is "Upper semifinal". */
+    function round(name) {
+        return String(name || '').replace(' · ', ', ').replace(/^LB R/, 'Lower round ').replace(/^WB R/, 'Upper round ').replace(/^GF$/, 'Grand final').replace('Grand Final Reset', 'Decider')
+            .replace(/^WB /, 'Upper ').replace(/^LB /, 'Lower ').replace(/^(Upper|Lower|Grand) ([A-Z])/, (_, side, letter) => `${side} ${letter.toLowerCase()}`);
+    }
+
     /** "Thu 24 Dec, 9:30 PM" in the organizer's own time format. */
     function when(value) {
         return _formatWithPrefs(value, 'datetime', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }, 'en-GB').replace(/ (am|pm)$/, (m) => m.toUpperCase());
@@ -877,6 +886,8 @@
         screen,
         failed,
         icons,
+        versus,
+        round,
         when,
         ago,
         toast,

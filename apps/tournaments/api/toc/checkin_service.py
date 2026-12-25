@@ -139,12 +139,13 @@ class TOCCheckinService:
             ).exclude(state__in=["completed", "cancelled", "forfeit"]))
             names = ParticipantIdentityService.names(tournament, [i for m in matches for i in (m.participant1_id, m.participant2_id)])
             for m in matches:
+                p1, p2 = ParticipantIdentityService.sides(m, names)
                 round_checkin[m.id] = {
                     "match_id": m.id,
                     "match_number": getattr(m, "match_number", m.id),
                     "round": m.round_number,
-                    "p1_name": names.get(m.participant1_id) or m.participant1_name or "TBD",
-                    "p2_name": names.get(m.participant2_id) or m.participant2_name or "TBD",
+                    "p1_name": p1,
+                    "p2_name": p2,
                     "p1_checked_in": getattr(m, "participant1_checked_in", False),
                     "p2_checked_in": getattr(m, "participant2_checked_in", False),
                     "scheduled_time": m.scheduled_time.isoformat()

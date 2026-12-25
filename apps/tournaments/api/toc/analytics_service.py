@@ -195,7 +195,7 @@ class TOCAnalyticsService:
 
         # Closest matches (smallest score difference)
         closest = []
-        rows = list(completed.order_by("id").values(
+        rows = list(completed.filter(participant1_id__isnull=False).order_by("id").values(  # a lobby has no two sides
             "id",
             "match_number",
             "participant1_id",

@@ -22,9 +22,10 @@ class TOCLobbyService:
         matches = []
         for m in upcoming:
             info = public_lobby_info(m.lobby_info)
+            p1, p2 = ParticipantIdentityService.sides(m, names)
             matches.append({
                 "id": m.id, "round": m.round_number, "number": m.match_number, "state": m.state,
-                "p1": names.get(m.participant1_id) or m.participant1_name or "TBD", "p2": names.get(m.participant2_id) or m.participant2_name or "TBD", "time": m.scheduled_time,
+                "p1": p1, "p2": p2, "time": m.scheduled_time,
                 "values": {key: str(info.get(key) or "") for key in ("lobby_code", "password", "map", "server", "game_mode", "notes")},
             })
 

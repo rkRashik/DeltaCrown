@@ -30,7 +30,7 @@ from apps.tournaments.models import AuditLog
 from apps.tournaments.api.toc.announcements_service import TOCAnnouncementsService
 from apps.tournaments.api.toc.audit_service import describe_action
 from apps.tournaments.services.command_center_service import CommandCenterService
-from apps.tournaments.services.lifecycle_service import TournamentLifecycleService
+from apps.tournaments.services.lifecycle_service import TournamentLifecycleService, _guard_complete
 from apps.tournaments.services.participant_identity import ParticipantIdentityService
 
 logger = logging.getLogger(__name__)
@@ -481,14 +481,15 @@ class TOCService:
             item, round_name = ko.get(m.id, (None, ''))
             a = (item or {}).get('a') or {}
             b = (item or {}).get('b') or {}
+            p1, p2 = ParticipantIdentityService.sides(m, names)
             result.append({
                 'id': m.id,
                 'match_number': m.match_number,
                 'round_number': m.round_number,
                 'code': (item or {}).get('code') or '',
                 'round_name': round_name,
-                'participant1_name': a.get('name') or names.get(m.participant1_id) or m.participant1_name or 'To be decided',
-                'participant2_name': b.get('name') or names.get(m.participant2_id) or m.participant2_name or 'To be decided',
+                'participant1_name': a.get('name') or p1,
+                'participant2_name': b.get('name') or p2,
                 'scheduled_time': m.scheduled_time.isoformat() if m.scheduled_time else None,
                 'state': m.state,
             })
@@ -894,6 +895,9 @@ class TOCService:
         else:
             stepper_format = 'bracket'
 
+        if current_key in ('live', 'knockout_live', 'score_entry') and not _guard_complete(tournament):
+            next_action = {'label': 'Every match is played. Check the places, then publish the results.', 'tab': 'results-achievements'}
+
         return {
             'format': stepper_format,
             'current_key': current_key,
@@ -1114,7 +1118,7 @@ class TOCService:
             if tournament.registration_end > now:
                 delta = tournament.registration_end - now
                 countdowns.append({
-                    'label': 'Registration Closes',
+                    'label': 'Registration closes',
                     'target': tournament.registration_end.isoformat(),
                     'seconds_remaining': int(delta.total_seconds()),
                     'type': 'registration',
@@ -1125,7 +1129,7 @@ class TOCService:
             if tournament.tournament_start > now:
                 delta = tournament.tournament_start - now
                 countdowns.append({
-                    'label': 'Tournament Starts',
+                    'label': 'Tournament starts',
                     'target': tournament.tournament_start.isoformat(),
                     'seconds_remaining': int(delta.total_seconds()),
                     'type': 'start',

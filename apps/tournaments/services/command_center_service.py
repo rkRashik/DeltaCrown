@@ -215,7 +215,7 @@ class CommandCenterService:
 
         if tournament.registration_end and tournament.registration_end > now:
             events.append({
-                'label': 'Registration Closes',
+                'label': 'Registration closes',
                 'datetime': tournament.registration_end,
                 'icon': 'clock',
             })
@@ -226,20 +226,20 @@ class CommandCenterService:
                 checkin_time = tournament.tournament_start - timedelta(minutes=checkin_minutes)
                 if checkin_time > now:
                     events.append({
-                        'label': 'Check-In Opens',
+                        'label': 'Check-in opens',
                         'datetime': checkin_time,
                         'icon': 'scan',
                     })
 
             events.append({
-                'label': 'Tournament Starts',
+                'label': 'Tournament starts',
                 'datetime': tournament.tournament_start,
                 'icon': 'play',
             })
 
         if hasattr(tournament, 'tournament_end') and tournament.tournament_end and tournament.tournament_end > now:
             events.append({
-                'label': 'Tournament Ends',
+                'label': 'Tournament ends',
                 'datetime': tournament.tournament_end,
                 'icon': 'flag',
             })

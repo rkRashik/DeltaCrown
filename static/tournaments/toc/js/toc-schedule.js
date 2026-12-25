@@ -29,8 +29,8 @@
     const name = text(time, { weekday: 'long', day: 'numeric', month: 'long' });
     return { [today]: `Today, ${name}`, [shift(`${today}T00:00`, 1440).slice(0, 10)]: `Tomorrow, ${name}` }[time.slice(0, 10)] || name;
   };
-  /** Server round names, without the shorthand. */
-  const label = (value) => (value || '').replace(' · ', ', ').replace(/^LB R/, 'Lower round ').replace(/^WB /, 'Upper ').replace(/^GF$/, 'Grand final');
+  const label = TOC.round;
+  const sides = (item) => (item.lobby ? esc(item.a) : `${esc(item.a || 'To be decided')} <span class="tc-vs">vs</span> ${esc(item.b || 'To be decided')}`);
   const about = (phase, detail) => [...new Set([label(phase), detail])].filter(Boolean).join(', ');
   const hour = (time) => text(time, { hour: 'numeric', minute: '2-digit', hour12: true }).toUpperCase();
 
@@ -39,9 +39,9 @@
     const third = data.third_place;
         return [
       ...data.matches.filter((match) => match.state !== 'cancelled').map((match) => ({
-        ref: `m${match.id}`, id: match.id, send: { match_id: match.id }, a: match.side_a || match.participant1_name, b: match.side_b || match.participant2_name,
+        ref: `m${match.id}`, id: match.id, lobby: match.lobby, send: { match_id: match.id }, a: match.side_a || match.participant1_name, b: match.side_b || match.participant2_name,
         players: [match.participant1_id, match.participant2_id].filter(Boolean), time: stamp(match.scheduled_time), phase: match.phase_key, about: about(match.phase_label, match.group_name || match.code),
-        state: match.state, open: OPEN.includes(match.state), done: !OPEN.includes(match.state) && match.state !== 'live', score: `${match.participant1_score ?? 0}–${match.participant2_score ?? 0}`,
+        state: match.state, open: OPEN.includes(match.state), done: !OPEN.includes(match.state) && match.state !== 'live', score: match.lobby ? 'Played' : `${match.participant1_score ?? 0}–${match.participant2_score ?? 0}`,
       })),
       ...data.planned_slots.map((slot) => ({ ref: `n${slot.node_id}`, send: { node_id: slot.node_id }, a: slot.side_a, b: slot.side_b, players: [], time: stamp(slot.planned_time), phase: slot.phase_key, about: about(slot.phase_label, slot.code), waiting: true, open: true })),
       ...(third?.enabled && !third.match_id ? [{ ref: 'third', send: { node_id: 'third' }, a: third.side_a, b: third.side_b, players: [], time: stamp(third.planned_time), phase: data.phases.at(-1)?.key, about: 'Third place', waiting: true, open: true }] : []),
@@ -89,7 +89,7 @@
 
   function row(item) {
     const badge = item.state === 'live' ? '<span class="tc-badge is-bad">Live</span>' : item.state === 'disputed' ? '<span class="tc-badge is-warn">Disputed</span>' : item.waiting ? '<span class="tc-badge">Waiting for winners</span>' : item.open && item.time && item.time < stamp(new Date()) ? '<span class="tc-badge is-warn">No result yet</span>' : '';
-    const main = `<strong>${esc(item.a || 'To be decided')} <span class="tc-vs">vs</span> ${esc(item.b || 'To be decided')}</strong><small>${esc(item.about)}</small>`;
+    const main = `<strong>${sides(item)}</strong><small>${esc(item.about)}</small>`;
     return `<div class="tc-row"><time class="tc-row__time">${item.time ? hour(item.time) : '–'}</time>
       ${item.id ? `<button type="button" class="tc-row__main" data-click="TOC.brackets.openMatch" data-click-args="[${item.id}]">${main}</button>` : `<span class="tc-row__main is-text">${main}</span>`}
       <span class="tc-row__badges">${badge}${item.done ? `<b class="tc-score">${esc(item.score)}</b>` : ''}</span>
@@ -103,7 +103,7 @@
   function openTime(ref) {
     const item = items().find((one) => one.ref === ref);
     TOC.drawer.open(item.time ? 'Change the time' : 'Set the time', `<form id="schedule-one" class="tc-form" data-submit-action="TOC.schedule.saveTime" data-submit-args='["${ref}"]'>
-      <p><strong>${esc(item.a || 'To be decided')} vs ${esc(item.b || 'To be decided')}</strong><br><span class="tc-hint">${esc(item.about)}</span></p>
+      <p><strong>${sides(item)}</strong><br><span class="tc-hint">${esc(item.about)}</span></p>
       <div class="tc-field"><label for="schedule-when">Starts at</label><input id="schedule-when" name="when" type="datetime-local" class="tc-input" required value="${item.time}"><p class="tc-hint">${esc(ZONE)} time</p></div>${tell}</form>`,
     '<div class="tc-row__actions"><button type="submit" form="schedule-one" class="tc-btn tc-btn-primary">Save time</button></div>');
   }
@@ -159,7 +159,7 @@
     const number = (label, name, value, min, max) => `<div class="tc-field"><label for="plan-${name}">${label}</label><input id="plan-${name}" data-fill="${name}" type="number" class="tc-input" min="${min}" max="${max}" inputmode="numeric" value="${value}"></div>`;
 
     plan.innerHTML = `<div class="tc-stack">
-      ${phases.map(([phase, list]) => `<section class="tc-panel"><div class="tc-panel__head"><h2>${esc(label(phase.label))}</h2><span class="tc-hint">${list.length} to set</span></div><div class="tc-rows tc-panel__list">${list.map((item) => `<div class="tc-row is-field"><span class="tc-row__main is-text"><strong>${esc(item.a || 'To be decided')} <span class="tc-vs">vs</span> ${esc(item.b || 'To be decided')}</strong><small>${esc(item.about)}</small></span>
+      ${phases.map(([phase, list]) => `<section class="tc-panel"><div class="tc-panel__head"><h2>${esc(label(phase.label))}</h2><span class="tc-hint">${list.length} to set</span></div><div class="tc-rows tc-panel__list">${list.map((item) => `<div class="tc-row is-field"><span class="tc-row__main is-text"><strong>${sides(item)}</strong><small>${esc(item.about)}</small></span>
         <input type="datetime-local" class="tc-input tc-row__field" name="${item.ref}" data-before="${item.time}" value="${item.time}" aria-label="Time of ${esc(item.a)} against ${esc(item.b)}"></div>`).join('')}</div></section>`).join('')}
       ${third && !third.match_id ? `<section class="tc-card"><label class="tc-option"><span><strong>Match for third place</strong><small>The two semi-final losers play once more. Save, then set its time.</small></span><input type="checkbox" name="third" class="toc-switch" role="switch" ${third.enabled ? 'checked' : ''}></label></section>` : ''}
       </div>

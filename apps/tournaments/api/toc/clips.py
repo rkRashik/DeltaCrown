@@ -27,6 +27,7 @@ from apps.tournaments.models.clip import (
 from apps.tournaments.services import clip_submission_service as clip_svc
 from apps.tournaments.services import google_drive_clips as gdrive
 from apps.tournaments.services.bracket_view_model import match_codes
+from apps.tournaments.services.participant_identity import ParticipantIdentityService
 from apps.tournaments.services.youtube_playback import parse_video_id
 
 
@@ -36,11 +37,14 @@ def _is_organizer(tournament, user) -> bool:
 
 def _match_label(match, codes) -> str:
     """"P2: Naimul vs Rafi", with the same short names the other screens use."""
+    p1, p2 = ParticipantIdentityService.sides(match, {})
+    if not p2:
+        return p1
     group = str((match.lobby_info or {}).get("group_label") or "")
     if group and not group.lower().startswith("group"):
         group = f"Group {group}"
     place = codes.get(match.id) or group or f"Match {match.match_number}"
-    return f"{place}: {match.participant1_name or 'TBD'} vs {match.participant2_name or 'TBD'}"
+    return f"{place}: {p1} vs {p2}"
 
 
 def _serialize_submission(sub: ClipSubmission) -> dict:

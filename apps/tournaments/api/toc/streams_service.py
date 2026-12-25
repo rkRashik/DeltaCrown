@@ -36,11 +36,10 @@ class TOCStreamsService:
             "matches": [
                 {
                     "id": m.id, "round": m.round_number, "number": m.match_number, "state": m.state,
-                    "p1": names.get(m.participant1_id) or m.participant1_name or "TBD",
-                    "p2": names.get(m.participant2_id) or m.participant2_name or "TBD",
+                    "p1": p1, "p2": p2,
                     "time": m.scheduled_time, "stream_url": m.stream_url or "",
                 }
-                for m in matches
+                for m in matches for p1, p2 in [ParticipantIdentityService.sides(m, names)]
             ],
         }
 

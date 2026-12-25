@@ -22,10 +22,10 @@
     $('lobby-matches').innerHTML = (filter === 'missing' ? missing : data.matches).filter((match) => `${match.p1} ${match.p2}`.toLowerCase().includes(query)).map((match) => {
       const code = match.values.lobby_code;
       return `<div class="tc-row is-wide"><span class="tc-row__icon ${code ? 'is-good' : ''}"><i data-lucide="${code ? 'key-round' : 'clock'}" aria-hidden="true"></i></span>
-        <span class="tc-row__main"><strong>${esc(match.p1)} vs ${esc(match.p2)}</strong><small>${match.state === 'live' ? 'Live now' : match.time ? TOC.when(match.time) : 'No time yet'}</small></span>
+        <span class="tc-row__main"><strong>${esc(TOC.versus(match.p1, match.p2))}</strong><small>${match.state === 'live' ? 'Live now' : match.time ? TOC.when(match.time) : 'No time yet'}</small></span>
         <span class="tc-row__badges">${code ? `<button type="button" class="tc-badge is-good" title="Copy the code" data-click="TOC.lobby.copy" data-click-args='["${esc(code)}"]'><i data-lucide="copy" aria-hidden="true"></i>${esc(code)}</button>` : '<span class="tc-badge">No code yet</span>'}</span>
         <span class="tc-row__actions">${match.state === 'live' ? '' : `<button type="button" class="tc-btn is-sm" data-cap-require="manage_brackets" data-click="TOC.lobby.share" data-click-args="[${match.id}]">${code ? 'Change' : 'Share code'}</button>`}
-          <a class="tc-icon-btn" href="${room(match.id)}?admin=1" target="_blank" rel="noopener" title="Open match room" aria-label="Open match room for ${esc(match.p1)} vs ${esc(match.p2)}"><i data-lucide="external-link" aria-hidden="true"></i></a></span></div>`;
+          <a class="tc-icon-btn" href="${room(match.id)}?admin=1" target="_blank" rel="noopener" title="Open match room" aria-label="Open match room for ${esc(TOC.versus(match.p1, match.p2))}"><i data-lucide="external-link" aria-hidden="true"></i></a></span></div>`;
     }).join('') || (query ? TOC.empty('search', 'No match found') : filter === 'missing' ? TOC.empty('circle-check', 'Every match has a code') : TOC.empty('key-round', 'No upcoming matches', 'Matches show up here until they are finished.'));
 
     const form = $('lobby-rules');

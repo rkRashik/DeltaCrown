@@ -42,7 +42,7 @@ class TOCStandingsService:
         )
 
     @staticmethod
-    def _build_name_map(team_ids, user_ids):
+    def _build_name_map(team_ids, user_ids, tournament):
         """Batch-resolve team/user names in 1-2 queries instead of N."""
         name_map = {}
         if team_ids:
@@ -54,6 +54,11 @@ class TOCStandingsService:
             User = get_user_model()
             for uid, uname in User.objects.filter(id__in=user_ids).values_list("id", "username"):
                 name_map[("user", uid)] = uname or f"Player #{uid}"
+        # The same names as in matches and on the event page, not the account names.
+        from apps.tournaments.services.participant_identity import ParticipantIdentityService
+        for kind, ids in (("team", team_ids), ("user", user_ids)):
+            for pid, name in (ParticipantIdentityService.names(tournament, ids) if ids else {}).items():
+                name_map[(kind, pid)] = name
         return name_map
 
     @staticmethod
@@ -127,7 +132,7 @@ class TOCStandingsService:
                     all_participant_ids.add(s["user_id"])
 
         # Batch resolve names (1-2 queries)
-        name_map = TOCStandingsService._build_name_map(all_team_ids, all_user_ids)
+        name_map = TOCStandingsService._build_name_map(all_team_ids, all_user_ids, tournament)
         from apps.tournaments.services.play_in_stage_service import (
             get_play_in_config,
             is_play_in_enabled,
@@ -231,7 +236,7 @@ class TOCStandingsService:
                     "form": form,
                 })
 
-            qualify_count = g.advancement_count or 0
+            qualify_count = 0 if tournament.format == Tournament.ROUND_ROBIN else g.advancement_count or 0  # a league has no next stage
             config = g.config or {}
 
             rows = TOCStandingsService._sorted_group_rows(rows)
@@ -331,7 +336,7 @@ class TOCStandingsService:
         rows_in = SwissService.get_standings(bracket)
         solo = tournament.participation_type == "solo"
         ids = {r.get("id") for r in rows_in if r.get("id")}
-        name_map = TOCStandingsService._build_name_map(set() if solo else ids, ids if solo else set())
+        name_map = TOCStandingsService._build_name_map(set() if solo else ids, ids if solo else set(), tournament)
         rows = []
         for rank, r in enumerate(rows_in, start=1):
             pid, wins, losses = r.get("id"), r.get("wins", 0), r.get("losses", 0)
@@ -433,8 +438,6 @@ class TOCStandingsService:
         if not nodes.exists():
             return None
 
-        is_team = tournament.participation_type != "solo"
-
         # Collect all participant IDs for name resolution
         pid_set = set()
         for n in nodes:
@@ -443,19 +446,8 @@ class TOCStandingsService:
             if n.participant2_id:
                 pid_set.add(n.participant2_id)
 
-        name_map = {}
-        if is_team and pid_set:
-            try:
-                from apps.organizations.models.team import Team as OrgTeam
-                for t in OrgTeam.objects.filter(id__in=pid_set).only("id", "name"):
-                    name_map[t.id] = t.name
-            except Exception:
-                pass
-        elif pid_set:
-            from django.contrib.auth import get_user_model
-            User = get_user_model()
-            for u in User.objects.filter(id__in=pid_set).only("id", "username"):
-                name_map[u.id] = u.username
+        from apps.tournaments.services.participant_identity import ParticipantIdentityService
+        name_map = ParticipantIdentityService.names(tournament, pid_set)
 
         rounds = {}
         for n in nodes:
@@ -468,9 +460,9 @@ class TOCStandingsService:
                 "round_number": rn,
                 "match_number": n.match_number_in_round,
                 "participant1_id": n.participant1_id,
-                "participant1_name": name_map.get(n.participant1_id, "TBD") if n.participant1_id else "TBD",
+                "participant1_name": name_map.get(n.participant1_id, "To be decided") if n.participant1_id else "To be decided",
                 "participant2_id": n.participant2_id,
-                "participant2_name": name_map.get(n.participant2_id, "TBD") if n.participant2_id else "TBD",
+                "participant2_name": name_map.get(n.participant2_id, "To be decided") if n.participant2_id else "To be decided",
                 "winner_id": n.winner_id,
                 "winner_name": name_map.get(n.winner_id, "") if n.winner_id else "",
                 "is_bye": n.is_bye,
@@ -595,7 +587,7 @@ class TOCStandingsService:
                 elif s["user_id"]:
                     all_user_ids.add(s["user_id"])
 
-        name_map = TOCStandingsService._build_name_map(all_team_ids, all_user_ids)
+        name_map = TOCStandingsService._build_name_map(all_team_ids, all_user_ids, tournament)
 
         tracker = []
         for g in groups:

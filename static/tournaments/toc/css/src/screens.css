@@ -46,7 +46,11 @@
 .tc-standings :is(th, td):first-child { width: 46px; padding-left: 14px; }
 .tc-standings :is(th, td):last-child { padding-right: 18px; }
 .tc-standings strong { font-weight: 600; }
-.tc-standings .is-key { font-weight: 700; }
+.tc-standings td.is-key { font-weight: 700; }
+@media (max-width: 640px) {
+  .tc-standings :is(th, td) { padding-inline: 6px; }
+  .tc-standings .is-key { position: sticky; right: 0; padding-right: 14px; background: var(--ws-surface); } /* the total never scrolls out of view */
+}
 .tc-standings tr.is-cut td { border-bottom: 2px solid var(--ws-green); }
 .tc-rank { display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 5px; border-radius: 7px; font-weight: 600; color: var(--ws-muted); }
 .tc-rank.is-in { background: var(--ws-green-bg); color: var(--ws-green); }

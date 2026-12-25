@@ -251,7 +251,8 @@ def test_media_editor_reviews_videos_but_not_drive_rules(playback_record):
 
     _, tournament, match, clip = playback_record
     editor = _make_user("media_editor_staff")
-    role = StaffRole.objects.get(code="media_editor")  # created by migration 0076
+    role, _ = StaffRole.objects.get_or_create(  # migration 0076 creates it; a transactional test may have wiped it
+        code="media_editor", defaults={"name": "Media editor", "capabilities": {"manage_media": True, "view_all": True}})
     TournamentStaffAssignment.objects.create(tournament=tournament, user=editor, role=role)
     client = Client()
     client.force_login(editor)

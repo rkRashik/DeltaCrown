@@ -1314,6 +1314,10 @@ class SwissStandingsView(TOCBaseView):
         except Bracket.DoesNotExist:
             return Response({"error": "No Swiss bracket found for this tournament."}, status=status.HTTP_404_NOT_FOUND)
         standings = SwissService.get_standings(bracket)
+        from apps.tournaments.services.participant_identity import ParticipantIdentityService
+        names = ParticipantIdentityService.names(self.tournament, {row["id"] for row in standings})
+        for row in standings:
+            row["name"] = names.get(row["id"], row["name"])
         structure = bracket.bracket_structure or {}
         payload = {
             "bracket_id": bracket.id,

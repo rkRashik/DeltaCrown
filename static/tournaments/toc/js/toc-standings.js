@@ -29,20 +29,21 @@
     return COLUMNS[kind].filter(([, key]) => key !== 'draws' || any('draws'));
   }
 
+  const isKey = (label) => (['Points', 'Total'].includes(label) ? 'is-key' : '');
   const FORM = { W: ['is-good', 'Won'], D: ['', 'Drew'], L: ['is-bad', 'Lost'] };
 
   function table(group, columns) {
     const cut = group.qualify_count || 0;
     const rows = group.standings || [];
     const form = rows.some((row) => (row.form || []).length);
-    return `<section class="tc-panel"><div class="tc-panel__head"><h2>${esc(group.group_name || 'Table')}</h2>${cut ? `<span class="tc-hint">Top ${cut} go through</span>` : ''}</div>
+    return `<section class="tc-panel"><div class="tc-panel__head"><h2>${esc(group.group_name || 'Table')}</h2>${cut ? `<span class="tc-hint">${cut === 1 ? 'The winner goes' : `Top ${cut} go`} through</span>` : ''}</div>
       <div class="tc-standings"><table class="tc-table"><thead><tr><th class="is-num">#</th><th>${window.TOC_CONFIG.isSolo ? 'Player' : 'Team'}</th>
-        ${columns.map(([label]) => `<th class="is-num">${label}</th>`).join('')}${form ? '<th>Last games</th>' : ''}</tr></thead><tbody>
+        ${columns.map(([label]) => `<th class="is-num ${isKey(label)}">${label}</th>`).join('')}${form ? '<th>Last games</th>' : ''}</tr></thead><tbody>
       ${rows.map((row, index) => {
-        const through = row.is_advancing || (cut && row.rank <= cut);
+        const through = cut && (row.is_advancing || row.rank <= cut);
         return `<tr ${cut && index + 1 === cut && index + 1 < rows.length ? 'class="is-cut"' : ''}><td class="is-num"><span class="tc-rank ${through ? 'is-in' : ''}" ${through ? 'title="Goes through"' : ''}>${row.rank || index + 1}</span></td>
           <td><strong>${esc(row.name)}</strong></td>
-          ${columns.map(([label, key]) => `<td class="is-num ${label === 'Points' || label === 'Total' ? 'is-key' : ''}">${esc(typeof key === 'function' ? key(row) : Number(row[key] || 0))}</td>`).join('')}
+          ${columns.map(([label, key]) => `<td class="is-num ${isKey(label)}">${esc(typeof key === 'function' ? key(row) : Number(row[key] || 0))}</td>`).join('')}
           ${form ? `<td><span class="tc-form-dots">${(row.form || []).map((item) => `<i class="${(FORM[item] || FORM.D)[0]}" title="${(FORM[item] || FORM.D)[1]}">${esc(item)}</i>`).join('')}</span></td>` : ''}</tr>`;
       }).join('')}</tbody></table></div></section>`;
   }

@@ -49,7 +49,7 @@
     renderStages(data.lifecycle_stepper, data.lifecycle, data.transitions || [], finished);
     renderNumbers(data.operational_counts, data.stats || []);
     renderNeeds(data.alerts || []);
-    renderMatches(data.upcoming_matches || [], finished);
+    renderMatches(data.upcoming_matches || [], finished || data.lifecycle_stepper?.next_action?.tab === 'results-achievements');
     renderGroups(data.group_progress, finished);
     renderDates(data.events || []);
     renderActivity(data.activity_log || []);
@@ -124,10 +124,10 @@
         : match.state === 'pending_result' ? '<span class="tc-badge is-warn">Needs a result</span>'
         : start && start < now ? '<span class="tc-badge is-warn">Not played yet</span>'
         : start ? `<span class="tc-badge">${until(start - now)}</span>` : '<span class="tc-badge">No time set</span>';
-      const round = match.round_name || (match.round_number ? `Round ${match.round_number}` : '');
+      const round = TOC.round(match.round_name) || (match.round_number ? `Round ${match.round_number}` : '');
       return `<a class="tc-row" href="/tournaments/${encodeURIComponent(CFG.tournamentSlug)}/matches/${match.id}/room/?admin=1">
         <span class="tc-row__icon">${esc(match.code || `M${match.match_number || ''}`)}</span>
-        <span class="tc-row__main"><strong>${esc(match.participant1_name)} vs ${esc(match.participant2_name)}</strong><small>${[round, start && when(start)].filter(Boolean).map(esc).join(', ')}</small></span>${badge}</a>`;
+        <span class="tc-row__main"><strong>${esc(TOC.versus(match.participant1_name, match.participant2_name))}</strong><small>${[round, start && when(start)].filter(Boolean).map(esc).join(', ')}</small></span>${badge}</a>`;
     }).join('') || (finished ? empty('trophy', 'All matches are played') : empty('calendar', 'No matches yet', 'They appear here once the bracket is published.'));
   }
 

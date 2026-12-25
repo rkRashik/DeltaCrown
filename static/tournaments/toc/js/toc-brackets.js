@@ -176,12 +176,13 @@
     const lower = nodes.filter((node) => node.bracket_type === 'losers');
     const upper = nodes.filter((node) => node.bracket_type !== 'losers' && !node.is_gf && !node.is_gf_reset);
     const last = nodes.filter((node) => node.is_gf || node.is_gf_reset);
-    const NAMES = ['final', 'semi-finals', 'quarter-finals'];
+    // The same names as in the match list.
+    const NAMES = ['final', 'semifinal', 'quarterfinal'];
     const fromEnd = (list, round) => Math.max(...list.map((node) => node.round_number)) - round;
-    const tree = (title, hint, list, name) => (list.length ? `<section class="tc-panel"><div class="tc-panel__head"><h2>${title}</h2><span class="tc-hint">${hint}</span></div><div class="tc-tree">${byRound(list).map(([round, items], index) => `<div><h3>${name(round, items, index)}</h3>${items.map(tie).join('')}</div>`).join('')}</div></section>` : '');
+    const tree = (title, hint, list, name) => (list.length ? `<section class="tc-panel"><div class="tc-panel__head"><h2>${title}</h2><span class="tc-hint">${hint}</span></div><div class="tc-tree">${byRound(list).map(([round, items]) => `<div><h3>${name(round, items)}</h3>${items.map(tie).join('')}</div>`).join('')}</div></section>` : '');
     body.innerHTML = `<div class="tc-stack">
       ${tree('Upper bracket', 'Nobody here has lost yet', upper, (round) => `Upper ${NAMES[fromEnd(upper, round)] || `round ${round}`}`)}
-      ${tree('Lower bracket', 'One more loss and they are out', lower, (round, _, index) => (fromEnd(lower, round) ? `Lower round ${index + 1}` : 'Lower final'))}
+      ${tree('Lower bracket', 'One more loss and they are out', lower, (round) => `Lower ${NAMES.slice(0, 2)[fromEnd(lower, round)] || `round ${round}`}`)}
       ${tree('Grand final', 'The second match is played only if the lower side wins the first', last, (_, items) => (items[0].is_gf_reset ? 'Decider' : 'Grand final'))}</div>`;
   }
 

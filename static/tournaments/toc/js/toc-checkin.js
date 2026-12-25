@@ -71,7 +71,7 @@
       ? `<span class="tc-badge is-good">${esc(match[`${key}_name`])}</span>`
       : `<button type="button" class="tc-btn is-sm" data-click="TOC.checkin.forceMatchCheckin" data-click-args='[${match.match_id}, "${key}"]'>Check in ${esc(match[`${key}_name`])}</button>`;
     $('checkin-rounds-list').innerHTML = matches.map((match) => `<div class="tc-row"><span class="tc-row__icon">M${esc(match.match_number)}</span>
-      <span class="tc-row__main"><strong>${esc(match.p1_name)} vs ${esc(match.p2_name)}</strong></span><span class="tc-row__actions">${side(match, 'p1')}${side(match, 'p2')}</span></div>`).join('');
+      <span class="tc-row__main"><strong>${esc(TOC.versus(match.p1_name, match.p2_name))}</strong></span><span class="tc-row__actions">${side(match, 'p1')}${side(match, 'p2')}</span></div>`).join('');
   }
 
   function renderPlayers() {

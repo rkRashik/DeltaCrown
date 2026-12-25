@@ -13,6 +13,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
+from apps.tournaments.services.participant_identity import ParticipantIdentityService
 from apps.tournaments.models import (
     Bracket,
     BracketNode,
@@ -761,7 +762,6 @@ class TOCBracketsService:
             ):
                 if raw_id:
                     participant_ids.add(raw_id)
-        from apps.tournaments.services.participant_identity import ParticipantIdentityService
         identity_map = ParticipantIdentityService.for_match_participants(
             tournament,
             participant_ids,
@@ -922,19 +922,9 @@ class TOCBracketsService:
         standings = list(standings_qs)
 
         team_ids = {s.team_id for s in standings if s.team_id}
-        team_name_map: Dict[int, str] = {}
-        if team_ids:
-            try:
-                from apps.organizations.models.team import Team as OrgTeam
-
-                teams = OrgTeam.objects.filter(id__in=team_ids).only('id', 'name')
-                for team in teams:
-                    team_name_map[team.id] = team.name
-            except Exception:
-                pass
-
+        names = ParticipantIdentityService.names(tournament, {s.team_id or s.user_id for s in standings if s.team_id or s.user_id})
         registration_name_map: Dict[int, str] = {}
-        missing_team_ids = team_ids - set(team_name_map.keys())
+        missing_team_ids = team_ids - set(names)
         if missing_team_ids:
             try:
                 name_rows = (
@@ -960,13 +950,12 @@ class TOCBracketsService:
             display_name = '—'
             if standing.team_id:
                 display_name = (
-                    team_name_map.get(standing.team_id)
+                    names.get(standing.team_id)
                     or registration_name_map.get(standing.team_id)
                     or f'Team {standing.team_id}'
                 )
             elif getattr(standing, 'user', None):
-                user = standing.user
-                display_name = getattr(user, 'username', '') or str(standing.user_id)
+                display_name = names.get(standing.user_id) or standing.user.username
             elif standing.user_id:
                 display_name = str(standing.user_id)
 
@@ -1458,6 +1447,8 @@ class TOCBracketsService:
         schedule_read_model = MatchReadModel.for_tournament(tournament)
         schedule_view_by_id = {v['match_id']: v for v in schedule_read_model.list()}
 
+        names = ParticipantIdentityService.names(tournament, participant_ids | {
+            view.get(key) for view in schedule_view_by_id.values() for key in ('participant1_id', 'participant2_id') if view.get(key)})
         rounds = {}
         all_serialized = []
         for m in matches:
@@ -1529,6 +1520,8 @@ class TOCBracketsService:
                     serialized["participant2_logo_url"] = c_p2_logo
                 if canonical_view.get('winner_id'):
                     serialized["winner_id"] = canonical_view['winner_id']
+            for side in ("participant1", "participant2"):
+                serialized[f"{side}_name"] = names.get(serialized.get(f"{side}_id")) or serialized.get(f"{side}_name")
             lobby_gname = (getattr(m, 'lobby_info', None) or {}).get('group_name') or ''
             gname = lobby_gname or group_lookup.get(serialized.get('participant1_id')) or group_lookup.get(serialized.get('participant2_id')) or ""
             serialized["group_name"] = gname
@@ -1704,6 +1697,8 @@ class TOCBracketsService:
                 key = f"grp:{rn}"
                 order.setdefault(key, (0, 0, rn, 0, ''))
                 row.update(phase_key=key, phase_label=f"{group_word} · Round {rn}" if rn else group_word, code='')
+                if row['lobby']:
+                    row.update(phase_label=group_word, side_a=row['lobby'])
 
         done_states = {'completed', 'forfeit', 'cancelled'}
         phases, current_found = [], False
@@ -2643,9 +2638,9 @@ class TOCBracketsService:
         p2_logo = ''
         p1_identity = (identity_map or {}).get(int(p1_id)) if p1_id else None
         p2_identity = (identity_map or {}).get(int(p2_id)) if p2_id else None
-        if p1_identity and TOCBracketsService._is_placeholder_name(p1_name):
+        if p1_identity:
             p1_name = p1_identity.get('name') or p1_name
-        if p2_identity and TOCBracketsService._is_placeholder_name(p2_name):
+        if p2_identity:
             p2_name = p2_identity.get('name') or p2_name
         if p1_identity:
             p1_logo = (
@@ -2789,6 +2784,7 @@ class TOCBracketsService:
         p2_name = m.participant2_name
         p1_logo = ''
         p2_logo = ''
+        first, second = ParticipantIdentityService.sides(m, {})
         if is_team and team_map:
             if m.participant1_id and m.participant1_id in team_map:
                 p1_name = team_map[m.participant1_id]['name']
@@ -2798,6 +2794,7 @@ class TOCBracketsService:
                 p2_logo = team_map[m.participant2_id]['logo_url']
         return {
             "id": m.id,
+            "lobby": '' if second else first,  # battle royale: a name instead of two sides
             "round_number": m.round_number,
             "match_number": m.match_number,
             "participant1_id": m.participant1_id,
