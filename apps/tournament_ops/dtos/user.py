@@ -121,11 +121,8 @@ class UserProfileDTO(DTOBase):
             try:
                 from apps.user_profile.models_main import GameProfile
                 for gp in GameProfile.objects.filter(user=user).select_related('game'):
-                    if gp.game and gp.ign:
-                        ign = gp.ign
-                        if gp.discriminator:
-                            ign = f"{ign}#{gp.discriminator}"
-                        game_ids[gp.game.slug] = ign
+                    if gp.game and gp.player_id:
+                        game_ids[gp.game.slug] = gp.player_id
             except Exception:
                 pass
 

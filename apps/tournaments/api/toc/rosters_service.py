@@ -106,10 +106,7 @@ class TOCRostersService:
             GameProfile = _get_game_profile_model()
             if GameProfile is not None:
                 try:
-                    qs = GameProfile.objects.filter(
-                        game_display_name__iexact=game_dn
-                    ).exclude(ign="").values("user_id", "ign")
-                    user_ign_map = {row["user_id"]: row["ign"] for row in qs}
+                    user_ign_map = {gp.user_id: gp.player_id for gp in GameProfile.objects.filter(game=tournament.game)}
                 except Exception:
                     pass
 

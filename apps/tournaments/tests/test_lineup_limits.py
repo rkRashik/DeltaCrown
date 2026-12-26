@@ -11,6 +11,7 @@ from rest_framework.test import APIClient
 from apps.games.models import Game, GameRosterConfig
 from apps.organizations.models import Team, TeamMembership
 from apps.tournaments.models import Registration, Tournament
+from apps.tournaments.models.form_configuration import TournamentFormConfiguration
 from apps.tournaments.models.hosting_config import TournamentHostingConfig
 from apps.tournaments.services.eligibility_service import RegistrationEligibilityService
 from apps.tournaments.services.lineup_limits import lineup_limits, lineup_problem
@@ -93,6 +94,33 @@ def test_a_captain_of_a_big_team_leaves_players_out(client, squad_game):
     sent = client.get(reverse("tournaments:dynamic_registration_success", kwargs={"tournament_slug": event.slug, "registration_id": entry.id})).content.decode()
     assert "Waiting for approval" in sent and "confirmed" not in sent.split("</title>")[0], "an entry the organizer has not approved"
     assert {entry["username"] for entry in lineup} == {f"squad_{number}" for number in range(5)}
+
+
+def test_an_uploaded_logo_is_kept_and_organizers_get_real_ids(client, squad_game, settings, tmp_path):
+    from io import BytesIO
+    from django.core.files.uploadedfile import SimpleUploadedFile
+    from PIL import Image
+    settings.MEDIA_ROOT = tmp_path
+    captain, team, _ = _team(squad_game, 4)
+    GameProfile.objects.filter(user=captain, game=squad_game).update(metadata={"ign": "Squad 0", "player_id": "512345678"})
+    event = _event(squad_game)
+    config = TournamentFormConfiguration.get_or_create_for_tournament(event)
+    config.enable_team_logo_upload = True
+    config.save()
+    client.force_login(captain)
+    url = reverse("tournaments:register", kwargs={"slug": event.slug})
+    page = client.get(url)
+    assert page.context["form_config"]["enable_team_logo_upload"] and page.context["fields"]["game_id"]["value"] == "512345678"
+    picture = BytesIO()
+    Image.new("RGB", (8, 8)).save(picture, "PNG")
+    client.post(url, {
+        "terms_agreed": "1", "full_name": "Captain", "email": captain.email, "team_id": team.id, "phone": "01700000000", "discord": "squad",
+        "team_logo": SimpleUploadedFile("logo.png", picture.getvalue(), "image/png"),
+    })
+    entry = Registration.objects.get(tournament=event)
+    assert {row["game_id"] for row in entry.lineup_snapshot} == {"512345678", "Squad 1", "Squad 2", "Squad 3"}
+    team.refresh_from_db()
+    assert team.logo
 
 
 def test_the_wizard_saves_the_lineup_and_the_server(squad_game):

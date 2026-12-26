@@ -416,7 +416,7 @@ def add_showcase_highlight(request):
         highlight_type = data.get('type')
         item_id = data.get('item_id')
         label = data.get('label')
-        icon = data.get('icon', 'âœ¨')
+        icon = data.get('icon', '✨')
         metadata = data.get('metadata', {})
         
         if not all([highlight_type, item_id, label]):
