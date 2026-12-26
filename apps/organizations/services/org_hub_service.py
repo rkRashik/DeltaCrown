@@ -104,13 +104,9 @@ def get_org_hub_context(org_slug: str, user: Optional[User] = None) -> Dict[str,
             team.roster_count = team.roster.count() if hasattr(team, 'roster') else 0
             # Query real match count from tournaments.Match
             try:
-                from django.db.models import Q as _Q
                 from apps.tournaments.models import Match as _Match
-                team.match_count = _Match.objects.filter(
-                    is_deleted=False,
-                ).filter(
-                    _Q(participant1_id=team.id) | _Q(participant2_id=team.id)
-                ).count()
+                from apps.tournaments.services.match_sides import team_matches_q
+                team.match_count = _Match.objects.filter(team_matches_q([team.id]), is_deleted=False).count()
             except Exception:
                 team.match_count = 0
         

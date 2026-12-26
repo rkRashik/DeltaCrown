@@ -3,7 +3,6 @@ Team Manage HQ API Views
 
 Endpoints for Team Manage (HQ) functionality:
 1. GET  /api/vnext/teams/<slug>/detail/ - Bootstrap data (team + members + permissions)
-2. POST /api/vnext/teams/<slug>/members/add/ - Add member by email/username
 3. POST /api/vnext/teams/<slug>/members/<id>/role/ - Change member role
 4. POST /api/vnext/teams/<slug>/members/<id>/remove/ - Remove member
 5. POST /api/vnext/teams/<slug>/settings/ - Update team settings
@@ -27,6 +26,7 @@ All endpoints enforce permissions:
 from django.core.exceptions import ValidationError as MediaValidationError
 
 import json
+import logging
 import re
 import uuid
 from functools import wraps
@@ -40,6 +40,7 @@ from django.shortcuts import get_object_or_404
 from django.utils.text import slugify
 from django.views.decorators.http import require_http_methods
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 
@@ -80,11 +81,14 @@ from apps.organizations.services.team_authority import (
     can_manage_roster,
     can_manage_team_profile,
     can_manage_team_settings,
+    can_lock_roster,
     can_manage_treasury,
     can_transfer_ownership,
     can_view_competitive_settings,
     get_team_actor,
 )
+
+logger = logging.getLogger(__name__)
 
 ORG_TEAM_ADMIN_ROLES = ('CEO', 'MANAGER')
 MANAGER_ONLY_ERROR = 'Only the team owner can add, change or remove managers.'
@@ -92,8 +96,27 @@ MANAGER_ONLY_ERROR = 'Only the team owner can add, change or remove managers.'
 
 def _is_owner_level(team, user):
     """Owner-level authority: superuser, team creator, an active OWNER, or the organization's CEO."""
-    actor = get_team_actor(user, team)
-    return actor.is_superuser or actor.is_creator or actor.role == MembershipRole.OWNER or actor.org_authority == 'CEO'
+    return get_team_actor(user, team).is_owner_level
+
+
+def _playing_in(team):
+    """Names of the unfinished events this team is entered in: leaving or renaming would break their brackets."""
+    from apps.tournaments.models import Registration, Tournament
+    return list(
+        Registration.objects.filter(team_id=team.id, is_deleted=False)
+        .exclude(status__in=[Registration.CANCELLED, Registration.REJECTED])
+        .exclude(tournament__status__in=[Tournament.COMPLETED, Tournament.CANCELLED, Tournament.ARCHIVED])
+        .values_list('tournament__name', flat=True).distinct()[:3])
+
+
+def _field_error(team, fields):
+    """The first thing wrong with these fields (too long, not a link...), or None."""
+    try:
+        team.clean_fields(exclude=[f.name for f in team._meta.fields if f.name not in fields])
+    except ValidationError as exc:
+        field, messages = next(iter(exc.message_dict.items()))
+        return JsonResponse({'error': f"{field.replace('_', ' ').capitalize()}: {messages[0]}"}, status=400)
+    return None
 TEAM_ADMIN_ROLES = (MembershipRole.OWNER, MembershipRole.MANAGER)
 _SOCIAL_ALLOWED_SCHEMES = frozenset(["https", "http"])
 
@@ -228,6 +251,13 @@ def _competitive_settings_payload(settings_obj, *, team, user):
         "available_games": available_games,
         "can_edit": _can_edit_competitive_settings(team, user),
     }
+
+
+def _int(value, default):
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return default
 
 
 def _non_negative_int(value, field_name):
@@ -456,155 +486,6 @@ def team_detail(request, slug):
     }
     
     return JsonResponse(response)
-
-
-@require_http_methods(["POST"])
-@api_login_required
-@transaction.atomic
-def add_member(request, slug):
-    """
-    POST /api/vnext/teams/<slug>/members/add/
-    
-    Add member to team by email or username.
-    
-    Required params:
-    - identifier: email or username
-    - role: MembershipRole value (default: PLAYER)
-    
-    Enforces:
-    - Manage permissions
-    - User must exist
-    - User not already a member
-    - Role is valid
-    """
-    team = get_object_or_404(Team, slug=slug)
-    
-    # Check permissions
-    has_permission, reason = _check_manage_permissions(team, request.user)
-    if not has_permission:
-        return JsonResponse({'error': reason, 'error_code': 'INSUFFICIENT_PERMISSIONS'}, status=403)
-    
-    # Parse params â€” support both JSON body and form POST
-    if request.content_type and 'application/json' in request.content_type:
-        try:
-            data = json.loads(request.body)
-        except (json.JSONDecodeError, ValueError):
-            data = {}
-    else:
-        data = request.POST
-    
-    identifier = (data.get('identifier') or data.get('username_or_email') or data.get('user_lookup') or data.get('user_id') or '').strip()
-    role = (data.get('role') or MembershipRole.PLAYER).strip()
-    slot = (data.get('slot') or '').strip()
-    
-    if not identifier:
-        return JsonResponse({'error': 'identifier required (email or username)', 'error_code': 'VALIDATION_ERROR'}, status=400)
-    
-    # Validate role
-    valid_roles = [choice[0] for choice in MembershipRole.choices]
-    if role not in valid_roles:
-        return JsonResponse({'error': f'Invalid role: {role}', 'error_code': 'INVALID_ROLE'}, status=400)
-    
-    # Platform rule: OWNER role forbidden in vNext (use created_by + permissions)
-    if role == MembershipRole.OWNER:
-        return JsonResponse({
-            'error': 'OWNER role cannot be assigned. Use MANAGER role for team administration.',
-            'error_code': 'INVALID_ROLE',
-        }, status=400)
-    
-    # Find user by ID, email, or username
-    user = None
-    if str(identifier).isdigit():
-        try:
-            user = User.objects.get(pk=int(identifier))
-        except User.DoesNotExist:
-            return JsonResponse({'error': f'User not found with id: {identifier}', 'error_code': 'USER_NOT_FOUND'}, status=404)
-    elif '@' in identifier:
-        try:
-            user = User.objects.get(email=identifier)
-        except User.DoesNotExist:
-            return JsonResponse({'error': f'User not found with email: {identifier}', 'error_code': 'USER_NOT_FOUND'}, status=404)
-    else:
-        try:
-            user = User.objects.get(username=identifier)
-        except User.DoesNotExist:
-            return JsonResponse({'error': f'User not found with username: {identifier}', 'error_code': 'USER_NOT_FOUND'}, status=404)
-    
-    # Check if already a member
-    if team.vnext_memberships.filter(user=user).exists():
-        return JsonResponse({
-            'error': f'{user.username} is already a member of this team',
-            'error_code': 'MEMBER_ALREADY_EXISTS',
-        }, status=409)
-    
-    # Platform rule: One active team per user per game
-    # Check if user has active membership on another active team with same game_id
-    existing_active_membership = TeamMembership.objects.filter(
-        user=user,
-        game_id=team.game_id,
-        status=MembershipStatus.ACTIVE
-    ).select_related('team').exclude(
-        team=team  # Exclude current team (already caught by duplicate check above)
-    ).filter(
-        team__status=TeamStatus.ACTIVE  # Only check active teams
-    ).first()
-    
-    if existing_active_membership:
-        return JsonResponse({
-            'error': f'User already has an active team for this game: {existing_active_membership.team.name}'
-        }, status=400)
-    
-    if role == MembershipRole.MANAGER and not _is_owner_level(team, request.user):
-        return JsonResponse({'error': MANAGER_ONLY_ERROR, 'error_code': 'INSUFFICIENT_PERMISSIONS'}, status=403)
-    locked = roster_locked_message(team, request.user)
-    if locked:
-        return JsonResponse({'error': locked, 'error_code': 'ROSTER_LOCKED'}, status=400)
-    full = roster_full_message(team, role)
-    if full:
-        return JsonResponse({'error': full, 'error_code': 'ROSTER_FULL'}, status=400)
-    # Create membership
-    membership = TeamMembership.objects.create(
-        team=team,
-        user=user,
-        role=role,
-        status=MembershipStatus.ACTIVE,
-        game_id=team.game_id,
-    )
-    
-    # Create JOINED event (append-only ledger)
-    TeamMembershipEvent.objects.create(
-        membership=membership,
-        team=team,
-        user=user,
-        actor=request.user,
-        event_type=MembershipEventType.JOINED,
-        new_role=role,
-        new_status=MembershipStatus.ACTIVE,
-        metadata={},
-    )
-    
-    # Invalidate hub cache (roster change may affect featured teams display)
-    invalidate_hub_cache(game_id=team.game_id)
-    
-    # Sync primary_team on user profile
-    try:
-        from apps.organizations.services.profile_sync import sync_primary_team
-        sync_primary_team(user)
-    except Exception:
-        pass  # Non-critical sync
-    
-    return JsonResponse({
-        'success': True,
-        'membership_id': membership.id,
-        'member': {
-            'id': membership.id,
-            'username': user.username,
-            'email': user.email,
-            'role': role,
-            'roster_slot': slot or '',
-            'joined_at': membership.joined_at.isoformat() if membership.joined_at else None,
-        }
-    })
 
 
 @require_http_methods(["POST"])
@@ -1016,6 +897,9 @@ def update_settings(request, slug):
         updated_fields.append('is_temporary')
     
     if updated_fields:
+        wrong = _field_error(team, updated_fields)
+        if wrong:
+            return wrong
         team.save(update_fields=updated_fields)
     
     return JsonResponse({
@@ -1050,7 +934,7 @@ def update_profile(request, slug):
     
     Enforces:
     - Manage permissions (MANAGER+ role)
-    - Name uniqueness (slug will be regenerated if name changes)
+    - Name uniqueness (the page address does not change with the name)
     - Hex color validation
     """
     team = get_object_or_404(Team, slug=slug)
@@ -1112,15 +996,7 @@ def update_profile(request, slug):
     CHANGE_COOLDOWN_DAYS = 30
     
     # Check active tournament registration (prevents changes during tournament)
-    has_active_tournament = False
-    try:
-        from apps.tournaments.models import TournamentRegistration
-        has_active_tournament = TournamentRegistration.objects.filter(
-            team_id=team.id,
-            status__in=['REGISTERED', 'CHECKED_IN', 'IN_PROGRESS']
-        ).exists()
-    except (ImportError, Exception):
-        pass
+    has_active_tournament = bool(_playing_in(team))
     
     if has_active_tournament:
         restricted_fields = []
@@ -1132,7 +1008,7 @@ def update_profile(request, slug):
             restricted_fields.append('region')
         if restricted_fields:
             return JsonResponse({
-                'error': f'Cannot change {", ".join(restricted_fields)} during an active tournament. Complete or withdraw first.'
+                'error': f'Cannot change {", ".join(restricted_fields)} while the team is in an unfinished tournament.'
             }, status=400)
     
     # Cooldown checks for name/tag/region
@@ -1175,11 +1051,9 @@ def update_profile(request, slug):
         name_val = data.get('name', '').strip() if data.get('name') else ''
         if name_val:  # Name must not be empty if provided
             if name_val != team.name:
-                new_slug = slugify(name_val)
-                if Team.objects.filter(slug=new_slug).exclude(id=team.id).exists():
+                if Team.objects.filter(Q(name__iexact=name_val) | Q(slug=slugify(name_val) or None)).exclude(id=team.id).exists():
                     return JsonResponse({'error': f'A team with the name "{name_val}" already exists'}, status=400)
-                team.name = name_val
-                team.slug = new_slug
+                team.name = name_val  # the page address stays, so shared links and notifications keep working
                 team.name_changed_at = now
     
     if 'tagline' in data:
@@ -1253,7 +1127,10 @@ def update_profile(request, slug):
         team.logo = logo
     if banner:
         team.banner = banner
-    
+
+    wrong = _field_error(team, {social_map.get(k, k) for k in data})
+    if wrong:
+        return wrong
     team.save()
     
     return JsonResponse({
@@ -1334,12 +1211,28 @@ def change_member_status(request, slug, membership_id):
     if new_status == MembershipStatus.SUSPENDED and not reason_text:
         return JsonResponse({'error': 'reason required for SUSPENDED status'}, status=400)
     
-    # Store old status for event
     old_status = membership.status
-    
-    # Update status
+    if new_status == old_status:
+        return JsonResponse({'error': f'Already {old_status.lower()}.'}, status=400)
+    if new_status not in (MembershipStatus.ACTIVE, MembershipStatus.SUSPENDED) or old_status not in (MembershipStatus.ACTIVE, MembershipStatus.SUSPENDED):
+        # Joining needs the player's own yes, and leaving has its own rules (remove member).
+        return JsonResponse({'error': 'You can suspend a member or lift a suspension. Send an invitation to bring someone in.'}, status=400)
+    if new_status == MembershipStatus.ACTIVE:
+        from apps.organizations.services.team_invite_service import InviteConflictError, _assert_no_active_game_membership
+        try:
+            _assert_no_active_game_membership(membership.user, team)
+        except InviteConflictError as exc:
+            return JsonResponse({'error': f'{membership.user.username} plays for {exc.team_name} in this game now.'}, status=400)
+    refused = roster_locked_message(team, request.user) or (
+        new_status == MembershipStatus.ACTIVE and roster_full_message(team, membership.role))
+    if refused:
+        return JsonResponse({'error': refused}, status=400)
+
     membership.status = new_status
     membership.save(update_fields=['status'])
+    invalidate_hub_cache(game_id=team.game_id)
+    from apps.organizations.services.profile_sync import sync_primary_team
+    sync_primary_team(membership.user)
     
     # Build metadata
     metadata = {'reason': reason_text} if reason_text else {}
@@ -1486,13 +1379,11 @@ def toggle_roster_lock(request, slug):
     POST /api/vnext/teams/<slug>/roster/lock/
     
     Toggle manual roster lock. When locked, no roster changes allowed.
-    Only team OWNER (creator) can toggle.
+    Only the team owner (or the organization CEO) can toggle.
     """
     team = get_object_or_404(Team, slug=slug)
     
-    # Must be owner or superuser
-    is_owner = request.user.is_superuser or team.created_by_id == request.user.id
-    if not is_owner:
+    if not can_lock_roster(request.user, team):
         return JsonResponse({'error': 'Only the team owner can lock/unlock the roster'}, status=403)
     
     try:
@@ -1618,8 +1509,22 @@ def disband_team(request, slug):
             'error': f'Confirmation failed. Type the team name "{team.name}" exactly to proceed.'
         }, status=400)
     
+    events = _playing_in(team)
+    if events:
+        return JsonResponse({
+            'error': f'{team.name} is entered in {", ".join(events)}. Withdraw, or wait until the event ends, then disband.'
+        }, status=400)
+
+    from apps.organizations.models.join_request import TeamJoinRequest
+    from apps.organizations.services.profile_sync import sync_primary_team
+    from apps.organizations.services.team_invite_service import notify_team
+    now = timezone.now()
+    TeamInvite.objects.filter(team=team, status='PENDING').update(status='CANCELLED', responded_at=now)
+    TeamJoinRequest.objects.filter(team=team, status__in=TeamJoinRequest.OPEN).update(status='DECLINED', reviewed_at=now, updated_at=now)
+    team.vnext_memberships.filter(status=MembershipStatus.INVITED).delete()
+
     # Deactivate all memberships
-    active_memberships = team.vnext_memberships.filter(status=MembershipStatus.ACTIVE)
+    active_memberships = list(team.vnext_memberships.filter(status=MembershipStatus.ACTIVE).select_related('user'))
     for m in active_memberships:
         m.status = MembershipStatus.INACTIVE
         m.left_at = timezone.now()
@@ -1640,13 +1545,18 @@ def disband_team(request, slug):
     # Mark team as disbanded
     team.status = TeamStatus.DISBANDED if hasattr(TeamStatus, 'DISBANDED') else 'DISBANDED'
     team.save(update_fields=['status'])
-    
+    for m in active_memberships:
+        sync_primary_team(m.user)
+    notify_team([m.user for m in active_memberships if m.user_id != request.user.id], type='roster_changed',
+                title=f'{team.name} was disbanded', body='The team is closed. Your results and match history stay on your profile.',
+                url='/teams/', action_label='Find a team')
+
     invalidate_hub_cache(game_id=team.game_id)
     
     return JsonResponse({
         'success': True,
         'message': f'Team "{team.name}" has been disbanded',
-        'redirect': '/',
+        'redirect': '/teams/',
     })
 
 
@@ -1670,7 +1580,7 @@ def transfer_ownership(request, slug):
     team = get_object_or_404(Team, slug=slug)
     
     if not can_transfer_ownership(request.user, team):
-        return JsonResponse({'error': 'Only the team creator can transfer ownership'}, status=403)
+        return JsonResponse({'error': 'Only the team owner can transfer ownership'}, status=403)
     
     try:
         data = json.loads(request.body)
@@ -1692,14 +1602,13 @@ def transfer_ownership(request, slug):
     if not target:
         return JsonResponse({'error': 'Target member not found or not active'}, status=404)
     
-    # Cannot transfer to yourself
-    if target.user_id == request.user.id:
-        return JsonResponse({'error': 'Cannot transfer ownership to yourself'}, status=400)
-    
-    # Get current owner's membership
+    if target.user_id == team.created_by_id:
+        return JsonResponse({'error': f'{target.user.username} already owns this team'}, status=400)
+
+    # The person losing ownership, who is not always the one pressing the button (a CEO or an admin may do it)
     owner_membership = team.vnext_memberships.filter(
-        user=request.user, status=MembershipStatus.ACTIVE
-    ).first()
+        user_id=team.created_by_id, status=MembershipStatus.ACTIVE
+    ).select_related('user').first()
     
     # Transfer: Update team.created_by
     old_owner = team.created_by
@@ -1713,7 +1622,7 @@ def transfer_ownership(request, slug):
         TeamMembershipEvent.objects.create(
             membership=owner_membership,
             team=team,
-            user=request.user,
+            user=owner_membership.user,
             actor=request.user,
             event_type=MembershipEventType.ROLE_CHANGED,
             old_role=MembershipRole.OWNER,
@@ -1746,6 +1655,10 @@ def transfer_ownership(request, slug):
             sync_primary_team(old_owner)
     except Exception:
         pass
+    from apps.organizations.services.team_invite_service import notify_team
+    notify_team([target.user], type='roster_changed', title=f'You own {team.name} now',
+                body=f'@{request.user.username} made you the owner. You run the roster, settings and entries.',
+                url=f'/teams/{team.slug}/manage/', action_label='Open Team HQ')
     
     return JsonResponse({
         'success': True,
@@ -1833,7 +1746,8 @@ def search_players(request, slug):
 
     users = (
         User.objects
-        .filter(Q(username__icontains=q) | Q(email__icontains=q))
+        .filter(Q(username__icontains=q) | Q(profile__display_name__icontains=q) | Q(email__iexact=q))  # an e-mail only by its full address
+        .select_related('profile')
         .exclude(id__in=exclude_ids)
         .filter(is_active=True)
         .order_by('username')[:10]
@@ -1847,7 +1761,7 @@ def search_players(request, slug):
                 avatar_url = u.profile.avatar.url
             except (ValueError, AttributeError):
                 pass
-        display_name = u.get_full_name() or u.username
+        display_name = getattr(getattr(u, 'profile', None), 'display_name', '') or u.username
         results.append({
             'id': u.id,
             'username': u.username,
@@ -1858,70 +1772,46 @@ def search_players(request, slug):
     return JsonResponse({'results': results})
 
 
-def _create_team_user_invite(team, user, inviter, role=MembershipRole.PLAYER):
+def _create_team_user_invite(team, user, inviter, role=MembershipRole.PLAYER, source='team_hq'):
+    """Invite `user` and tell them. Returns (invite, error response)."""
+    from apps.notifications.services import NotificationService
+    from apps.organizations.services.team_invite_service import InviteConflictError, _assert_no_active_game_membership
+
+    def refuse(message, code='INVITE_REFUSED'):
+        return None, JsonResponse({'error': message, 'error_code': code}, status=400)
+
     if user == inviter:
-        return None, None, JsonResponse({'error': 'You cannot invite yourself.'}, status=400)
-
-    if team.vnext_memberships.filter(user=user, status=MembershipStatus.ACTIVE).exists():
-        return None, None, JsonResponse({'error': f'{user.username} is already a member of this team.'}, status=400)
-
-    existing_invite = TeamInvite.objects.filter(
-        team=team,
-        invited_user=user,
-        status='PENDING',
-    ).first()
-    if existing_invite and not existing_invite.is_expired():
-        return None, None, JsonResponse({'error': f'{user.username} already has a pending invite.'}, status=400)
-    if existing_invite:
-        existing_invite.mark_expired_if_needed()
-
-    from apps.organizations.services.team_invite_service import (
-        InviteConflictError,
-        _assert_no_active_game_membership,
-    )
+        return refuse('You cannot invite yourself.')
+    rows = {m.status: m for m in team.vnext_memberships.filter(user=user).order_by('joined_at', 'id')}
+    if MembershipStatus.ACTIVE in rows:
+        return refuse(f'{user.username} is already a member of this team.')
+    if MembershipStatus.SUSPENDED in rows:
+        return refuse(f'{user.username} is suspended from this team. Lift the suspension in the roster instead.')
+    pending = TeamInvite.objects.filter(team=team, invited_user=user, status='PENDING').first()
+    if pending and not pending.is_expired():
+        return refuse(f'{user.username} already has a pending invite.')
+    if pending:
+        pending.mark_expired_if_needed()
     try:
         _assert_no_active_game_membership(user, team)
     except InviteConflictError as exc:
-        return None, None, JsonResponse({
-            'error': exc.safe_message,
-            'error_code': exc.error_code,
-        }, status=400)
+        return refuse(f'{user.username} already has an active team for this game: {exc.team_name}', exc.error_code)
 
-    invite = TeamInvite.objects.create(
-        team=team,
-        invited_user=user,
-        inviter=inviter,
-        role=role,
-    )
-
-    membership, created = TeamMembership.objects.get_or_create(
-        team=team,
-        user=user,
-        defaults={
-            'role': role,
-            'status': MembershipStatus.INVITED,
-            'game_id': team.game_id,
-        },
-    )
-    if not created and membership.status != MembershipStatus.INVITED:
-        membership.status = MembershipStatus.INVITED
-        membership.role = role
-        membership.game_id = team.game_id
-        membership.organization_id = team.organization_id
-        membership.save(update_fields=['status', 'role', 'game_id', 'organization_id'])
-
+    invite = TeamInvite.objects.create(team=team, invited_user=user, inviter=inviter, role=role)
+    membership = rows.get(MembershipStatus.INVITED) or rows.get(MembershipStatus.INACTIVE) or TeamMembership(team=team, user=user)
+    membership.status, membership.role = MembershipStatus.INVITED, role
+    membership.save()
     TeamMembershipEvent.objects.create(
-        membership=membership,
-        team=team,
-        user=user,
-        actor=inviter,
-        event_type=MembershipEventType.INVITED,
-        new_role=role,
-        new_status=MembershipStatus.INVITED,
-        metadata={'invite_id': invite.id, 'source': 'available_player_discovery'},
+        membership=membership, team=team, user=user, actor=inviter, event_type=MembershipEventType.INVITED,
+        new_role=role, new_status=MembershipStatus.INVITED, metadata={'invite_id': invite.id, 'source': source},
     )
-
-    return invite, membership, None
+    try:
+        with transaction.atomic():
+            NotificationService.notify_vnext_team_invite_sent(
+                recipient_user=user, team=team, inviter_user=inviter, role=MembershipRole(role).label.lower(), invite_id=invite.id)
+    except Exception:
+        logger.exception('Invite notification failed: team=%s user=%s', team.pk, user.pk)
+    return invite, None
 
 
 @require_http_methods(["POST"])
@@ -1948,12 +1838,8 @@ def invite_available_player(request, slug, user_id):
             'error_code': 'AVAILABLE_PLAYER_NOT_FOUND',
         }, status=404)
 
-    invite, _membership, error_response = _create_team_user_invite(
-        team=team,
-        user=target_user,
-        inviter=request.user,
-        role=MembershipRole.PLAYER,
-    )
+    invite, error_response = _create_team_user_invite(
+        team, target_user, request.user, source='available_player_discovery')
     if error_response is not None:
         return error_response
 
@@ -2018,80 +1904,18 @@ def send_invite(request, slug):
     user = None
     if '@' in identifier:
         try:
-            user = User.objects.get(email=identifier)
+            user = User.objects.get(email__iexact=identifier, is_active=True)
         except User.DoesNotExist:
             return JsonResponse({'error': f'No user found with email: {identifier}'}, status=404)
     else:
         try:
-            user = User.objects.get(username=identifier)
+            user = User.objects.get(username__iexact=identifier.lstrip('@'), is_active=True)
         except User.DoesNotExist:
             return JsonResponse({'error': f'No user found: {identifier}'}, status=404)
 
-    # Cannot invite yourself
-    if user == request.user:
-        return JsonResponse({'error': 'You cannot invite yourself.'}, status=400)
-
-    # Check if already a team member
-    if team.vnext_memberships.filter(user=user, status=MembershipStatus.ACTIVE).exists():
-        return JsonResponse({'error': f'{user.username} is already a member of this team.'}, status=400)
-
-    # Check for pending invite
-    existing_invite = TeamInvite.objects.filter(
-        team=team, invited_user=user, status='PENDING'
-    ).first()
-    if existing_invite and not existing_invite.is_expired():
-        return JsonResponse({'error': f'{user.username} already has a pending invite.'}, status=400)
-
-    # If prior invite expired/declined, mark it so we can create a new one
-    if existing_invite:
-        existing_invite.mark_expired_if_needed()
-
-    # One-active-team-per-game check
-    existing_active_membership = TeamMembership.objects.filter(
-        user=user,
-        game_id=team.game_id,
-        status=MembershipStatus.ACTIVE,
-    ).exclude(team=team).filter(team__status=TeamStatus.ACTIVE).first()
-
-    if existing_active_membership:
-        return JsonResponse({
-            'error': f'{user.username} already has an active team for this game: {existing_active_membership.team.name}'
-        }, status=400)
-
-    # Create invite
-    invite = TeamInvite.objects.create(
-        team=team,
-        invited_user=user,
-        inviter=request.user,
-        role=role,
-    )
-
-    # Also create a TeamMembership with INVITED status so it shows in the team detail
-    membership, _created = TeamMembership.objects.get_or_create(
-        team=team,
-        user=user,
-        defaults={
-            'role': role,
-            'status': MembershipStatus.INVITED,
-            'game_id': team.game_id,
-        }
-    )
-    if not _created and membership.status != MembershipStatus.INVITED:
-        membership.status = MembershipStatus.INVITED
-        membership.role = role
-        membership.save(update_fields=['status', 'role'])
-
-    # Record event
-    TeamMembershipEvent.objects.create(
-        membership=membership,
-        team=team,
-        user=user,
-        actor=request.user,
-        event_type=MembershipEventType.INVITED,
-        new_role=role,
-        new_status=MembershipStatus.INVITED,
-        metadata={'invite_id': invite.id},
-    )
+    invite, error_response = _create_team_user_invite(team, user, request.user, role)
+    if error_response is not None:
+        return error_response
 
     return JsonResponse({
         'success': True,
@@ -2162,16 +1986,10 @@ def activity_timeline(request, slug):
     """
     team = get_object_or_404(Team, slug=slug)
     
-    # Must be member
-    is_member = (
-        request.user.is_superuser
-        or team.created_by_id == request.user.id
-        or team.vnext_memberships.filter(user=request.user, status=MembershipStatus.ACTIVE).exists()
-    )
-    if not is_member:
+    if not _can_access_team_hq(team, request.user):
         return JsonResponse({'error': 'Not a team member'}, status=403)
     
-    page = int(request.GET.get('page', 1))
+    page = max(1, _int(request.GET.get('page'), 1))
     filter_type = request.GET.get('filter', '')
     per_page = 20
     offset = (page - 1) * per_page
@@ -2262,7 +2080,10 @@ def update_payment_methods(request, slug):
     if not can_manage_treasury(request.user, team):
         return JsonResponse({'error': 'Only the team owner can manage payment methods.'}, status=403)
 
-    data = json.loads(request.body) if request.body else {}
+    try:
+        data = json.loads(request.body or '{}')
+    except ValueError:
+        return JsonResponse({'error': 'Invalid JSON'}, status=400)
     method = data.get('method', '')
     action = data.get('action', 'save')  # 'save' or 'remove'
 
@@ -2499,7 +2320,7 @@ def discord_chat_messages(request, slug):
     from apps.organizations.models.discord_sync import DiscordChatMessage
 
     after = request.GET.get('after')
-    limit = min(int(request.GET.get('limit', 50)), 200)
+    limit = max(1, min(_int(request.GET.get('limit'), 50), 200))
 
     qs = DiscordChatMessage.objects.filter(team=team)
     if after:
@@ -2650,6 +2471,9 @@ def discord_voice_link(request, slug):
     Returns a Discord deep link that opens the voice channel directly.
     """
     team = get_object_or_404(Team, slug=slug, status=TeamStatus.ACTIVE)
+
+    if not _can_access_team_hq(team, request.user):
+        return JsonResponse({'error': 'Team members only'}, status=403)
 
     if not team.discord_guild_id or not team.discord_voice_channel_id:
         return JsonResponse({
@@ -2954,6 +2778,10 @@ def community_add_highlight(request, slug):
     url = (data.get('url') or '').strip()
     if not title or not url:
         return JsonResponse({'error': 'Title and URL are required'}, status=400)
+    try:
+        _validate_social_url(url, 'Link')
+    except ValueError as exc:
+        return JsonResponse({'error': str(exc)}, status=400)
 
     from apps.organizations.models import TeamHighlight
     highlight = TeamHighlight.objects.create(
@@ -3005,14 +2833,7 @@ def apply_to_team(request, slug):
 
     from apps.organizations.models.join_request import TeamJoinRequest
 
-    # Check for existing active join pipeline request.
-    active_join_statuses = [
-        TeamJoinRequest.Status.PENDING,
-        TeamJoinRequest.Status.TRYOUT_SCHEDULED,
-        TeamJoinRequest.Status.TRYOUT_COMPLETED,
-        TeamJoinRequest.Status.OFFER_SENT,
-    ]
-    if TeamJoinRequest.objects.filter(team=team, user=request.user, status__in=active_join_statuses).exists():
+    if TeamJoinRequest.objects.filter(team=team, user=request.user, status__in=TeamJoinRequest.OPEN).exists():
         return JsonResponse({'error': 'You already have an active join request for this team.'}, status=400)
 
     # Avoid parallel join + tryout applications for the same team.
@@ -3051,34 +2872,11 @@ def apply_to_team(request, slug):
         applied_position=position,
     )
 
-    # Notify team owner and managers
-    try:
-        from apps.notifications.models import Notification
-        from apps.organizations.models import TeamMembership
-
-        admin_memberships = TeamMembership.objects.filter(
-            team=team,
-            status='ACTIVE',
-            role__in=['OWNER', 'MANAGER'],
-        ).select_related('user')
-
-        applicant_name = request.user.username
-        for membership in admin_memberships:
-            Notification.objects.create(
-                recipient=membership.user,
-                type=Notification.Type.JOIN_REQUEST_RECEIVED,
-                title=f"New join request from @{applicant_name}",
-                body=f"@{applicant_name} wants to join {team.name}." + (f" Position: {position}" if position else ""),
-                url=f"/teams/{team.slug}/manage/#join-requests",
-                action_label="Review",
-                action_url=f"/teams/{team.slug}/manage/#join-requests",
-                category="team",
-                message=msg[:200] if msg else "",
-                action_object_id=jr.pk,
-                action_type="join_request",
-            )
-    except Exception:
-        pass  # Non-critical: don't fail the apply if notification fails
+    from apps.organizations.services.team_invite_service import notify_team, team_admins
+    notify_team(team_admins(team, exclude=request.user), type='join_request_received',
+                title=f'New join request from @{request.user.username}',
+                body=f'@{request.user.username} wants to join {team.name}.' + (f' Position: {position}.' if position else ''),
+                url=f'/teams/{team.slug}/manage/#join-requests', action_label='Review', action_type='join_request', action_object_id=jr.pk)
 
     return JsonResponse({
         'success': True,
@@ -3095,7 +2893,7 @@ def withdraw_application(request, slug):
     from apps.organizations.models.join_request import TeamJoinRequest
 
     jr = TeamJoinRequest.objects.filter(
-        team=team, user=request.user, status='PENDING',
+        team=team, user=request.user, status__in=TeamJoinRequest.OPEN,
     ).first()
     if not jr:
         return JsonResponse({'error': 'No pending application found'}, status=404)
@@ -3140,69 +2938,20 @@ def offer_action(request, slug, request_id):
         jr.tryout_applications.update(status=TryoutApplication.Status.REJECTED, updated_at=timezone.now())
         return JsonResponse({'success': True, 'status': jr.status, 'message': 'Offer declined.'})
 
-    from apps.organizations.models import TeamMembership
-    from apps.organizations.choices import MembershipRole, MembershipStatus
-    from apps.organizations.services.team_invite_service import (
-        InviteConflictError,
-        _assert_no_active_game_membership,
-    )
+    from apps.organizations.services.team_invite_service import InviteAlreadyAcceptedError, InviteServiceError, join_team
 
-    membership = TeamMembership.objects.filter(
-        team=team,
-        user=request.user,
-        status=MembershipStatus.ACTIVE,
-    ).first()
-    created = False
-    if not membership:
-        try:
-            _assert_no_active_game_membership(request.user, team)
-        except InviteConflictError as exc:
-            return JsonResponse({
-                'error': exc.safe_message,
-                'error_code': exc.error_code,
-            }, status=400)
-
-        locked = roster_locked_message(team, request.user)
-        if locked:
-            return JsonResponse({'error': locked, 'error_code': 'ROSTER_LOCKED'}, status=400)
-        full = roster_full_message(team)
-        if full:
-            return JsonResponse({'error': full, 'error_code': 'ROSTER_FULL'}, status=400)
-        membership = TeamMembership.objects.create(
-            team=team,
-            user=request.user,
-            role=MembershipRole.PLAYER,
-            status=MembershipStatus.ACTIVE,
-        )
-        created = True
+    membership, created = None, True
+    try:
+        membership = join_team(team, request.user, source='offer')
+    except InviteAlreadyAcceptedError:
+        membership, created = _active_membership(team, request.user), False
+    except InviteServiceError as exc:
+        return JsonResponse({'error': exc.safe_message, 'error_code': exc.error_code}, status=400)
 
     jr.status = TeamJoinRequest.Status.ACCEPTED
     jr.reviewed_at = timezone.now()
     jr.save(update_fields=['status', 'reviewed_at', 'updated_at'])
     jr.tryout_applications.update(status=TryoutApplication.Status.ACCEPTED, updated_at=timezone.now())
-
-    try:
-        from apps.notifications.models import Notification
-        admin_memberships = TeamMembership.objects.filter(
-            team=team,
-            status=MembershipStatus.ACTIVE,
-            role__in=[MembershipRole.OWNER, MembershipRole.MANAGER],
-        ).select_related('user')
-        for membership_row in admin_memberships:
-            Notification.objects.create(
-                recipient=membership_row.user,
-                type=Notification.Type.JOIN_REQUEST_ACCEPTED,
-                title=f"@{request.user.username} accepted {team.name}'s offer",
-                body=f"@{request.user.username} accepted the roster offer and joined {team.name}.",
-                url=f"/teams/{team.slug}/manage/#join-requests",
-                action_label="View Pipeline",
-                action_url=f"/teams/{team.slug}/manage/#join-requests",
-                category="team",
-                action_object_id=jr.pk,
-                action_type="join_request",
-            )
-    except Exception:
-        pass
 
     return JsonResponse({
         'success': True,
@@ -3266,6 +3015,7 @@ def list_join_requests(request, slug):
 
 @api_login_required
 @require_http_methods(["POST"])
+@transaction.atomic
 def review_join_request(request, slug, request_id):
     """POST /api/vnext/teams/<slug>/join-requests/<id>/<action>/ â€” accept or decline.
 
@@ -3289,34 +3039,25 @@ def review_join_request(request, slug, request_id):
         return JsonResponse({'error': 'action must be "accept" or "decline"'}, status=400)
 
     if action == 'accept':
-        jr = get_object_or_404(TeamJoinRequest, pk=request_id, team=team, status='PENDING')
-        # Create membership
-        from apps.organizations.models import TeamMembership
-        from apps.organizations.choices import MembershipRole
+        from apps.organizations.services.team_invite_service import (
+            InviteAlreadyAcceptedError, InviteServiceError, join_team)
+        jr = get_object_or_404(TeamJoinRequest.objects.select_for_update(), pk=request_id, team=team, status='PENDING')
+        already = False
+        try:
+            join_team(team, jr.user, actor=request.user, source='join request')
+        except InviteAlreadyAcceptedError:
+            already = True
+        except InviteServiceError as exc:
+            message = f'{jr.user.username} plays for {exc.team_name} in this game now.' if hasattr(exc, 'team_name') else exc.safe_message
+            return JsonResponse({'error': message, 'error_code': exc.error_code}, status=400)
 
-        if team.vnext_memberships.filter(user=jr.user, status='ACTIVE').exists():
-            jr.status = 'ACCEPTED'
-            jr.reviewed_by = request.user
-            jr.reviewed_at = timezone.now()
-            jr.save(update_fields=['status', 'reviewed_by', 'reviewed_at', 'updated_at'])
-            return JsonResponse({'success': True, 'message': 'User is already a member.'})
-
-        locked = roster_locked_message(team, request.user)
-        if locked:
-            return JsonResponse({'error': locked, 'error_code': 'ROSTER_LOCKED'}, status=400)
-        full = roster_full_message(team)
-        if full:
-            return JsonResponse({'error': full, 'error_code': 'ROSTER_FULL'}, status=400)
-        TeamMembership.objects.create(
-            team=team,
-            user=jr.user,
-            role=MembershipRole.PLAYER,
-            status='ACTIVE',
-        )
         jr.status = 'ACCEPTED'
         jr.reviewed_by = request.user
         jr.reviewed_at = timezone.now()
         jr.save(update_fields=['status', 'reviewed_by', 'reviewed_at', 'updated_at'])
+
+        if already:
+            return JsonResponse({'success': True, 'message': 'User is already a member.'})
 
         # Notify applicant of acceptance
         try:
@@ -3708,6 +3449,8 @@ def schedule_tryout(request, slug, request_id):
         tryout_date = datetime.fromisoformat(tryout_date_str.replace('Z', '+00:00'))
     except (ValueError, TypeError):
         return JsonResponse({'error': 'Invalid date format. Use ISO 8601.'}, status=400)
+    if timezone.is_naive(tryout_date):
+        tryout_date = timezone.make_aware(tryout_date)
 
     position = (data.get('position') or '').strip()[:60]
     notes = (data.get('notes') or '').strip()[:1000]
@@ -3719,6 +3462,11 @@ def schedule_tryout(request, slug, request_id):
         jr.applied_position = position
     jr.reviewed_by = request.user
     jr.save(update_fields=['status', 'tryout_date', 'tryout_notes', 'applied_position', 'reviewed_by', 'updated_at'])
+
+    from apps.organizations.services.team_invite_service import notify_team
+    notify_team([jr.user], type='generic', title=f'{team.name} booked your tryout',
+                body=f'{timezone.localtime(tryout_date):%a %d %b, %I:%M %p}.',
+                url=f'/teams/{team.slug}/', action_label='Open team page', action_type='join_request', action_object_id=jr.pk)
 
     return JsonResponse({
         'success': True,
@@ -3773,6 +3521,12 @@ def advance_tryout(request, slug, request_id):
     jr.status = next_status
     jr.reviewed_by = request.user
     jr.save(update_fields=['status', 'tryout_notes', 'reviewed_by', 'updated_at'])
+
+    if next_status == 'OFFER_SENT':
+        from apps.organizations.services.team_invite_service import notify_team
+        notify_team([jr.user], type='generic', title=f'{team.name} offered you a place',
+                    body='Accept or decline the offer on the team page.', url=f'/teams/{team.slug}/', action_label='Answer the offer',
+                    action_type='join_request', action_object_id=jr.pk)
 
     return JsonResponse({'success': True, 'status': next_status, 'message': msg})
 

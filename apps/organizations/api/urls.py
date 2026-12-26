@@ -14,7 +14,6 @@ Endpoints:
     
     # Team Membership Management (P3-T6)
     GET /api/vnext/teams/<team_slug>/detail/ - Get team details with roster
-    POST /api/vnext/teams/<team_slug>/members/add/ - Add team member
     POST /api/vnext/teams/<team_slug>/members/<member_id>/role/ - Update member role
     POST /api/vnext/teams/<team_slug>/members/<member_id>/remove/ - Remove team member
     POST /api/vnext/teams/<team_slug>/settings/ - Update team settings
@@ -59,7 +58,6 @@ urlpatterns = [
     # Team Manage HQ (Journey 3 - Backend)
     path('teams/<str:slug>/detail/', team_manage.team_detail, name='team_manage_detail'),
     path('teams/<str:slug>/lookup/', team_manage.team_lookup, name='team_manage_lookup'),
-    path('teams/<str:slug>/members/add/', team_manage.add_member, name='team_manage_add_member'),
     path('teams/<str:slug>/members/<int:membership_id>/role/', team_manage.change_role, name='team_manage_change_role'),
     path('teams/<str:slug>/members/<int:membership_id>/remove/', team_manage.remove_member, name='team_manage_remove_member'),
     path('teams/<str:slug>/members/<int:membership_id>/status/', team_manage.change_member_status, name='team_manage_change_status'),
@@ -90,6 +88,9 @@ urlpatterns = [
     path('teams/<str:slug>/training/', training.training_overview, name='team_training_overview'),
     path('teams/<str:slug>/training/scrims/', training.scrim_requests, name='team_training_scrims'),
     path('teams/<str:slug>/training/scrims/<int:scrim_id>/accept/', training.accept_scrim, name='team_training_scrim_accept'),
+    path('teams/<str:slug>/training/scrims/<int:item_id>/cancel/', training.cancel_training_item, {'kind': 'scrims'}, name='team_training_scrims_cancel'),
+    path('teams/<str:slug>/training/practice/<int:item_id>/cancel/', training.cancel_training_item, {'kind': 'practice'}, name='team_training_practice_cancel'),
+    path('teams/<str:slug>/training/vods/<int:item_id>/cancel/', training.cancel_training_item, {'kind': 'vods'}, name='team_training_vods_cancel'),
     path('teams/<str:slug>/training/tryouts/', training.tryout_applications, name='team_training_tryouts'),
     path('teams/<str:slug>/training/tryouts/status/', training.tryout_status, name='team_training_tryout_status'),
     path('teams/<str:slug>/training/tryouts/<int:application_id>/review/', training.review_tryout, name='team_training_tryout_review'),

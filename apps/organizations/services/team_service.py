@@ -867,21 +867,26 @@ class TeamService:
             if existing:
                 raise ConflictError(f"User {user.username} already has an active membership on this team")
             
-            # Create membership
-            status = MembershipStatus.ACTIVE if is_active else MembershipStatus.INVITED
-            if status == MembershipStatus.ACTIVE:
-                _assert_no_active_game_membership(user, team)
+            if is_active:
+                from apps.organizations.services.team_invite_service import InviteServiceError, join_team
+                try:
+                    membership = join_team(team, user, role=role, actor=actor_user, source='added by an organizer')
+                except InviteServiceError as exc:
+                    raise ConflictError(
+                        f"{user.username} already plays for {exc.team_name} in this game" if hasattr(exc, 'team_name') else exc.safe_message)
+                if roster_slot:
+                    membership.roster_slot = roster_slot
+                    membership.save(update_fields=['roster_slot'])
+                return membership.id
 
-            if status == MembershipStatus.INVITED:  # an invitation carries an expiry
-                from apps.organizations.models import TeamInvite
-                TeamInvite.objects.create(team=team, invited_user=user, inviter=actor_user, role=role)
-
+            from apps.organizations.models import TeamInvite  # an invitation carries an expiry
+            TeamInvite.objects.create(team=team, invited_user=user, inviter=actor_user, role=role)
             membership = TeamMembership.objects.create(
                 team=team,
                 user=user,
                 role=role,
                 roster_slot=roster_slot,
-                status=status,
+                status=MembershipStatus.INVITED,
                 is_tournament_captain=False,
             )
             TeamMembershipEvent.objects.create(
@@ -889,11 +894,11 @@ class TeamService:
                 team=team,
                 user=user,
                 actor=actor_user,
-                event_type=MembershipEventType.JOINED,
+                event_type=MembershipEventType.INVITED,
                 new_role=membership.role,
                 new_status=membership.status,
             )
-            
+
             return membership.id
     
     @staticmethod

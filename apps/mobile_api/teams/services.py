@@ -8,6 +8,7 @@ from apps.games.models import Game
 from apps.organizations.choices import MembershipRole, MembershipStatus, RosterSlot, TeamStatus
 from apps.organizations.models import Team, TeamMembership
 from apps.organizations.models.join_request import TeamJoinRequest
+from apps.organizations.services.team_invite_service import InviteAlreadyAcceptedError, InviteServiceError, join_team
 from apps.user_profile.models import GameProfile, UserProfile
 
 from .serializers import ACTIVE_JOIN_STATUSES, can_manage_team, game_summary, join_request_summary, team_card
@@ -175,19 +176,12 @@ def _review_join_request(*, team: Team, join_request_id: int, actor, action: str
             join_request.save(update_fields=["status", "reviewed_by", "reviewed_at", "updated_at"])
             return {"request": join_request_summary(join_request), "membership": None}
 
-        membership = TeamMembership.objects.filter(
-            team=team,
-            user=join_request.user,
-            status=MembershipStatus.ACTIVE,
-        ).first()
-        if membership is None:
-            membership = TeamMembership.objects.create(
-                team=team,
-                user=join_request.user,
-                role=MembershipRole.PLAYER,
-                roster_slot=RosterSlot.STARTER,
-                status=MembershipStatus.ACTIVE,
-            )
+        try:
+            membership = join_team(team, join_request.user, actor=actor, source="join request")
+        except InviteAlreadyAcceptedError:
+            membership = team.vnext_memberships.get(user=join_request.user, status=MembershipStatus.ACTIVE)
+        except InviteServiceError as exc:
+            raise MobileTeamValidation(exc.error_code.lower(), exc.safe_message) from exc
 
         join_request.status = TeamJoinRequest.Status.ACCEPTED
         join_request.reviewed_by = actor

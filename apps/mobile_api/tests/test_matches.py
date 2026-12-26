@@ -253,7 +253,7 @@ class MobileMatchEndpointTests(TestCase):
     def test_team_member_can_access_team_match(self):
         team = create_team(self.user, self.game)
         team_match = create_match(
-            self.tournament,
+            create_tournament(self.opponent, self.game, participation_type=Tournament.TEAM, slug="mobile-team-cup"),
             self.user,
             self.opponent,
             participant1_id=team.id,

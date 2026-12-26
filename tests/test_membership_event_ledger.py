@@ -20,38 +20,6 @@ User = get_user_model()
 class TestMembershipEventLedger:
     """Test append-only event ledger for all membership operations"""
     
-    def test_joined_event_created_on_add_member(self, client):
-        """Verify JOINED event created when user added to team"""
-        # Setup
-        creator = User.objects.create_user(username='creator', password='pass')
-        team, _ = create_independent_team('Delta', creator)
-        new_member = User.objects.create_user(username='player1', password='pass')
-        
-        client.login(username='creator', password='pass')
-        
-        # Initial event count (creator join)
-        initial_count = TeamMembershipEvent.objects.filter(user=creator).count()
-        
-        # Add member
-        url = reverse('organizations_api:team_manage_add_member', kwargs={'slug': 'delta'})
-        response = client.post(url, {
-            'user_id': new_member.id,
-            'role': MembershipRole.PLAYER,
-        }, content_type='application/json')
-        
-        assert response.status_code == 200
-        
-        # Verify JOINED event created
-        events = TeamMembershipEvent.objects.filter(user=new_member, team=team)
-        assert events.count() == 1
-        
-        event = events.first()
-        assert event.event_type == MembershipEventType.JOINED
-        assert event.new_role == MembershipRole.PLAYER
-        assert event.new_status == MembershipStatus.ACTIVE
-        assert event.actor == creator
-        assert event.membership is not None
-    
     def test_role_changed_event_created_on_change_role(self, client):
         """Verify ROLE_CHANGED event with old/new role recorded"""
         # Setup
@@ -349,26 +317,6 @@ class TestMembershipEventLedger:
         assert event.new_role == MembershipRole.MANAGER
         assert event.new_status == MembershipStatus.ACTIVE
         assert event.metadata.get('team_creation') is True
-    
-    def test_add_member_rejects_owner_role(self, client):
-        """Verify OWNER role assignment is rejected in add_member"""
-        creator = User.objects.create_user(username='creator', password='pass')
-        team, _ = create_independent_team('Delta', creator)
-        new_member = User.objects.create_user(username='player1', password='pass')
-        
-        client.login(username='creator', password='pass')
-        
-        # Try to add member with OWNER role
-        url = reverse('organizations_api:team_manage_add_member', kwargs={'slug': 'delta'})
-        response = client.post(url, {
-            'user_id': new_member.id,
-            'role': MembershipRole.OWNER,
-        }, content_type='application/json')
-        
-        assert response.status_code == 400
-        data = response.json()
-        assert 'OWNER role cannot be assigned' in data['error']
-        assert 'MANAGER' in data['error']
     
     def test_change_role_rejects_owner_role(self, client):
         """Verify OWNER role assignment is rejected in change_role"""

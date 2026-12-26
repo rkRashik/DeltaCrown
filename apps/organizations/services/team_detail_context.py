@@ -65,81 +65,17 @@ def _build_initials_avatar_data_uri(label: str, *, seed: Optional[str] = None, f
     return f'data:image/svg+xml;utf8,{quote(svg)}'
 
 
-def _get_team_registration_ids(team: Team) -> List[int]:
-    """Return tournament registration participant ids for a team (one query per team object: the page's
-    stats, trophies, results and fixtures sections all ask for it)."""
-    cached = getattr(team, '_registration_ids_cache', None)
-    if cached is not None:
-        return list(cached)
-    try:
-        from apps.tournaments.models import Registration
-        ids = list(
-            Registration.objects.filter(team_id=team.id, is_deleted=False)
-            .values_list('id', flat=True)
-        )
-    except Exception as exc:
-        logger.debug("Team registration lookup failed for %s: %s", team.slug, exc)
-        return []
-    team._registration_ids_cache = ids
-    return list(ids)
-
-
-def _get_team_participant_ids(team: Team, registration_ids: Optional[List[int]] = None) -> set:
-    participant_ids = {team.id}
-    participant_ids.update(registration_ids or [])
-    return {participant_id for participant_id in participant_ids if participant_id is not None}
-
-
-def _build_team_participant_q(team: Team, registration_ids: Optional[List[int]] = None):
-    from django.db.models import Q
-
-    participant_ids = _get_team_participant_ids(team, registration_ids)
-    return Q(participant1_id__in=participant_ids) | Q(participant2_id__in=participant_ids)
-
-
-def _get_match_side_for_team(match, participant_ids: set) -> Optional[int]:
-    if match.participant1_id in participant_ids:
-        return 1
-    if match.participant2_id in participant_ids:
-        return 2
-    return None
-
-
-def _build_registration_team_name_map(participant_ids: set) -> Dict[int, str]:
-    """Map registration participant ids to their current team names."""
-    if not participant_ids:
-        return {}
-
-    try:
-        from apps.tournaments.models import Registration
-        rows = list(
-            Registration.objects.filter(
-                id__in=participant_ids,
-                is_deleted=False,
-                team_id__isnull=False,
-            ).values_list('id', 'team_id')
-        )
-        team_ids = {team_id for _, team_id in rows if team_id}
-        team_names = {
-            team.id: team.name
-            for team in Team.objects.filter(id__in=team_ids).only('id', 'name')
-        }
-        return {
-            reg_id: team_names.get(team_id, '')
-            for reg_id, team_id in rows
-            if team_names.get(team_id)
-        }
-    except Exception as exc:
-        logger.debug("Registration participant name lookup failed: %s", exc)
-        return {}
-
-
-def _resolve_participant_name(participant_id, fallback: str, registration_team_names: Dict[int, str], team_names=None) -> str:
-    if participant_id in registration_team_names:
-        return registration_team_names[participant_id]
-    if team_names and participant_id in team_names:
-        return team_names[participant_id]
-    return fallback or (f'Team #{participant_id}' if participant_id else 'TBD')
+def _opponents(team: Team, matches) -> Dict[int, Any]:
+    """{match id: (opponent id, name, logo url)}: today's team name, else the name stored on the match."""
+    ids = {m.id: m.participant2_id if m.participant1_id == team.id else m.participant1_id for m in matches}
+    teams = {t.id: t for t in Team.objects.filter(id__in=set(ids.values()) - {None}).only('id', 'name', 'logo')}
+    out = {}
+    for m in matches:
+        other = teams.get(ids[m.id])
+        stored = m.participant2_name if m.participant1_id == team.id else m.participant1_name
+        out[m.id] = (ids[m.id], other.name if other else stored or 'TBD',
+                     _safe_image_url(getattr(other, 'logo', None), '', 'icon') if other else '')
+    return out
 
 
 def get_team_detail_context(
@@ -932,12 +868,11 @@ def _build_canonical_competitive_stats(team: Team) -> Dict[str, Any]:
 
     try:
         from apps.tournaments.models import Match
-        registration_ids = _get_team_registration_ids(team)
-        participant_ids = _get_team_participant_ids(team, registration_ids)
+        from apps.tournaments.services.match_sides import team_matches_q
         matches = (
             Match.objects
             .filter(
-                _build_team_participant_q(team, registration_ids),
+                team_matches_q([team.id]),
                 state='completed',
             )
             .only('id', 'participant1_id', 'participant2_id', 'winner_id', 'updated_at')
@@ -948,7 +883,7 @@ def _build_canonical_competitive_stats(team: Team) -> Dict[str, Any]:
             if not winner_id:
                 outcome = 'D'
             else:
-                outcome = 'W' if winner_id in participant_ids else 'L'
+                outcome = 'W' if winner_id == team.id else 'L'
             results.append((match.updated_at, outcome))
     except Exception as exc:
         logger.debug("Canonical tournament stats lookup failed for %s: %s", team.slug, exc)
@@ -1540,21 +1475,13 @@ def _build_upcoming_matches_context(team: Team, is_restricted: bool) -> List[Dic
     try:
         from django.utils import timezone
         from apps.tournaments.models import Match
-        now = timezone.now()
-        registration_ids = _get_team_registration_ids(team)
-        participant_ids = _get_team_participant_ids(team, registration_ids)
+        from apps.tournaments.services.match_sides import team_matches_q
         matches = list(Match.objects.filter(
-            _build_team_participant_q(team, registration_ids),
-            state__in=['scheduled', 'SCHEDULED', 'CHECK_IN'],
-            scheduled_time__gte=now,
+            team_matches_q([team.id]),
+            state__in=['scheduled', 'SCHEDULED', 'CHECK_IN', 'check_in'],
+            scheduled_time__gte=timezone.now(),
         ).select_related('tournament').order_by('scheduled_time')[:3])
-        match_participant_ids = {
-            participant_id
-            for m in matches
-            for participant_id in (m.participant1_id, m.participant2_id)
-            if participant_id
-        }
-        registration_team_names = _build_registration_team_name_map(match_participant_ids)
+        opponents = _opponents(team, matches)
         return [
             {
                 'id': m.id,
@@ -1565,14 +1492,8 @@ def _build_upcoming_matches_context(team: Team, is_restricted: bool) -> List[Dic
                     else ''
                 ),
                 'tournament_name': m.tournament.name if m.tournament else 'Unknown',
-                'opponent_name': _resolve_participant_name(
-                    m.participant2_id if _get_match_side_for_team(m, participant_ids) == 1 else m.participant1_id,
-                    m.participant2_name if _get_match_side_for_team(m, participant_ids) == 1 else m.participant1_name,
-                    registration_team_names,
-                ),
-                'opponent_id': (
-                    m.participant2_id if _get_match_side_for_team(m, participant_ids) == 1 else m.participant1_id
-                ),
+                'opponent_name': opponents[m.id][1],
+                'opponent_id': opponents[m.id][0],
                 'scheduled_time': m.scheduled_time,
                 'format': getattr(m, 'best_of', 'BO1'),
                 'stream_url': getattr(m, 'stream_url', ''),
@@ -1792,45 +1713,23 @@ def _build_match_history_context(team: Team, is_restricted: bool) -> List[Dict[s
     matches = []
     try:
         from apps.tournaments.models import Match
-        registration_ids = _get_team_registration_ids(team)
-        participant_ids = _get_team_participant_ids(team, registration_ids)
+        from apps.tournaments.services.match_sides import team_matches_q
 
         match_list = list(
             Match.objects.filter(
-                _build_team_participant_q(team, registration_ids),
+                team_matches_q([team.id]),
                 state='completed',
             ).select_related('tournament').order_by('-updated_at')[:5]
         )
-
-        # Batch-fetch opponent team names (eliminates N+1)
-        opponent_ids = set()
-        for m in match_list:
-            side = _get_match_side_for_team(m, participant_ids)
-            opp_id = m.participant2_id if side == 1 else m.participant1_id
-            if opp_id:
-                opponent_ids.add(opp_id)
-        registration_team_names = _build_registration_team_name_map(opponent_ids)
-        opponent_map = {}
-        opponent_logo_map = {}
-        if opponent_ids:
-            for t in Team.objects.filter(id__in=opponent_ids).only('id', 'name', 'logo'):
-                opponent_map[t.id] = t.name
-                opponent_logo_map[t.id] = _safe_image_url(getattr(t, 'logo', None), '', 'icon')
+        opponents = _opponents(team, match_list)
 
         for m in match_list:
-            side = _get_match_side_for_team(m, participant_ids)
-            is_p1 = (side == 1)
-            opponent_id = m.participant2_id if is_p1 else m.participant1_id
-            opponent_name = _resolve_participant_name(
-                opponent_id,
-                f'Team #{opponent_id}' if opponent_id else 'TBD',
-                registration_team_names,
-                opponent_map,
-            )
+            is_p1 = m.participant1_id == team.id
+            _, opponent_name, opponent_logo = opponents[m.id]
 
             # Determine result
             winner_id = getattr(m, 'winner_id', None)
-            if winner_id in participant_ids:
+            if winner_id == team.id:
                 result = 'win'
             elif winner_id:
                 result = 'loss'
@@ -1875,7 +1774,7 @@ def _build_match_history_context(team: Team, is_restricted: bool) -> List[Dict[s
                     else ''
                 ),
                 'opponent_name': opponent_name,
-                'opponent_logo_url': opponent_logo_map.get(opponent_id, ''),
+                'opponent_logo_url': opponent_logo,
                 'result': result,
                 'result_label': result.upper(),
                 'score': score_display,
@@ -1910,29 +1809,15 @@ def _build_operations_log_context(team: Team, is_restricted: bool) -> List[Dict[
         from django.utils import timezone
 
         # 1. Live + recent matches (last 10)
-        registration_ids = _get_team_registration_ids(team)
-        participant_ids = _get_team_participant_ids(team, registration_ids)
+        from apps.tournaments.services.match_sides import team_matches_q
         match_qs = list(Match.objects.filter(
-            _build_team_participant_q(team, registration_ids),
+            team_matches_q([team.id]),
         ).select_related('tournament', 'tournament__game').order_by('-updated_at')[:10])
-        match_participant_ids = {
-            participant_id
-            for m in match_qs
-            for participant_id in (m.participant1_id, m.participant2_id)
-            if participant_id
-        }
-        registration_team_names = _build_registration_team_name_map(match_participant_ids)
+        opponents = _opponents(team, match_qs)
 
         for m in match_qs:
-            side = _get_match_side_for_team(m, participant_ids)
-            is_p1 = (side == 1)
-            opponent_id = m.participant2_id if is_p1 else m.participant1_id
-            opponent_fallback = m.participant2_name if is_p1 else m.participant1_name
-            opponent = _resolve_participant_name(
-                opponent_id,
-                opponent_fallback,
-                registration_team_names,
-            )
+            is_p1 = m.participant1_id == team.id
+            opponent = opponents[m.id][1]
 
             # Determine result
             winner_id = getattr(m, 'winner_id', None)
@@ -1940,7 +1825,7 @@ def _build_operations_log_context(team: Team, is_restricted: bool) -> List[Dict[
             if state in ('live', 'LIVE'):
                 result = None
                 status = 'live'
-            elif winner_id in participant_ids:
+            elif winner_id == team.id:
                 result = 'win'
                 status = 'completed'
             elif winner_id:

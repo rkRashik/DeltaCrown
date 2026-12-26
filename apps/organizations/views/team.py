@@ -11,7 +11,11 @@ from deltacrown.branding import brand_copy
 
 import logging
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth.views import redirect_to_login
+from datetime import timedelta
+
 from django.db import models
+from django.utils import timezone
 from django.shortcuts import render, redirect
 from django.contrib import messages
 from django.conf import settings
@@ -23,30 +27,53 @@ logger = logging.getLogger(__name__)
 
 @login_required
 def team_invites(request):
-    """
-    Team invites dashboard (GET only).
-    
-    Displays user's pending team invitations with AJAX accept/decline.
-    Loads both membership and email-based invites via API.
-    
-    Feature Flag Protection:
-    - Only TEAM_VNEXT_FORCE_LEGACY blocks access (emergency killswitch)
-    
-    Query Budget Target: 0 (all data loaded via AJAX)
-    
-    Returns:
-        - 200: Renders team_invites.html
-        - 302: Redirects to /teams/my_invites/ if FORCE_LEGACY enabled
-    """
-    # Emergency killswitch only
-    force_legacy = getattr(settings, 'TEAM_VNEXT_FORCE_LEGACY', False)
-    
-    if force_legacy:
-        return redirect('/teams/my_invites/')
-    
+    """Invitations waiting for the signed-in player, and the join requests they sent."""
+    from apps.organizations.choices import MembershipRole
+    from apps.organizations.models.join_request import TeamJoinRequest
+    from apps.organizations.services.team_invite_service import TeamInviteService
+
+    found = TeamInviteService.list_user_invites(request.user.id)
+    rows = [(i, f'membership/{i.id}/') for i in found.membership_invites] + [(i, f'email/{i.token}/') for i in found.email_invites]
     return render(request, 'organizations/team/team_invites.html', {
-        'page_title': 'Team Invitations',
+        'invites': [{
+            'url': f'/api/vnext/teams/invites/{path}', 'name': i.team_name, 'slug': i.team_slug, 'logo': i.team_logo, 'game': i.game_name,
+            'role': dict(MembershipRole.choices).get(i.role, i.role), 'inviter': i.inviter_name, 'expired': i.status == 'EXPIRED',
+        } for i, path in rows],
+        'requests': TeamJoinRequest.objects.filter(user=request.user, status__in=TeamJoinRequest.OPEN)
+                    .select_related('team', 'team__organization').order_by('-created_at'),
     })
+
+
+def team_join(request, code):
+    """The page behind a team's invite link. Anyone with the link can join, under the same rules as every other way in."""
+    from apps.games.models import Game
+    from apps.organizations.choices import MembershipStatus, TeamStatus
+    from apps.organizations.models import Team
+    from apps.organizations.services.team_invite_service import InviteAlreadyAcceptedError, InviteServiceError, join_team
+
+    team = Team.objects.select_related('organization').filter(invite_code=code, status=TeamStatus.ACTIVE).first()
+    if team is None:
+        return render(request, 'organizations/team/team_join.html', {'team': None}, status=404)
+    members = team.vnext_memberships.filter(status=MembershipStatus.ACTIVE)
+    if request.user.is_authenticated and members.filter(user=request.user).exists():
+        return redirect(team.get_absolute_url())
+    error = ''
+    if request.method == 'POST':
+        if not request.user.is_authenticated:
+            return redirect_to_login(request.path)
+        try:
+            join_team(team, request.user, source='invite link')
+        except InviteAlreadyAcceptedError:
+            return redirect(team.get_absolute_url())
+        except InviteServiceError as exc:
+            error = exc.safe_message
+        else:
+            messages.success(request, f'You joined {team.name}.')
+            return redirect(team.get_absolute_url())
+    return render(request, 'organizations/team/team_join.html', {
+        'team': team, 'member_count': members.count(), 'error': error,
+        'game': Game.objects.filter(pk=team.game_id).values_list('display_name', flat=True).first(),
+    }, status=400 if error else 200)
 
 
 @login_required
@@ -442,52 +469,23 @@ def team_manage(request, team_slug, org_slug=None):
 
             # Upcoming matches for this team
             upcoming_states = ['scheduled', 'check_in', 'ready', 'live']
-            team_registration_ids = list(
-                Registration.objects.filter(
-                    team_id=team.id,
-                    is_deleted=False,
-                ).values_list('id', flat=True)
-            )
-            team_participant_ids = {team.id, *team_registration_ids}
-            team_matches = (
-                Match.objects.filter(
-                    models.Q(participant1_id__in=team_participant_ids) |
-                    models.Q(participant2_id__in=team_participant_ids),
-                    state__in=upcoming_states,
-                    is_deleted=False,
-                )
+            from apps.tournaments.services.match_sides import team_matches_q
+            # A match well past its time that never started is stale: a real upcoming one comes first.
+            stale = models.Case(models.When(state='scheduled', scheduled_time__lt=timezone.now() - timedelta(hours=2), then=1),
+                                default=0, output_field=models.IntegerField())
+            team_matches = list(
+                Match.objects.filter(team_matches_q([team.id]), state__in=upcoming_states, is_deleted=False)
                 .select_related('tournament')
-                .order_by('scheduled_time', 'round_number', 'match_number')[:6]
+                .annotate(_stale=stale)
+                .order_by('_stale', 'scheduled_time', 'round_number', 'match_number')[:6]
             )
-            team_matches = list(team_matches)
-            match_participant_ids = {
-                participant_id
-                for m in team_matches
-                for participant_id in (m.participant1_id, m.participant2_id)
-                if participant_id
-            }
-            registration_team_rows = list(
-                Registration.objects.filter(
-                    id__in=match_participant_ids,
-                    is_deleted=False,
-                    team_id__isnull=False,
-                ).values_list('id', 'team_id')
-            )
-            registration_team_ids = {team_id for _, team_id in registration_team_rows if team_id}
-            team_name_map = {
-                t.id: t.name
-                for t in Team.objects.filter(id__in=registration_team_ids).only('id', 'name')
-            }
-            registration_team_names = {
-                reg_id: team_name_map.get(team_id, '')
-                for reg_id, team_id in registration_team_rows
-                if team_name_map.get(team_id)
-            }
+            other_ids = {pid for m in team_matches for pid in (m.participant1_id, m.participant2_id) if pid}
+            team_names = dict(Team.objects.filter(id__in=other_ids).values_list('id', 'name'))
             for m in team_matches:
-                is_p1 = m.participant1_id in team_participant_ids
+                is_p1 = m.participant1_id == team.id
                 opponent_id = m.participant2_id if is_p1 else m.participant1_id
                 opponent_fallback = m.participant2_name if is_p1 else m.participant1_name
-                opponent = registration_team_names.get(opponent_id) or opponent_fallback
+                opponent = team_names.get(opponent_id) or opponent_fallback
                 team_upcoming_matches.append({
                     'match_id': m.id,
                     'tournament_name': m.tournament.name if m.tournament else '',

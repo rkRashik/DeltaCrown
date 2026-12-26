@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}{% if team %}Join {{ team.name }}{% else %}Invite link{% endif %} | {{ brand.name }}{% endblock %}
+{% block body_class %}ol-identity{% endblock %}
+{% block ol_theme %}{% include "partials/ol_theme_boot.html" %}{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'tournaments/css/competition-tokens.css' %}?v={{ STATIC_VERSION }}">
+<link rel="stylesheet" href="{% static 'organizations/css/team-invites.css' %}?v={{ STATIC_VERSION }}">
+{% endblock %}
+
+{% block content %}
+<div class="tiv tl">
+  <div class="tiv-wrap">
+    <section class="tiv-join">
+      {% if team %}
+      <span class="tiv-crest">{% if team.logo %}<img src="{{ team.logo.url }}" alt="">{% else %}{{ team.tag|default:team.name|slice:":3"|upper }}{% endif %}</span>
+      <h1>Join {{ team.name }}</h1>
+      <p class="tiv-lead">{% if team.tagline %}{{ team.tagline }}{% else %}You were sent an invite link to this team.{% endif %}</p>
+      <ul class="tiv-facts">
+        {% if game %}<li>{{ game }}</li>{% endif %}
+        <li>{{ member_count }} member{{ member_count|pluralize }}</li>
+        {% if team.region %}<li>{{ team.region }}</li>{% endif %}
+      </ul>
+      {% if error %}<p class="tiv-note" role="alert">{{ error }}</p>{% endif %}
+      {% if user.is_authenticated %}
+      <form method="post">{% csrf_token %}<button type="submit" class="tiv-btn tiv-btn--go">Join as {{ user.username }}</button></form>
+      {% else %}
+      <a class="tiv-btn tiv-btn--go" href="{% url 'account:login' %}?next={{ request.path|urlencode }}">Sign in to join</a>
+      <a class="tiv-btn" href="{% url 'account:signup' %}?next={{ request.path|urlencode }}">Create an account</a>
+      {% endif %}
+      <a class="tiv-btn" href="{{ team.get_absolute_url }}">See the team first</a>
+      {% else %}
+      <h1>This link no longer works</h1>
+      <p class="tiv-lead" style="margin-bottom:24px">The team has changed its invite link or closed. Ask them for a new one.</p>
+      <a class="tiv-btn tiv-btn--go" href="{% url 'organizations:team_find' %}">Find a team</a>
+      {% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}

@@ -97,10 +97,10 @@ def _match_stats_and_streak(user, team_id: int, Match) -> tuple[dict, dict]:
     if not Match or not team_id:
         return stats, streak
     try:
-        from django.db.models import Q
+        from apps.tournaments.services.match_sides import team_matches_q
         matches = list(
             Match.objects.filter(
-                Q(participant1_id=team_id) | Q(participant2_id=team_id),
+                team_matches_q([team_id]),
                 state__in=["completed", "finished", "done"],
                 is_deleted=False,
             )

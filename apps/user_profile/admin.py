@@ -1790,7 +1790,7 @@ class SkillEndorsementAdmin(ModelAdmin):
             errors.append(f'❌ Endorser not match participant: {participant_error}')
         
         # 5. Teammate verification (for team matches)
-        if obj.match.tournament.registration_type == 'team':
+        if obj.match.tournament.participation_type == 'team':
             eligible_teammates = get_eligible_teammates(obj.endorser, obj.match)
             if obj.receiver not in eligible_teammates:
                 errors.append('❌ Receiver not eligible teammate')

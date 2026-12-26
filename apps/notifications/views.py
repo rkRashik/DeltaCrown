@@ -652,114 +652,14 @@ def accept_team_invite_inline(request, invite_id):
     """
     Accept a team invite directly from notification bell or dashboard.
     POST /notifications/api/team-invite/<id>/accept/
-    
-    Creates a TeamMembership with ACTIVE status, marks invite as ACCEPTED,
-    and notifies the team owner.
     """
-    from django.db import transaction
-    from django.utils import timezone as tz
-
     try:
-        TeamInvite = apps.get_model("organizations", "TeamInvite")
-        TeamMembership = apps.get_model("organizations", "TeamMembership")
-
-        invite = get_object_or_404(TeamInvite, id=invite_id)
-
-        # Security: only the invited user can accept
-        user = _user(request.user)
-        if invite.invited_user_id != user.pk:
-            return JsonResponse({"success": False, "error": "Not authorized"}, status=403)
-
-        if invite.status != "PENDING":
-            return JsonResponse({"success": False, "error": "Invite is no longer pending."}, status=400)
-
-        if invite.expires_at and invite.expires_at < tz.now():
-            invite.status = "EXPIRED"
-            invite.save(update_fields=["status"])
-            return JsonResponse({"success": False, "error": "This invite has expired."}, status=400)
-
-        # Pre-flight: check if user already has an active independent team
-        # for this game (prevents constraint violation with clear message)
-        team = invite.team
-        if not team.organization_id:
-            existing = TeamMembership.objects.filter(
-                user=user,
-                game_id=team.game_id,
-                organization_id__isnull=True,
-                status="ACTIVE",
-            ).exclude(team=team).first()
-            if existing:
-                return JsonResponse({
-                    "success": False,
-                    "error": (
-                        f"You already have an active independent team "
-                        f"for this game ({existing.team.name}). "
-                        f"Leave that team first before accepting."
-                    ),
-                }, status=409)
-
-        from apps.organizations.services.roster_capacity import roster_locked_message
-        locked = roster_locked_message(team, user)
-        if locked:
-            return JsonResponse({"success": False, "error": locked}, status=400)
-
-        with transaction.atomic():
-            # Mark invite accepted
-            invite.status = "ACCEPTED"
-            invite.responded_at = tz.now()
-            invite.save(update_fields=["status", "responded_at"])
-
-            # Create membership (or reactivate if previously removed)
-            # CRITICAL: must set game_id & organization_id for constraint enforcement
-            membership, created = TeamMembership.objects.get_or_create(
-                team=team,
-                user=user,
-                defaults={
-                    "role": invite.role,
-                    "status": "ACTIVE",
-                    "game_id": team.game_id,
-                    "organization_id": team.organization_id,
-                },
-            )
-            if not created:
-                membership.role = invite.role
-                membership.status = "ACTIVE"
-                membership.game_id = team.game_id
-                membership.organization_id = team.organization_id
-                membership.save(update_fields=["role", "status", "game_id", "organization_id"])
-
-            # Mark the related notification as read
-            Notification.objects.filter(
-                recipient=user,
-                action_object_id=invite_id,
-                action_type="team_invite",
-                is_read=False,
-            ).update(is_read=True)
-            invalidate_unread_count_for_user(user)
-
-        # Notify team owner
-        try:
-            from apps.notifications.services import NotificationService
-            NotificationService._send_notification_multi_channel(
-                users=[team.created_by] if team.created_by else [],
-                notification_type="invite_accepted",
-                title=f"{user.username} joined your team!",
-                body=f"{user.username} accepted the invite to join {team.name} as {invite.role}.",
-                url=f"/teams/{team.slug}/",
-            )
-        except Exception as e:
-            logger.warning(f"Failed to send invite-accepted notification: {e}")
-
-        return JsonResponse({
-            "success": True,
-            "message": f"You joined {team.name}!",
-            "team_slug": team.slug,
-            "team_name": team.name,
-        })
-
-    except Exception as e:
-        logger.error(f"Error accepting team invite {invite_id}: {e}", exc_info=True)
-        return JsonResponse({"success": False, "error": "An unexpected error occurred"}, status=500)
+        done = NotificationActionService._accept_team_invite(_user(request.user), invite_id)
+    except NotificationActionError as exc:
+        # This endpoint has always answered 400 for an invite that is no longer open.
+        status = 400 if exc.error_code in ("team_invite_already_processed", "team_invite_expired") else exc.status_code
+        return JsonResponse({"success": False, "error": str(exc)}, status=status)
+    return JsonResponse({"success": True, "message": done["message"], "team_slug": done["team_slug"]})
 
 
 @require_POST
