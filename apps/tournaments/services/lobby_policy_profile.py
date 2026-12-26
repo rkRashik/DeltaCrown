@@ -14,12 +14,9 @@ from typing import Any, Dict
 from apps.games.constants import get_archetype_for_game, GAME_ARCHETYPES
 
 
-KNOWN_DRAFT_GAME_KEYS = {
+KNOWN_DIRECT_GAME_KEYS = {
     "dota2",
     "mlbb",
-}
-
-KNOWN_DIRECT_GAME_KEYS = {
     "pubgm",
     "freefire",
     "eafc",
@@ -74,25 +71,21 @@ def resolve_lobby_game_profile(
     canonical_key = GAME_KEY_ALIASES.get(key, key)
 
     phase_mode = "veto"
-    if canonical_key in KNOWN_DRAFT_GAME_KEYS or normalized_category == "MOBA":
-        phase_mode = "draft"
-    elif (
+    # A MOBA has no maps to ban, and its hero draft is played inside the game.
+    if (
         canonical_key in KNOWN_DIRECT_GAME_KEYS
-        or normalized_category in {"BR", "SPORTS"}
+        or normalized_category in {"BR", "MOBA", "SPORTS"}
         or normalized_game_type in {"BATTLE_ROYALE", "FREE_FOR_ALL", "1V1"}
     ):
         phase_mode = "direct"
 
-    supports_coin_toss = phase_mode in {"veto", "draft"}
-    supports_map_veto = phase_mode == "veto"
+    supports_coin_toss = supports_map_veto = phase_mode == "veto"
 
     reference = "General tournament defaults"
     if canonical_key == "cs2":
         reference = "Valve CS Major Supplemental Rulebook"
-    elif phase_mode == "draft":
-        reference = "MOBA captain's mode style draft flow"
     elif phase_mode == "direct":
-        reference = "Battle Royale / sports direct lobby flow"
+        reference = "Battle Royale / MOBA / sports direct lobby flow"
     elif phase_mode == "veto":
         reference = "FPS map veto flow"
 

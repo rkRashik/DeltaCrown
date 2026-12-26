@@ -21,22 +21,6 @@
     padding-bottom: 0 !important;
   }
 
-  :root {
-    --ac: #00f0ff;
-    --ar: 0;
-    --ag: 240;
-    --ab: 255;
-    --bg-img: none;
-  }
-
-  #match-room-shell[data-game="efootball"] {
-    --ac: #dcb866;
-    --ar: 220;
-    --ag: 184;
-    --ab: 102;
-    --bg-img: none;
-  }
-
   .hidden-state {
     display: none !important;
   }
@@ -108,7 +92,6 @@
     position: absolute;
     inset: 0;
     z-index: 1;
-    background-image: var(--bg-img);
     background-size: cover;
     background-position: center;
     opacity: 0.15;
@@ -337,7 +320,7 @@
     padding: 6px 14px; margin: 4px 0;
   }
   .chat-system-line { flex: 1; height: 1px; background: rgba(255,255,255,0.06); }
-  .chat-system-text { font-size: 9px; color: rgba(255,255,255,0.25); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; white-space: nowrap; }
+  .chat-system-text { font-size: 12px; color: var(--olc-muted); text-align: center; }
 
   /* Typing dots */
   .chat-typing-dots { display: inline-flex; gap: 3px; vertical-align: middle; }
@@ -491,32 +474,6 @@
     box-shadow: 0 0 14px rgba(var(--ar), var(--ag), var(--ab), 0.24);
   }
 
-  .map-card {
-    position: relative;
-    border-radius: 0.85rem;
-    border: 1px solid rgba(255, 255, 255, 0.15);
-    background: rgba(5, 5, 8, 0.75);
-    padding: 0.85rem;
-    cursor: pointer;
-    transition: transform 0.2s ease, border-color 0.2s ease;
-  }
-
-  .map-card:hover {
-    transform: translateY(-2px);
-    border-color: rgba(var(--ar), var(--ag), var(--ab), 0.6);
-  }
-
-  .map-card.banned {
-    opacity: 0.45;
-    cursor: not-allowed;
-    border-color: rgba(255, 42, 85, 0.55);
-  }
-
-  .map-card.picked {
-    border-color: rgba(var(--ar), var(--ag), var(--ab), 0.9);
-    box-shadow: 0 0 18px rgba(var(--ar), var(--ag), var(--ab), 0.35);
-  }
-
   .score-input {
     width: 4.5rem;
     height: 4.5rem;
@@ -651,68 +608,21 @@
   <div class="tactical-grid"></div>
 
   <div id="waiting-overlay" class="p-4 md:p-8">
-    <!-- Radar pulse ring -->
-    <div class="relative w-20 h-20 md:w-24 md:h-24 mb-5 md:mb-7 shrink-0">
-      <div class="absolute inset-0 rounded-full border-2 border-white/8"></div>
-      <div class="absolute inset-[-6px] rounded-full border border-ac/20 animate-[ping_2.4s_ease-out_infinite]"></div>
-      <div class="absolute inset-[-12px] rounded-full border border-ac/10 animate-[ping_2.4s_ease-out_0.8s_infinite]"></div>
-      <div class="absolute inset-0 rounded-full border-[3px] border-t-transparent border-ac animate-spin" style="animation-duration:1.1s"></div>
-      <div class="absolute inset-0 flex items-center justify-center">
-        <i data-lucide="radar" class="w-7 h-7 md:w-9 md:h-9 text-ac" style="filter:drop-shadow(0 0 8px rgba(var(--ar),var(--ag),var(--ab),0.7))"></i>
+    <div class="room-wait">
+      <span class="room-wait__ring" aria-hidden="true"><i data-lucide="users"></i></span>
+      <h2>Waiting for your opponent</h2>
+      <p id="waiting-copy" role="status">The room opens as soon as you are both here.</p>
+      <ul>
+        <li><span id="waiting-you-dot"></span>You</li>
+        <li><span id="waiting-opponent-dot"></span><span id="waiting-opponent-name">Opponent</span></li>
+      </ul>
+      {% comment %}One state at a time, chosen by the script: before the start, the no-show limit running, or the limit passed.{% endcomment %}
+      <div id="waiting-status-block" class="room-wait__time hidden-state">
+        <div id="waiting-status-prematch" class="hidden-state"><b id="waiting-prematch-time">—</b><small id="waiting-prematch-relative">—</small></div>
+        <div id="waiting-status-active" class="hidden-state"><b id="waiting-noshow-timer">—</b><small>left to arrive. After this, the missing side can lose by no-show.</small></div>
+        <div id="waiting-status-expired" class="hidden-state"><b>Time to arrive is over</b><small>The organizer decides what happens next.</small></div>
       </div>
-    </div>
-
-    <!-- Title + copy -->
-    <div class="text-center mb-6 md:mb-8 px-4">
-      <p class="text-[10px] font-black uppercase tracking-[0.22em] text-gray-500 mb-1.5">Pre-Match</p>
-      <h2 class="font-display font-black text-2xl md:text-4xl text-white leading-tight">Syncing Players</h2>
-      <p id="waiting-copy" class="text-xs md:text-sm text-gray-400 max-w-xs md:max-w-sm mt-2 leading-relaxed mx-auto">
-        Lobby unlocks automatically when both players are connected.
-      </p>
-    </div>
-
-    <!-- Presence card -->
-    <div class="flex items-center gap-3 md:gap-5 bg-white/4 border border-white/10 backdrop-blur-sm px-4 md:px-7 py-3 md:py-4 rounded-2xl mb-4 w-full max-w-xs md:max-w-sm">
-      <!-- You -->
-      <div class="flex flex-col items-center gap-1.5 flex-1">
-        <span id="waiting-you-dot" class="w-3 h-3 rounded-full bg-gray-600 transition-all duration-500"></span>
-        <span class="text-[10px] font-black uppercase tracking-wider text-white">You</span>
-      </div>
-      <!-- Divider -->
-      <div class="flex flex-col items-center gap-0.5 shrink-0">
-        <span class="text-[10px] font-black text-gray-600 italic">VS</span>
-        <div class="h-px w-10 bg-white/10"></div>
-      </div>
-      <!-- Opponent -->
-      <div class="flex flex-col items-center gap-1.5 flex-1">
-        <span id="waiting-opponent-dot" class="w-3 h-3 rounded-full bg-gray-600 transition-all duration-500"></span>
-        <span id="waiting-opponent-name" class="text-[10px] font-black uppercase tracking-wider text-gray-300 truncate max-w-[72px]">Opponent</span>
-      </div>
-    </div>
-
-    {% comment %}RP.C — Match status block. Three mutually-exclusive states
-    driven by JS: pre-match (lobby not open yet), active forfeit window
-    (check-in close approaching), expired (window closed). Default hidden;
-    JS reveals exactly one state at a time so we never show 00:00 as if it
-    were a live countdown.{% endcomment %}
-    <div id="waiting-status-block" class="w-full max-w-xs md:max-w-sm hidden-state">
-      <!-- State A: Pre-match — match scheduled for future time -->
-      <div id="waiting-status-prematch" class="px-4 py-3 rounded-2xl border border-white/10 bg-white/4 text-center hidden-state">
-        <p class="text-[9px] font-black uppercase tracking-[0.2em] text-gray-400">Match Schedule</p>
-        <p id="waiting-prematch-time" class="mt-1 font-mono font-black text-base md:text-lg text-white tracking-wide">—</p>
-        <p id="waiting-prematch-relative" class="text-[10px] text-gray-500 mt-0.5">—</p>
-      </div>
-      <!-- State B: Active forfeit window — close time within visible range -->
-      <div id="waiting-status-active" class="px-4 py-3 rounded-2xl border border-amber-400/20 bg-amber-500/8 text-center hidden-state">
-        <p class="text-[9px] font-black uppercase tracking-[0.2em] text-amber-300/70">Auto-Forfeit Window</p>
-        <p id="waiting-noshow-timer" class="mt-1 font-mono font-black text-xl md:text-2xl text-amber-100 tracking-widest tabular-nums">—</p>
-        <p class="text-[10px] text-amber-200/60 mt-0.5">Forfeit if your team is not present.</p>
-      </div>
-      <!-- State C: Window expired — no live timer, just a status hint -->
-      <div id="waiting-status-expired" class="px-4 py-3 rounded-2xl border border-rose-400/20 bg-rose-500/6 text-center hidden-state">
-        <p class="text-[9px] font-black uppercase tracking-[0.2em] text-rose-300/80">Check-in Window Closed</p>
-        <p class="text-[11px] text-rose-100/90 mt-1">Awaiting tournament staff for resolution.</p>
-      </div>
+      <a class="room-wait__back" href="{% url 'tournaments:tournament_hub' slug=tournament.slug %}">Back to the Hub</a>
     </div>
   </div>
 
@@ -782,7 +692,7 @@
 
           <div id="room-command-bar" class="room-fixture-status">
             <div class="room-phase-title" id="nav-flow-badge"><span>Match stage</span></div>
-            <div class="room-fixture-clock"><span id="nav-kickoff-badge"><span></span></span><span id="nav-format-badge"><span></span></span></div>
+            <div class="room-fixture-clock"><span id="nav-kickoff-badge"><span></span></span></div>
             <ol id="phase-tracker" aria-label="Match stages"></ol>
           </div>
           </section>

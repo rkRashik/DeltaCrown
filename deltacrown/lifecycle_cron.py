@@ -14,12 +14,11 @@ Security:
 Tasks executed (in order):
     1. auto_advance_tournaments — status transitions based on date thresholds
     2. check_tournament_wrapup — LIVE → COMPLETED when all matches done
-    3. check_no_show_matches — auto-forfeit no-show matches
-    4. auto_close_expired_lobbies — close expired match lobbies
-    5. expire_overdue_payments — cancel unpaid registrations
-    6. reconcile_group_playoff_transitions — fix stuck GROUP_PLAYOFF tournaments
-    7. auto_confirm_stale_submissions — auto-confirm unresponded results past deadline
-    8. dispute_escalation — escalate overdue disputes
+    3. check_no_show_matches — end matches where a side is missing, if the organizer asked for it
+    4. expire_overdue_payments — cancel unpaid registrations
+    5. reconcile_group_playoff_transitions — fix stuck GROUP_PLAYOFF tournaments
+    6. auto_confirm_stale_submissions — auto-confirm unresponded results past deadline
+    7. dispute_escalation — escalate overdue disputes
 
 Beat-only daily tasks (auto_archive, ranking snapshots, analytics) are
 intentionally excluded — they are low-priority and can run when Beat is
@@ -148,7 +147,6 @@ def lifecycle_cron(request):
             ('bracket_advance', _run_bracket_advance),
             ('wrapup', _run_wrapup),
             ('no_show', _run_no_show),
-            ('lobby_close', _run_lobby_close),
             ('payment_expiry', _run_payment_expiry),
             ('group_playoff_reconcile', _run_group_playoff_reconcile),
             ('auto_confirm_submissions', _run_auto_confirm_submissions),
@@ -286,16 +284,6 @@ def _run_no_show():
         return {'ok': True, **result} if isinstance(result, dict) else {'ok': True}
     except Exception as exc:
         logger.exception('[lifecycle_cron] no_show failed')
-        return {'ok': False, 'error': str(exc)}
-
-
-def _run_lobby_close():
-    try:
-        from apps.tournaments.tasks.no_show_timer import auto_close_expired_lobbies
-        result = auto_close_expired_lobbies.run()
-        return {'ok': True, **result} if isinstance(result, dict) else {'ok': True}
-    except Exception as exc:
-        logger.exception('[lifecycle_cron] lobby_close failed')
         return {'ok': False, 'error': str(exc)}
 
 

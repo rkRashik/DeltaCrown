@@ -271,7 +271,7 @@ class TOCNotificationsService:
             {"id": "auto_match_reminder_20m", "event": "match_reminder_20m", "template_id": "match_reminder_20m", "enabled": True},
             {"id": "auto_match_complete", "event": "match_complete", "template_id": "match_result", "enabled": True},
             {"id": "auto_round_start", "event": "round_start", "template_id": "round_start", "enabled": True},
-            {"id": "auto_bracket_generated", "event": "bracket_generated", "template_id": "bracket_generated", "enabled": True},
+            {"id": "auto_bracket_generated", "event": "bracket_generated", "template_id": "bracket_generated", "enabled": False},  # publishing tells the players
             {"id": "auto_bracket_published", "event": "bracket_published", "template_id": "bracket_published", "enabled": True},
             {"id": "auto_group_draw", "event": "group_draw_completed", "template_id": "group_draw_completed", "enabled": True},
             {"id": "auto_schedule_generated", "event": "schedule_generated", "template_id": "schedule_generated", "enabled": True},
@@ -401,11 +401,13 @@ class TOCNotificationsService:
         # ── Also dispatch to Discord webhook (announcements) ──
         try:
             from apps.tournaments.services.discord_webhook import DiscordWebhookService
-            DiscordWebhookService.send_event_async(tournament, event_name, {
-                'subject': subject,
-                'body': body,
-                'url': notification_url,
-            })
+            if target == "all" or DiscordWebhookService.is_public(event_name):
+                DiscordWebhookService.send_event_async(tournament, event_name, {
+                    **context_values,
+                    'subject': subject,
+                    'body': body,
+                    'url': notification_url,
+                })
         except Exception as e:
             logger.warning("Discord webhook dispatch failed for announcement: %s", e)
 
@@ -498,8 +500,6 @@ class TOCNotificationsService:
             if isinstance(target, list) and not target:
                 return
 
-            sent_subject = ""
-            sent_body = ""
             delivery = {"created": 0, "skipped": 0, "email_sent": 0, "email_failed": 0}
             for rule in matching_rules:
                 template_id = rule.get("template_id")
@@ -541,20 +541,7 @@ class TOCNotificationsService:
                 })
                 for key, value in (entry.get("delivery") or {}).items():
                     delivery[key] = delivery.get(key, 0) + (value or 0)
-                sent_subject = subject
-                sent_body = body
                 logger.info("Auto-notification fired: event=%s, template=%s for %s", event, template_id, tournament.slug)
-
-            # ── Also dispatch to Discord webhook async (if configured) ──
-            try:
-                from apps.tournaments.services.discord_webhook import DiscordWebhookService
-                discord_ctx = dict(ctx) if ctx else {}
-                discord_ctx['subject'] = sent_subject if 'subject' not in discord_ctx else discord_ctx['subject']
-                discord_ctx['body'] = sent_body if 'body' not in discord_ctx else discord_ctx['body']
-                discord_ctx['url'] = notification_url if 'url' not in discord_ctx else discord_ctx['url']
-                DiscordWebhookService.send_event_async(tournament, event, discord_ctx)
-            except Exception as discord_err:
-                logger.warning("Discord webhook dispatch failed for %s/%s: %s", tournament.slug, event, discord_err)
 
             # Strict callers get what was persisted/attempted (None = disabled or nothing to send).
             return delivery if strict else None

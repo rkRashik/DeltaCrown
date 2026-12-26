@@ -24,6 +24,8 @@
   // Same list as tournament_stats.FOOTBALL_SLUGS; the SPORTS category also holds Rocket League.
   const FOOTBALL = ['efootball', 'pes', 'fifa', 'fc', 'eafc', 'ea-fc', 'ea-sports-fc', 'fc24', 'fc25', 'fc26', 'football'].includes(gameSlug);
   const TEAM_STATS = !isSolo && ['FPS', 'MOBA'].includes(gameCategory);
+  const MOBA = gameCategory === 'MOBA'; // won by the base, not by kills: the winner of a game is picked, kills are extra
+  const inGames = (match) => MOBA || match.best_of > 1;
   const READS_SCREENSHOTS = TEAM_STATS || gameCategory === 'SPORTS';
   // The full-time screen, top to bottom. Pass accuracy is worked out, not typed.
   const FOOTBALL_ROWS = [
@@ -136,8 +138,9 @@
     return `<div class="tc-games" role="group" aria-label="Games">${Array.from({ length: match.best_of }, (_, index) => {
       const game = match.game_scores[index] || {};
       const field = (n) => `<input class="tc-input" data-game="${index}" data-side="${n}" type="number" inputmode="numeric" min="0" max="999" value="${game[`p${n}`] ?? ''}" aria-label="Game ${index + 1}, ${esc(name(match, n))}">`;
-      return `<div class="tc-games__row"><span>Game ${index + 1}</span>${maps?.length ? `<select class="tc-input" data-map="${index}" aria-label="Map of game ${index + 1}"><option value="">Map</option>${[...new Set([...maps, game.map].filter(Boolean))].map((map) => `<option ${map === game.map ? 'selected' : ''}>${esc(map)}</option>`).join('')}</select>` : '<span></span>'}${field(1)}<i>–</i>${field(2)}</div>`;
-    }).join('')}<p class="tc-hint">Leave games that were not played empty. The first to ${Math.floor(match.best_of / 2) + 1} wins.</p></div>`;
+      const winner = `<select class="tc-input" data-winner="${index}" aria-label="Winner of game ${index + 1}"><option value="">Winner</option>${[1, 2].map((n) => `<option value="${n}" ${game.winner_slot === n ? 'selected' : ''}>${esc(name(match, n))}</option>`).join('')}</select>`;
+      return `<div class="tc-games__row"><span>Game ${index + 1}</span>${MOBA ? winner : maps?.length ? `<select class="tc-input" data-map="${index}" aria-label="Map of game ${index + 1}"><option value="">Map</option>${[...new Set([...maps, game.map].filter(Boolean))].map((map) => `<option ${map === game.map ? 'selected' : ''}>${esc(map)}</option>`).join('')}</select>` : '<span></span>'}${field(1)}<i>–</i>${field(2)}</div>`;
+    }).join('')}<p class="tc-hint">${MOBA ? 'Pick the winner of each game. The two numbers are kills and are optional. ' : ''}${match.best_of > 1 ? `Leave games that were not played empty. The first to ${Math.floor(match.best_of / 2) + 1} wins.` : ''}</p></div>`;
   }
 
   function footballForm(match, stats) {
@@ -149,7 +152,7 @@
   }
 
   function resultForm(match) {
-    const series = match.best_of > 1;
+    const series = inGames(match);
     const stats = match.lobby_info.football_stats || {};
     const ended = stats.decided_by || 'ft';
     const knockout = !match.draw_allowed;
@@ -174,7 +177,7 @@
     const stats = match.lobby_info.football_stats || {};
     const how = match.state === 'forfeit' ? 'Walkover' : shootout(match) ? `Penalties ${shootout(match)}` : stats.decided_by === 'aet' ? 'After extra time' : '';
     return `<div class="tc-panel__body tc-form"><div class="tc-board is-saved">${side(match, 1)}<div class="tc-board__score">${match.participant1_score ?? 0} – ${match.participant2_score ?? 0}${how ? `<small>${how}</small>` : ''}</div>${side(match, 2)}</div>
-      ${match.best_of > 1 && match.game_scores.length ? TOC.facts(match.game_scores.map((game) => [`Game ${game.game}${game.map ? `, ${game.map}` : ''}`, `${game.p1} – ${game.p2}`]), 'is-flush') : ''}
+      ${match.best_of > 1 && match.game_scores.length ? TOC.facts(match.game_scores.map((game) => [`Game ${game.game}${game.map ? `, ${game.map}` : ''}`, `${game.p1} – ${game.p2}${MOBA ? `, ${name(match, game.winner_slot)} won` : ''}`]), 'is-flush') : ''}
       <p class="tc-outcome is-set">${match.winner_side ? `${esc(name(match, match.winner_side))} won${isSolo ? '' : ' the match'}.` : 'The match ended in a draw.'}</p>
       ${canScore() ? '<div class="tc-form-foot"><button type="button" class="tc-btn" data-click="TOC.matches.edit"><i data-lucide="pencil" aria-hidden="true"></i>Change the result</button></div>' : ''}</div>`;
   }
@@ -186,7 +189,7 @@
       `<a href="/tournaments/${TOC.slug}/matches/${match.id}/" target="_blank" rel="noopener"><i data-lucide="external-link" aria-hidden="true"></i>See the match page</a>`,
       `<a href="/tournaments/${TOC.slug}/matches/${match.id}/room/?admin=1" target="_blank" rel="noopener"><i data-lucide="door-open" aria-hidden="true"></i>Open the match room</a>`,
       TOC.can('manage_brackets') && TO_PLAY.includes(match.state) && item('changeTime', 'calendar-clock', 'Change the time'),
-      canScore() && open && [1, 3, 5].filter((length) => length !== match.best_of).map((length) => item('setLength', 'list-ordered', length === 1 ? 'Make it one game' : `Make it best of ${length}`, length)).join(''),
+      canScore() && open && [1, 3, 5, 7].filter((length) => length !== match.best_of).map((length) => item('setLength', 'list-ordered', length === 1 ? 'Make it one game' : `Make it best of ${length}`, length)).join(''),
       canScore() && current.submissions.length && match.state !== 'disputed' && item('openDispute', 'scale', 'Open a dispute'),
       canScore() && known(match) && open && item('openWalkover', 'user-x', 'Someone did not play'),
       canScore() && !TO_PLAY.includes(match.state) && item('restart', 'rotate-ccw', 'Start the match again', '', 'is-danger'),
@@ -201,7 +204,7 @@
     const link = TOC.safeUrl(sent.screenshot_url);
     const open = canScore() && !sent.is_archived && !['finalized', 'rejected'].includes(sent.status);
     return `<div class="tc-row is-wide ${sent.is_archived ? 'is-off' : ''}">${link ? `<a class="tc-thumb" href="${esc(link)}" target="_blank" rel="noopener" aria-label="Open the screenshot"><img src="${esc(link)}" alt="" loading="lazy"></a>` : '<span class="tc-row__icon"><i data-lucide="image-off" aria-hidden="true"></i></span>'}
-      <span class="tc-row__main"><strong>${esc(sent.side ? name(match, sent.side) : sent.submitted_by_name)}: ${a ?? '–'} – ${b ?? '–'}</strong>
+      <span class="tc-row__main"><strong>${esc(sent.side ? name(match, sent.side) : sent.submitted_by_name)}: ${MOBA && a !== b ? `${esc(name(match, a > b ? 1 : 2))} won` : `${a ?? '–'} – ${b ?? '–'}`}</strong>
         <small>${[sent.game_number && `Game ${sent.game_number}`, TOC.when(sent.submitted_at), !link && 'No screenshot', sent.submitter_notes && `“${esc(sent.submitter_notes)}”`].filter(Boolean).join(', ')}</small>
         ${seen && seen[0] != null ? `<small>The screenshot says ${seen[0]} – ${seen[1]}</small>` : ['pending', 'processing'].includes(sent.ocr_status) ? '<small>Reading the screenshot…</small>' : ''}</span>
       <span class="tc-row__badges">${badge(SENT, sent.status)}</span>
@@ -306,9 +309,10 @@
   function games() {
     const rows = Array.from({ length: current.match.best_of }, (_, index) => {
       const value = (n) => number($('match-form').querySelector(`[data-game="${index}"][data-side="${n}"]`));
-      return { p1: value(1), p2: value(2), map: $('match-form').querySelector(`[data-map="${index}"]`)?.value || '' };
+      const winner = Number($('match-form').querySelector(`[data-winner="${index}"]`)?.value) || null;
+      return { p1: value(1), p2: value(2), map: $('match-form').querySelector(`[data-map="${index}"]`)?.value || '', ...(MOBA ? { winner } : {}) };
     });
-    while (rows.length && rows.at(-1).p1 === null && rows.at(-1).p2 === null) rows.pop();
+    while (rows.length && rows.at(-1).p1 === null && rows.at(-1).p2 === null && !rows.at(-1).winner) rows.pop();
     return rows;
   }
 
@@ -316,13 +320,16 @@
   function result() {
     const { match } = current;
     const won = (n, how = '') => ({ winner: n, text: `${name(match, n)} wins${how}.` });
-    if (match.best_of > 1) {
+    if (inGames(match)) {
       const rows = games();
-      const wins = [1, 2].map((n) => rows.filter((game) => (n === 1 ? game.p1 > game.p2 : game.p2 > game.p1)).length);
+      const wins = [1, 2].map((n) => rows.filter((game) => (MOBA ? game.winner === n : n === 1 ? game.p1 > game.p2 : game.p2 > game.p1)).length);
       $('match-series').textContent = (rows.length ? wins : [match.participant1_score || 0, match.participant2_score || 0]).join(' – ');
       const bad = rows.findIndex((game) => game.p1 === null || game.p2 === null || game.p1 === game.p2);
-      if (!rows.length) return { error: 'Enter the score of each game.' };
-      if (bad >= 0) return { error: rows[bad].p1 !== null && rows[bad].p1 === rows[bad].p2 ? `Game ${bad + 1} cannot end level.` : `Enter both scores for game ${bad + 1}.` };
+      if (!rows.length) return { error: MOBA ? 'Pick the winner of each game.' : 'Enter the score of each game.' };
+      if (MOBA) {
+        const open = rows.findIndex((game) => !game.winner || (game.p1 === null) !== (game.p2 === null));
+        if (open >= 0) return { error: rows[open].winner ? `Enter the kills of both sides for game ${open + 1}, or neither.` : `Pick the winner of game ${open + 1}.` };
+      } else if (bad >= 0) return { error: rows[bad].p1 !== null && rows[bad].p1 === rows[bad].p2 ? `Game ${bad + 1} cannot end level.` : `Enter both scores for game ${bad + 1}.` };
       if (Math.max(...wins) > match.best_of / 2) return won(wins[0] > wins[1] ? 1 : 2, ` ${Math.max(...wins)}–${Math.min(...wins)}`);
       return { partial: true, text: 'The series goes on. You can save the games played so far.' };
     }
@@ -401,7 +408,7 @@
     const now = result();
     if (now.error) { outcome(); return TOC.toast(now.error, 'warning'); }
     const body = { admin_note: $('match-note').value.trim() };
-    if (match.best_of > 1) body.games = games();
+    if (inGames(match)) body.games = games();
     else Object.assign(body, { participant1_score: number(field('score1')), participant2_score: number(field('score2')), winner_side: now.winner });
     const stats = footballStats();
     if (stats) body.football_stats = stats;
@@ -483,7 +490,7 @@
     const sure = (team ? data.team_mapping_confidence : data.mapping_confidence) === 'high';
     const [first, second] = swapped ? ['away', 'home'] : ['home', 'away'];
     const score = team ? [data.participant1_score ?? data.team_a_score, data.participant2_score ?? data.team_b_score] : [data[`${first}_score`] ?? data.participant1_score, data[`${second}_score`] ?? data.participant2_score];
-    if (current.match.best_of > 1) [1, 2].forEach((n) => { $('match-form').querySelector(`[data-game="${game}"][data-side="${n}"]`).value = score[n - 1] ?? ''; });
+    if (inGames(current.match)) [1, 2].forEach((n) => { $('match-form').querySelector(`[data-game="${game}"][data-side="${n}"]`).value = score[n - 1] ?? ''; });
     else [1, 2].forEach((n) => { field(`score${n}`).value = score[n - 1] ?? ''; });
 
     const stats = [data[`${first}_stats`], data[`${second}_stats`]];
@@ -515,9 +522,10 @@
     const [a, b] = sent.side === 2 ? [sent.score_against, sent.score_for] : [sent.score_for, sent.score_against];
     const read = sent.ocr_extracted || {};
     if (sent.ocr_status === 'completed' && [read.mapping_confidence, read.team_mapping_confidence].includes('high') && $('match-shot-note')) fill(read);
-    if (current.match.best_of > 1) {
+    if (inGames(current.match)) {
       const index = (sent.game_number || Math.min(games().length + 1, current.match.best_of)) - 1;
-      [a, b].forEach((value, n) => { $('match-form').querySelector(`[data-game="${index}"][data-side="${n + 1}"]`).value = value; });
+      if (MOBA) $('match-form').querySelector(`[data-winner="${index}"]`).value = a > b ? 1 : 2;
+      else [a, b].forEach((value, n) => { $('match-form').querySelector(`[data-game="${index}"][data-side="${n + 1}"]`).value = value; });
     } else [a, b].forEach((value, n) => { field(`score${n + 1}`).value = value; });
     dirty = true;
     outcome();

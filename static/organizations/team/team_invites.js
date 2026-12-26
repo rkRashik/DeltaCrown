@@ -10,6 +10,10 @@
 let currentTab = 'membership';
 let invitesData = null;
 
+function initialsPicture(initials) {
+    return `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#3F3F3F"/><text x="50" y="50" font-family="Arial,sans-serif" font-size="45" font-weight="700" fill="#F6F1E7" text-anchor="middle" dominant-baseline="central">${escapeHtml(initials)}</text></svg>`)}`;
+}
+
 function initialsFrom(name) {
     const text = (name || '').trim();
     if (!text) return 'TM';
@@ -213,7 +217,7 @@ function renderEmailInvites(invites) {
 function createMembershipCard(invite) {
     const createdDate = new Date(invite.created_at).toLocaleDateString();
     const teamInitials = initialsFrom(invite.team_name);
-    const teamLogo = invite.team_logo || `https://ui-avatars.com/api/?name=${encodeURIComponent(teamInitials)}&background=151530&color=E5E7EB&size=88&bold=true`;
+    const teamLogo = invite.team_logo || initialsPicture(teamInitials);
     const gameLine = invite.game_name ? `
                         <div class="inline-flex items-center gap-2 rounded-full bg-white/5 px-2.5 py-1 border border-white/10 text-[11px] text-gray-300">
                             ${invite.game_icon ? `<img src="${escapeHtml(invite.game_icon)}" class="w-3.5 h-3.5 rounded" alt="${escapeHtml(invite.game_name)}">` : '<i class="fas fa-gamepad text-[10px] text-cyan-300"></i>'}
@@ -267,7 +271,7 @@ function createEmailCard(invite) {
     const createdDate = new Date(invite.created_at).toLocaleDateString();
     const expiresDate = invite.expires_at ? new Date(invite.expires_at).toLocaleDateString() : null;
     const teamInitials = initialsFrom(invite.team_name);
-    const teamLogo = invite.team_logo || `https://ui-avatars.com/api/?name=${encodeURIComponent(teamInitials)}&background=25182f&color=E5E7EB&size=88&bold=true`;
+    const teamLogo = invite.team_logo || initialsPicture(teamInitials);
     const gameLine = invite.game_name ? `
                         <div class="inline-flex items-center gap-2 rounded-full bg-white/5 px-2.5 py-1 border border-white/10 text-[11px] text-gray-300">
                             ${invite.game_icon ? `<img src="${escapeHtml(invite.game_icon)}" class="w-3.5 h-3.5 rounded" alt="${escapeHtml(invite.game_name)}">` : '<i class="fas fa-gamepad text-[10px] text-pink-300"></i>'}

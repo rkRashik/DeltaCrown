@@ -1,4 +1,4 @@
-<div class="dx-zleg"><span class="z-qf"><i></i>{% if dx.kind == 'br' %}Qualifies{% else %}Goes through{% endif %}</span><span class="z-out"><i></i>Out</span></div>
+{% if dx.any_advance %}<div class="dx-zleg"><span class="z-qf"><i></i>{% if dx.kind == 'br' %}Qualifies{% else %}Goes through{% endif %}</span><span class="z-out"><i></i>Out</span></div>{% endif %}
 <div class="dx-tgrid"{% if not dx.has_groups %} style="grid-template-columns:minmax(0,1fr)"{% endif %}>
   {% for g in dx.groups %}{% include "tournaments/detailPages/_table.html" with limit=0 %}{% endfor %}
 </div>

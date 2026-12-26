@@ -25,7 +25,7 @@ const HubEngine = (() => {
   const BROKEN_AVATAR_CACHE_KEY = 'hub_broken_avatar_urls';
   const HUB_TABS = new Set([
     'overview', 'announcements', 'matches', 'squad', 'schedule',
-    'bracket', 'standings', 'stats', 'results-achievements', 'prizes', 'resources',
+    'bracket', 'standings', 'stats', 'prizes', 'resources',
     'clips', 'participants', 'rulebook', 'support',
   ]);
   const TAB_ALIASES = {
@@ -33,11 +33,16 @@ const HubEngine = (() => {
     'support-disputes': 'support',
     'hub-tab-support': 'support',
     'share-clips': 'clips',
-    results: 'results-achievements',
-    rewards: 'results-achievements',
-    'results-rewards': 'results-achievements',
-    'hall-of-champions': 'results-achievements',
-    hall: 'results-achievements',
+    results: 'prizes',
+    rewards: 'prizes',
+    'results-achievements': 'prizes',
+    'results-rewards': 'prizes',
+    'hall-of-champions': 'prizes',
+    hall: 'prizes',
+    rules: 'rulebook',
+    teams: 'participants',
+    players: 'participants',
+    updates: 'announcements',
   };
   const LOCKED_TABS_WHEN_UNVERIFIED = new Set([
     'matches',
@@ -45,7 +50,6 @@ const HubEngine = (() => {
     'schedule',
     'bracket',
     'standings',
-    'results-achievements',
     'prizes',
     'resources',
   ]);
@@ -720,6 +724,8 @@ const HubEngine = (() => {
 
   function _normalizeTab(rawTab) {
     if (!rawTab) return null;
+    // Every squad plays every lobby, so the schedule and "my matches" are one list.
+    if (rawTab === 'schedule' && _shell?.dataset.tournamentFormat === 'battle_royale') return 'matches';
     if (HUB_TABS.has(rawTab)) return rawTab;
     return TAB_ALIASES[rawTab] || null;
   }
@@ -2053,273 +2059,6 @@ const HubEngine = (() => {
     _redrawBracketLines();
   }
 
-  // ── Prize Claim Modal ──
-  function _claimModalHtml() {
-    return `
-      <div class="w-full max-w-2xl mx-4 rounded-2xl hub-glass border border-white/10 p-6 space-y-5 shadow-2xl max-h-[90vh] overflow-y-auto custom-scrollbar">
-        <div class="flex items-center justify-between">
-          <div>
-            <p class="text-xs font-black text-[color:var(--ol-saffron)]">Manual payout required</p>
-            <h3 id="prize-claim-title" class="text-lg font-black text-white">Claim Prize</h3>
-          </div>
-          <button type="button" data-claim-close class="p-1.5 rounded-lg hover:bg-white/10 text-gray-400 hover:text-white transition" aria-label="Close prize claim"><i data-lucide="x" class="w-5 h-5"></i></button>
-        </div>
-        <div id="claim-modal-prize-info" class="p-4 rounded-xl bg-[#FFB800]/5 border border-[#FFB800]/20">
-          <p class="text-xs text-gray-400">Prize Amount</p>
-          <p id="claim-modal-amount" class="text-2xl font-black text-[#FFB800]">-</p>
-          <p id="claim-modal-placement" class="text-xs text-gray-500 mt-1"></p>
-        </div>
-        <div class="p-4 rounded-xl bg-white/[0.03] border border-white/10">
-          <p class="text-xs font-bold text-white">Organizer review</p>
-          <p class="text-xs text-gray-400 mt-1">Submit accurate payout or courier details. No automated payout is triggered; the organizer reviews and pays manually.</p>
-        </div>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
-            <label for="claim-payout-method" class="block text-xs font-bold text-gray-400 mb-2">Payout Method</label>
-            <select id="claim-payout-method" class="w-full bg-black/50 border border-white/10 rounded-xl px-4 py-3 text-sm text-white focus:border-white/15 focus:outline-none transition">
-              <option value="bkash">bKash</option>
-              <option value="nagad">Nagad</option>
-              <option value="rocket">Rocket</option>
-              <option value="bank">Bank Transfer</option>
-              <option value="other">Other</option>
-            </select>
-          </div>
-          <div>
-            <label for="claim-payout-number" class="block text-xs font-bold text-gray-400 mb-2">Number / Account</label>
-            <input id="claim-payout-number" type="text" inputmode="text" placeholder="e.g. 017XXXXXXXX or account no." class="w-full bg-black/50 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-gray-600 focus:border-white/15 focus:outline-none transition">
-          </div>
-          <div>
-            <label for="claim-account-name" class="block text-xs font-bold text-gray-400 mb-2">Account Name</label>
-            <input id="claim-account-name" type="text" placeholder="Name on wallet/account" class="w-full bg-black/50 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-gray-600 focus:border-white/15 focus:outline-none transition">
-          </div>
-          <div>
-            <label for="claim-payout-note" class="block text-xs font-bold text-gray-400 mb-2">Payout Note</label>
-            <input id="claim-payout-note" type="text" placeholder="Optional payment instructions" class="w-full bg-black/50 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-gray-600 focus:border-white/15 focus:outline-none transition">
-          </div>
-        </div>
-        <div class="rounded-xl border border-white/10 bg-black/25 p-4">
-          <label class="flex items-center gap-3 text-xs font-bold text-gray-300"><input id="claim-needs-courier" type="checkbox" class="rounded border-white/20 bg-black/60 text-[color:var(--ol-saffron)] focus:ring-[#E2B761]/40"> Physical prize / courier delivery needed</label>
-          <div id="claim-courier-fields" class="hidden mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
-            <input id="claim-courier-full-name" type="text" placeholder="Full name" class="bg-black/50 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-gray-600 focus:border-white/15 focus:outline-none transition">
-            <input id="claim-courier-phone" type="text" placeholder="Phone" class="bg-black/50 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-gray-600 focus:border-white/15 focus:outline-none transition">
-            <input id="claim-courier-district" type="text" placeholder="District" class="bg-black/50 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-gray-600 focus:border-white/15 focus:outline-none transition">
-            <input id="claim-courier-notes" type="text" placeholder="Courier notes" class="bg-black/50 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-gray-600 focus:border-white/15 focus:outline-none transition">
-            <textarea id="claim-courier-address" rows="3" placeholder="Full address" class="md:col-span-2 bg-black/50 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-gray-600 focus:border-white/15 focus:outline-none transition resize-none"></textarea>
-          </div>
-        </div>
-        <input type="hidden" id="claim-transaction-id" value="">
-        <button id="claim-submit-btn" type="button" data-claim-submit class="w-full py-3 rounded-xl bg-[#FFB800] hover:bg-[#FFC933] text-black font-black text-sm transition-all ">Submit Claim</button>
-        <button type="button" data-claim-contact class="w-full py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-gray-300 font-bold text-xs transition">Contact Organizer</button>
-        <p id="claim-error" class="hidden text-xs text-[#f0857b] text-center"></p>
-        <p id="claim-success" class="hidden text-xs text-[#7fd3a0] text-center"></p>
-      </div>`;
-  }
-
-  function _bindPrizeClaimModal(modal) {
-    modal.addEventListener('click', (event) => {
-      if (event.target === modal || event.target.closest('[data-claim-close]')) closePrizeModal();
-      if (event.target.closest('[data-claim-submit]')) submitPrizeClaim();
-      if (event.target.closest('[data-claim-contact]')) showContactModal();
-    });
-    modal.addEventListener('change', (event) => {
-      if (event.target && event.target.id === 'claim-needs-courier') _onCourierToggle();
-      if (event.target && event.target.id === 'claim-payout-method') _onPayoutMethodChange();
-    });
-    modal.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape') {
-        event.stopPropagation();
-        closePrizeModal();
-      }
-    });
-  }
-
-  function _ensurePrizeClaimModal() {
-    const existing = document.getElementById('prize-claim-modal');
-    if (existing) return existing;
-
-    const modal = document.createElement('div');
-    modal.id = 'prize-claim-modal';
-    modal.className = 'hidden fixed inset-0 z-[200] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4';
-    modal.innerHTML = _claimModalHtml();
-    document.body.appendChild(modal);
-    _bindPrizeClaimModal(modal);
-    return modal;
-  }
-
-  function openPrizeModal(txId, amount, placement) {
-    if (_isCriticalLocked()) {
-      _showLockToast();
-      return;
-    }
-
-    _ensurePrizeClaimModal();
-
-    const txEl = document.getElementById('claim-transaction-id');
-    const amountEl = document.getElementById('claim-modal-amount');
-    const placementEl = document.getElementById('claim-modal-placement');
-    const errEl = document.getElementById('claim-error');
-    const okEl = document.getElementById('claim-success');
-    const btn = document.getElementById('claim-submit-btn');
-    const destEl = document.getElementById('claim-payout-destination');
-    const numberEl = document.getElementById('claim-payout-number');
-    const nameEl = document.getElementById('claim-account-name');
-    const noteEl = document.getElementById('claim-payout-note');
-    const courierToggle = document.getElementById('claim-needs-courier');
-
-    if (!txEl || !amountEl || !placementEl || !btn) {
-      _announceLiveMessage('Prize claim panel is unavailable. Refresh and try again.', 'assertive');
-      return;
-    }
-
-    txEl.value = txId || '';
-    amountEl.textContent = amount || '-';
-    placementEl.textContent = placement || '';
-    if (destEl) destEl.value = '';
-    if (numberEl) numberEl.value = '';
-    if (nameEl) nameEl.value = '';
-    if (noteEl) noteEl.value = '';
-    if (courierToggle) courierToggle.checked = false;
-    ['claim-courier-full-name', 'claim-courier-phone', 'claim-courier-address', 'claim-courier-district', 'claim-courier-notes'].forEach((id) => {
-      const input = document.getElementById(id);
-      if (input) input.value = '';
-    });
-    if (errEl) errEl.classList.add('hidden');
-    if (okEl) okEl.classList.add('hidden');
-    btn.disabled = false;
-    btn.textContent = 'Submit Claim';
-
-    // Show/hide destination field based on method
-    _onPayoutMethodChange();
-    _onCourierToggle();
-    const select = document.getElementById('claim-payout-method');
-    if (select) {
-      select.removeEventListener('change', _onPayoutMethodChange);
-      select.addEventListener('change', _onPayoutMethodChange);
-    }
-
-    _openModal('prize-claim-modal', 'prize-claim-title');
-  }
-
-  function closePrizeModal() {
-    _closeModal('prize-claim-modal');
-  }
-
-  function _onPayoutMethodChange() {
-    const method = document.getElementById('claim-payout-method')?.value;
-    const numberEl = document.getElementById('claim-payout-number');
-    if (numberEl) {
-      if (method === 'bank') numberEl.placeholder = 'Bank account number';
-      else if (method === 'other') numberEl.placeholder = 'Payment handle, number, or account';
-      else numberEl.placeholder = 'e.g. 017XXXXXXXX';
-    }
-  }
-
-  function _onCourierToggle() {
-    const enabled = document.getElementById('claim-needs-courier')?.checked;
-    const fields = document.getElementById('claim-courier-fields');
-    if (fields) fields.classList.toggle('hidden', !enabled);
-  }
-
-  async function submitPrizeClaim() {
-    if (_isCriticalLocked()) {
-      _showLockToast();
-      return;
-    }
-
-    const url = _shell?.dataset.apiPrizeClaim;
-    if (!url) return;
-
-    _ensurePrizeClaimModal();
-
-    const txId = document.getElementById('claim-transaction-id')?.value;
-    const method = document.getElementById('claim-payout-method')?.value;
-    const payoutNumber = document.getElementById('claim-payout-number')?.value.trim() || '';
-    const accountName = document.getElementById('claim-account-name')?.value.trim() || '';
-    const payoutNote = document.getElementById('claim-payout-note')?.value.trim() || '';
-    const needsCourier = !!document.getElementById('claim-needs-courier')?.checked;
-    const courier = {
-      full_name: document.getElementById('claim-courier-full-name')?.value.trim() || '',
-      phone: document.getElementById('claim-courier-phone')?.value.trim() || '',
-      address: document.getElementById('claim-courier-address')?.value.trim() || '',
-      district: document.getElementById('claim-courier-district')?.value.trim() || '',
-      notes: document.getElementById('claim-courier-notes')?.value.trim() || '',
-    };
-    const btn = document.getElementById('claim-submit-btn');
-    const errEl = document.getElementById('claim-error');
-    const okEl = document.getElementById('claim-success');
-
-    if (!txId || !method || !btn || !errEl || !okEl) {
-      _announceLiveMessage('Prize claim details are missing. Refresh and try again.', 'assertive');
-      return;
-    }
-    if (['bkash', 'nagad', 'rocket'].includes(method) && !payoutNumber) {
-      errEl.textContent = 'Enter your payout wallet number.';
-      errEl.classList.remove('hidden');
-      return;
-    }
-    if (method === 'bank' && (!payoutNumber || !accountName)) {
-      errEl.textContent = 'Enter bank account number and account name.';
-      errEl.classList.remove('hidden');
-      return;
-    }
-    if (needsCourier && (!courier.full_name || !courier.phone || !courier.address || !courier.district)) {
-      errEl.textContent = 'Enter full courier name, phone, address, and district.';
-      errEl.classList.remove('hidden');
-      return;
-    }
-
-    btn.disabled = true;
-    btn.textContent = 'Submitting...';
-    errEl.classList.add('hidden');
-    okEl.classList.add('hidden');
-
-    try {
-      const resp = await fetch(url, {
-        method: 'POST',
-        headers: _csrfHeaders({
-          'Content-Type': 'application/json',
-        }),
-        credentials: 'same-origin',
-        body: JSON.stringify({
-          transaction_id: parseInt(txId),
-          payout_method: method,
-          payout_destination: payoutNumber,
-          claim_details: {
-            payout_number: payoutNumber,
-            account_name: accountName,
-            payout_note: payoutNote,
-            courier: needsCourier ? courier : {},
-          },
-        }),
-      });
-
-      const data = await resp.json();
-
-      if (data.success) {
-        okEl.textContent = data.message || 'Prize claim submitted. Organizer review and manual payout are required.';
-        okEl.classList.remove('hidden');
-        btn.textContent = 'Claim submitted';
-        setTimeout(() => {
-          closePrizeModal();
-          document.dispatchEvent(new CustomEvent('hub:prize-claim-updated', {
-            detail: { transactionId: txId, status: data.status || 'pending' },
-          }));
-        }, 1500);
-      } else {
-        errEl.textContent = data.error || 'Failed to claim prize.';
-        errEl.classList.remove('hidden');
-        btn.disabled = false;
-        btn.textContent = 'Submit Claim';
-      }
-    } catch (err) {
-      console.error('[HubEngine] Prize claim error:', err);
-      errEl.textContent = 'Network error. Please try again.';
-      errEl.classList.remove('hidden');
-      btn.disabled = false;
-      btn.textContent = 'Submit Claim';
-    }
-  }
-
   // ──────────────────────────────────────────────────────────
   // Resources Tab — Async Fetch & Render
   // ──────────────────────────────────────────────────────────
@@ -2578,11 +2317,7 @@ const HubEngine = (() => {
 
         nav.querySelectorAll('[data-hub-resource-target]').forEach((b) => {
           const isActive = b === btn;
-          b.classList.toggle('bg-[color:var(--ol-surface-raised)]', isActive);
-          b.classList.toggle('text-[color:var(--ol-saffron)]', isActive);
-          b.classList.toggle('border-transparent', isActive);
-          b.classList.toggle('border-white/15', !isActive);
-          b.classList.toggle('text-gray-300', !isActive);
+          b.setAttribute('aria-pressed', String(isActive));
         });
 
         target.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -2600,6 +2335,8 @@ const HubEngine = (() => {
       sponsors: Boolean(flags?.hasSponsors),
     };
 
+    // One section needs no jump buttons.
+    nav.hidden = Object.values(map).filter(Boolean).length < 2;
     nav.querySelectorAll('[data-hub-resource-key]').forEach((btn) => {
       const key = btn.getAttribute('data-hub-resource-key');
       const enabled = Boolean(map[key]);
@@ -3401,12 +3138,8 @@ const HubEngine = (() => {
       switchTab('matches');
       return;
     }
-    if (action === 'open_prizes') {
+    if (action === 'open_prizes' || action === 'open_results') {
       switchTab('prizes');
-      return;
-    }
-    if (action === 'open_results') {
-      switchTab('results-achievements');
       return;
     }
     if (action === 'open_bracket') {
@@ -3914,7 +3647,7 @@ const HubEngine = (() => {
       }
 
       const tone = String(backendCommand.badge_tone || 'info').toLowerCase();
-      card.dataset.tone = ['danger', 'success', 'warning', 'info'].includes(tone) ? tone : 'info';
+      card.dataset.tone = ['danger', 'success', 'warning', 'info', 'gold'].includes(tone) ? tone : 'info';
       _setOverviewBadgeTone(badge, tone, backendCommand.badge_label || 'Standby');
 
       const outcomeState = String(backendCommand.outcome_state || backendCommand.outcome_experience?.state || '').toLowerCase();
@@ -4045,12 +3778,11 @@ const HubEngine = (() => {
           icon: 'crosshair',
         }, backendCommand);
       } else {
-        const review = seasonComplete ? 'open_prizes' : 'open_matches';
         _setOverviewSecondaryAction(secondaryBtn, {
-          action: review,
-          label: seasonComplete ? 'View prizes' : 'My matches',
-          icon: seasonComplete ? 'trophy' : 'swords',
-          show: backendCommand.cta_action !== review && backendCommand.cta_action !== 'open_organizer',
+          action: 'open_matches',
+          label: 'My matches',
+          icon: 'swords',
+          show: backendCommand.cta_action !== 'open_matches' && backendCommand.cta_action !== 'open_organizer',
         }, backendCommand);
       }
 
@@ -4216,7 +3948,7 @@ const HubEngine = (() => {
       } else if (isLobbyWindowOpen) {
         subtitle.textContent = `Your assignment is active for pre-match operations. Enter lobby and complete setup.${lobbyCode ? ` Lobby ${lobbyCode}.` : ''}`;
       } else if (isReady) {
-        subtitle.textContent = `Your next verified matchup is ready. Enter the lobby and prepare for kickoff.${lobbyCode ? ` Lobby ${lobbyCode}.` : ''}`;
+        subtitle.textContent = `Your next verified matchup is ready. Enter the lobby and get ready to play.${lobbyCode ? ` Lobby ${lobbyCode}.` : ''}`;
       } else if (opensAt) {
         subtitle.textContent = `Assignment pending. Lobby unlocks ${_formatCountdownLabel(opensAt)} before this match.${lobbyCode ? ` Lobby ${lobbyCode}.` : ''}`;
       } else {
@@ -4485,7 +4217,7 @@ const HubEngine = (() => {
     el.innerHTML = `
       <div class="flex flex-col items-center justify-center py-16 gap-3 text-center">
         <div class="w-12 h-12 rounded-xl bg-[#f0857b]/10 flex items-center justify-center">
-          <svg class="w-6 h-6 text-[#f0857b]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <svg class="w-6 h-6 text-[color:var(--olc-danger)]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
           </svg>
         </div>
@@ -4567,9 +4299,9 @@ const HubEngine = (() => {
               <span class="text-sm text-white font-medium">${_esc(mapName)}</span>
             </div>
             <div class="flex items-center gap-2">
-              <span class="text-lg font-black ${p1Win ? 'text-[#7fd3a0]' : 'text-[#f0857b]'}">${p1r}</span>
+              <span class="text-lg font-black ${p1Win ? 'text-[color:var(--olc-success)]' : 'text-[color:var(--olc-danger)]'}">${p1r}</span>
               <span class="text-gray-600 text-xs">:</span>
-              <span class="text-lg font-black ${p1Win ? 'text-[#f0857b]' : 'text-[#7fd3a0]'}">${p2r}</span>
+              <span class="text-lg font-black ${p1Win ? 'text-[color:var(--olc-danger)]' : 'text-[color:var(--olc-success)]'}">${p2r}</span>
             </div>
           </div>`;
       });
@@ -4935,10 +4667,10 @@ const HubEngine = (() => {
                   <td class="p-4 text-center">${rankBadge}</td>
                   <td class="p-4"><div class="flex items-center gap-3"><div class="w-9 h-9 rounded-lg bg-[#050508] overflow-hidden${isYou ? ' ring-2 ring-[#E2B761]' : ''}">${avatarInner}</div><div class="flex flex-col"><span class="${nameCls}">${_esc(row?.name || 'TBD')}</span>${youTag}</div></div></td>
                   <td class="p-4 text-center text-gray-300">${row?.matches_played ?? 0}</td>
-                  <td class="p-4 text-center text-[#7fd3a0] font-bold">${row?.won ?? 0}</td>
+                  <td class="p-4 text-center text-[color:var(--olc-success)] font-bold">${row?.won ?? 0}</td>
                   <td class="p-4 text-center text-gray-500">${row?.drawn ?? 0}</td>
-                  <td class="p-4 text-center ${(row?.lost || 0) > 0 ? 'text-[#f0857b] font-bold' : 'text-gray-600'}">${row?.lost ?? 0}</td>
-                  <td class="p-4 text-center ${gd > 0 ? 'text-[#7fd3a0]' : gd < 0 ? 'text-[#f0857b]' : 'text-gray-400'} hidden md:table-cell">${gd > 0 ? '+' : ''}${gd}</td>
+                  <td class="p-4 text-center ${(row?.lost || 0) > 0 ? 'text-[color:var(--olc-danger)] font-bold' : 'text-gray-600'}">${row?.lost ?? 0}</td>
+                  <td class="p-4 text-center ${gd > 0 ? 'text-[color:var(--olc-success)]' : gd < 0 ? 'text-[color:var(--olc-danger)]' : 'text-gray-400'} hidden md:table-cell">${gd > 0 ? '+' : ''}${gd}</td>
                   <td class="p-4 text-right pr-6 ${ptsCls}">${_esc(String(row?.points ?? 0))}</td>
                 </tr>`;
         });
@@ -5434,19 +5166,22 @@ const HubEngine = (() => {
     const hasResults = group.standings.some(row => row.matches_played);
     const isPlayIn = group.stage_role === 'play_in';
     const isPoCg = !isPlayIn && !!(group.playoff_cross_group || _standingsCache?.playoff_cross_group);
-    const isFull = _standingsMode === 'full';
-    const advCount = Number(group.advancement_count || (isPlayIn ? 4 : 2));
+    const { kind = 'sport', diff_label: diffLabel = 'GD', entrant = 'Player', effective_status: status } = _standingsCache || {};
+    const lobbies = kind === 'br';
+    const isFull = _standingsMode === 'full' && !lobbies;
+    const advCount = Number(group.advancement_count ?? (isPlayIn ? 4 : 2));
+    const over = ['completed', 'archived'].includes(status);
     const hint = isPlayIn
       ? (settled ? `Final · Top ${advCount} go through` : `Stage 2 · Top ${advCount} go through`)
-      : (settled ? 'Final' : hasResults ? 'In progress' : 'Not started');
+      : ((advCount ? settled : over) ? 'Final' : hasResults ? 'In progress' : 'Not started');
     const rows = group.standings.map((row, idx) => {
       const pos = idx + 1;
       const zone = isPoCg
         ? (pos === 1 ? 'direct' : (pos <= 3 ? 'play_in' : 'out'))
-        : (pos <= advCount ? 'direct' : (!isPlayIn && pos === advCount + 1 ? 'play_in' : 'out'));
-      const gd = Number(row.goal_difference || 0);
-      const gf = Number(row.goals_for ?? row.points_for ?? 0);
-      const ga = Number(row.goals_against ?? row.points_against ?? 0);
+        : (!advCount ? '' : pos <= advCount ? 'direct' : (!isPlayIn && pos === advCount + 1 ? 'play_in' : 'out'));
+      const gd = Number(row.diff ?? row.goal_difference ?? 0);
+      const gf = Number(row.goals_for || 0);
+      const ga = Number(row.goals_against || 0);
       const fullCols = isFull
         ? `<td>${num0(row.won ?? row.wins)}</td><td>${num0(row.drawn ?? row.draws)}</td><td>${num0(row.lost ?? row.losses)}</td><td class="ol-gfga">${_esc(`${gf}-${ga}`)}</td>`
         : '';
@@ -5459,25 +5194,25 @@ const HubEngine = (() => {
         </div></th>
         <td>${num0(row.matches_played)}</td>
         ${fullCols}
-        <td>${_esc((gd > 0 ? '+' : '') + String(gd))}</td>
+        ${lobbies ? `<td>${num0(row.won)}</td>` : ''}<td>${_esc((gd > 0 && !lobbies ? '+' : '') + String(gd))}</td>
         <td>${_esc(row.points ?? 0)}</td>
       </tr>`;
     }).join('');
-    const badge = isPlayIn ? '<span class="ol-grp-tag">Stage 2</span>' : (isMine ? '<span class="ol-grp-tag">Your group</span>' : '');
+    const badge = isPlayIn ? '<span class="ol-grp-tag">Stage 2</span>' : (isMine && advCount ? '<span class="ol-grp-tag">Your group</span>' : '');
     const legend = isPlayIn
       ? `<span><i class="is-dir"></i>Top ${advCount} go through</span>`
       : (isPoCg
           ? '<span><i class="is-dir"></i>1st: straight to quarter-finals</span><span><i class="is-pi"></i>2nd–3rd: playoff</span>'
-          : `<span><i class="is-dir"></i>Top ${advCount} go through</span><span><i class="is-pi"></i>#${advCount + 1} second chance</span>`);
+          : !advCount ? '' : `<span><i class="is-dir"></i>Top ${advCount} go through</span><span><i class="is-pi"></i>#${advCount + 1} second chance</span>`);
     const headCols = isFull
-      ? '<th scope="col" aria-label="Position">#</th><th scope="col">Player</th><th scope="col" aria-label="Played">P</th><th scope="col">W</th><th scope="col">D</th><th scope="col">L</th><th scope="col" aria-label="Goals for and against">GF-GA</th><th scope="col" aria-label="Goal difference">GD</th><th scope="col">Pts</th>'
-      : '<th scope="col" aria-label="Position">#</th><th scope="col">Player</th><th scope="col" aria-label="Played">P</th><th scope="col" aria-label="Goal difference">GD</th><th scope="col">Pts</th>';
+      ? `<th scope="col" aria-label="Position">#</th><th scope="col">${entrant}</th><th scope="col" aria-label="Played">P</th><th scope="col">W</th><th scope="col">D</th><th scope="col">L</th><th scope="col" aria-label="For and against">${kind === 'sport' ? 'GF-GA' : 'For-Ag.'}</th><th scope="col">${_esc(diffLabel)}</th><th scope="col">Pts</th>`
+      : `<th scope="col" aria-label="Position">#</th><th scope="col">${entrant}</th><th scope="col" aria-label="Played">P</th>${lobbies ? '<th scope="col">Wins</th>' : ''}<th scope="col">${_esc(diffLabel)}</th><th scope="col">Pts</th>`;
     const colGroup = isFull
       ? '<colgroup><col class="ol-rank"><col><col class="ol-stat-xs"><col class="ol-stat-xs"><col class="ol-stat-xs"><col class="ol-stat-xs"><col class="ol-stat-w"><col class="ol-stat"><col class="ol-stat"></colgroup>'
-      : '<colgroup><col class="ol-rank"><col><col class="ol-stat"><col class="ol-stat"><col class="ol-stat"></colgroup>';
+      : `<colgroup><col class="ol-rank"><col>${'<col class="ol-stat">'.repeat(lobbies ? 4 : 3)}</colgroup>`;
     return `<section class="ol-group-table-block" style="--gcol:${_groupAccentColor(group.name, isPlayIn)}"${isPlayIn ? ' data-stage="play_in"' : ''}>
       <header class="ol-grp-head">
-        <span class="ol-grp-crest" aria-hidden="true">${_esc(_groupLetter(group.name, isPlayIn))}</span>
+        ${advCount ? `<span class="ol-grp-crest" aria-hidden="true">${_esc(_groupLetter(group.name, isPlayIn))}</span>` : ''}
         <div class="ol-grp-title-wrap">
           <div class="ol-grp-title-row"><h3>${_esc(group.name)}</h3>${badge}</div>
           <p>${hint}</p>
@@ -5490,7 +5225,7 @@ const HubEngine = (() => {
           <tbody>${rows}</tbody>
         </table>
       </div>
-      <div class="ol-zone-legend">${legend}</div>
+      ${legend ? `<div class="ol-zone-legend">${legend}</div>` : ''}
     </section>`;
   }
 
@@ -5589,7 +5324,7 @@ const HubEngine = (() => {
     // Stage 2 (Second Chance) sits apart from Stage 1; the player's own group comes first.
     else if (Array.isArray(data.groups) && data.groups.length) {
       const full = _standingsMode === 'full';
-      html += `<div class="hx-seg hx-seg--sm" style="--n:2;--i:${full ? 1 : 0}" role="group" aria-label="Table detail">
+      if (data.kind !== 'br') html += `<div class="hx-seg hx-seg--sm" style="--n:2;--i:${full ? 1 : 0}" role="group" aria-label="Table detail">
         <button type="button" class="${full ? '' : 'is-on'}" data-click="HubEngine.setStandingsMode" data-click-args='["short"]'>Simple</button>
         <button type="button" class="${full ? 'is-on' : ''}" data-click="HubEngine.setStandingsMode" data-click-args='["full"]'>Full</button>
       </div>`;
@@ -5703,8 +5438,8 @@ const HubEngine = (() => {
     const lead = Number(match.lobby_window_minutes_before || 0);
     const copy = {
       opponent_pending: ['Opponent not decided yet', 'Waiting for the earlier match in this round to finish. You will be notified when it is set.'],
-      awaiting_schedule: ['Waiting for a kick-off time', 'The organizer has not set a time yet. It will appear here as soon as they do.'],
-      scheduled: [when ? `Kick-off ${when}` : 'Scheduled', lead ? `The match room opens ${lead} minutes before kick-off.` : 'The match room opens shortly before kick-off.'],
+      awaiting_schedule: ['Waiting for a start time', 'The organizer has not set a time yet. It will appear here as soon as they do.'],
+      scheduled: [when ? `Starts ${when}` : 'Scheduled', lead ? `The match room opens ${lead} minutes before the start.` : 'The match room opens shortly before the start.'],
       check_in: ['Check in now', 'Confirm you are ready so the match can start on time.', 'Open match room'],
       enter_room: ['The room is open', `Join ${opponent}, play the match, then report the score in the room.`, 'Enter match room'],
       in_progress: ['Match in progress', 'When it ends, report the final score in the match room.', 'Open match room'],
@@ -5902,8 +5637,9 @@ const HubEngine = (() => {
     _hide('matches-empty');
     const badge = (lobby) => lobby.completed
       ? ['Completed', 'bg-white/5 text-gray-300 border-white/15']
-      : (String(lobby.state).toLowerCase() === 'live' ? ['Live', 'bg-[#7fd3a0]/10 text-[#7fd3a0] border-[#7fd3a0]/30'] : ['Upcoming', 'bg-[#FFB800]/10 text-[#FFB800] border-[#FFB800]/30']);
-    el.innerHTML = lobbies.map((lobby) => {
+      : (String(lobby.state).toLowerCase() === 'live' || lobby.room_code ? [lobby.room_code ? 'Room open' : 'Live', 'bg-[#7fd3a0]/10 text-[color:var(--olc-success)] border-[#7fd3a0]/30'] : ['Upcoming', 'bg-[#FFB800]/10 text-[color:var(--olc-accent-text)] border-[#FFB800]/30']);
+    const kills = (n) => `${n} ${Number(n) === 1 ? 'kill' : 'kills'}`;
+    const card = (lobby) => {
       const [label, cls] = badge(lobby);
       const when = lobby.scheduled_at
         ? _formatDateTime(lobby.scheduled_at, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
@@ -5912,15 +5648,16 @@ const HubEngine = (() => {
       const standings = (lobby.results || []).slice(0, 3).map((r) => `
         <li class="flex items-center justify-between gap-3 py-1.5 ${r.is_mine ? 'text-[color:var(--ol-saffron)] font-bold' : 'text-gray-300'}">
           <span class="flex min-w-0 items-center gap-2"><span class="w-5 text-xs tabular-nums text-gray-500">${r.placement}</span><span class="truncate">${_esc(r.name)}${r.is_mine ? ' (you)' : ''}</span></span>
-          <span class="shrink-0 text-xs tabular-nums text-gray-400">${r.kills} kills</span>
+          <span class="shrink-0 text-xs tabular-nums text-gray-400">${kills(r.kills)}</span>
         </li>`).join('');
       let status;
       if (lobby.completed && mine) {
-        status = `<p class="text-sm text-white"><span class="text-2xl font-black text-[color:var(--ol-saffron)]">#${mine.placement}</span> <span class="ml-1 text-gray-400">${mine.kills} kills</span></p>`;
+        status = `<p class="text-sm text-white"><span class="text-2xl font-black text-[color:var(--ol-saffron)]">#${mine.placement}</span> <span class="ml-1 text-gray-400">${kills(mine.kills)}</span></p>`;
       } else if (lobby.completed) {
         status = '<p class="text-sm text-gray-400">Your squad has no result in this lobby.</p>';
       } else if (lobby.room_code) {
-        status = `<p class="text-sm text-white">Room code <span class="font-black text-[color:var(--ol-saffron)]">${_esc(lobby.room_code)}</span></p>`;
+        const value = (name, text) => `<button type="button" class="hub-room-code" data-room-copy="${_esc(text)}" aria-label="Copy the ${name.toLowerCase()}"><small>${name}</small><strong>${_esc(text)}</strong><i data-lucide="copy" aria-hidden="true"></i></button>`;
+        status = `<div class="hub-room-codes">${value('Room ID', lobby.room_code)}${lobby.room_password ? value('Password', lobby.room_password) : ''}</div>`;
       } else {
         status = '<p class="text-sm text-gray-400">Room details appear here when the organizer opens the lobby. Results are posted after it ends.</p>';
       }
@@ -5933,8 +5670,20 @@ const HubEngine = (() => {
           <div class="mt-3">${status}</div>
           ${standings ? `<ul class="mt-3 divide-y divide-white/5 border-t border-white/5 pt-2 text-sm">${standings}</ul>` : ''}
         </article>`;
-    }).join('');
+    };
+    // Lobbies still to play come first; finished ones go under Played.
+    const next = lobbies.filter((lobby) => !lobby.completed);
+    const played = lobbies.filter((lobby) => lobby.completed);
+    el.innerHTML = next.map(card).join('') || '<div class="hx-empty"><p>Every lobby has been played.</p></div>';
+    const history = document.getElementById('hub-match-history');
+    if (history) history.innerHTML = played.map(card).join('') || '<div class="hx-empty"><p>No finished lobbies yet.</p></div>';
     el.classList.remove('hidden');
+    el.onclick = async (event) => {
+      const code = event.target.closest('[data-room-copy]');
+      if (!code) return;
+      try { await navigator.clipboard.writeText(code.dataset.roomCopy); _showWsToast('Copied.', 'success'); } catch (e) { /* the code stays readable */ }
+    };
+    if (window.lucide) lucide.createIcons();
   }
 
   // ── My matches: season ribbon, one next-up card, then upcoming rows grouped by day ──
@@ -6195,6 +5944,9 @@ const HubEngine = (() => {
     } else if (status === 'live' || status === 'in_progress') {
       title = placement ? 'No lobby to play right now' : 'Nothing to play right now';
       message = `Your next ${placement ? 'lobby' : 'match'} appears here once it is drawn or scheduled. Finished ${noun} are listed below.`;
+    } else if (status === 'completed' || status === 'archived') {
+      title = 'The event is over';
+      message = `The ${noun} you played are listed below.`;
     }
 
     emptyEl.innerHTML = `
@@ -6939,7 +6691,7 @@ const HubEngine = (() => {
     };
 
     titleEl.textContent = 'Propose Reschedule';
-    subtitleEl.textContent = `Send a new kickoff time for Match ${match.match_number || ''}.`;
+    subtitleEl.textContent = `Send a new start time for Match ${match.match_number || ''}.`;
     if (currentWrapEl) currentWrapEl.classList.remove('hidden');
     if (currentValueEl) {
       currentValueEl.textContent = _formatRescheduleDatetimeLabel(match.scheduled_at) || 'Not scheduled';
@@ -7133,7 +6885,7 @@ const HubEngine = (() => {
 
     if (noteLabelEl) noteLabelEl.textContent = 'Optional counter-offer note';
     if (noteHintEl) noteHintEl.textContent = 'Keep this short and actionable (max 500 characters).';
-    if (helperEl) { helperEl.classList.remove('hidden'); } if (helperEl) helperEl.textContent = 'Pick a new kickoff time to send back to your opponent.';
+    if (helperEl) { helperEl.classList.remove('hidden'); } if (helperEl) helperEl.textContent = 'Pick a new start time to send back to your opponent.';
     noteInput.value = '';
     noteInput.placeholder = 'Example: We can play at 9:30 PM instead.';
 
@@ -7511,7 +7263,7 @@ const HubEngine = (() => {
       // Seed badge (top-right of card)
       let seedBadge = '';
       if (p.seed) {
-        seedBadge = `<div class="absolute top-3 right-3 text-xs font-bold px-2 py-0.5 rounded-md border ${p.seed <= 4 ? 'bg-[#FFB800]/10 border-[#FFB800]/30 text-[#FFB800]' : 'bg-white/5 border-white/10 text-gray-500'}">#${p.seed}</div>`;
+        seedBadge = `<div class="absolute top-3 right-3 text-xs font-bold px-2 py-0.5 rounded-md border ${p.seed <= 4 ? 'bg-[#FFB800]/10 border-[#FFB800]/30 text-[color:var(--olc-accent-text)]' : 'bg-white/5 border-white/10 text-gray-500'}">#${p.seed}</div>`;
       }
 
       // P4-C.2 — Team lineup from lineup_snapshot (tournament-specific roster).
@@ -7528,7 +7280,7 @@ const HubEngine = (() => {
         const overflow = starters.length - visible.length + subs.length;
         let names = visible.map(m => {
           const cap = captainName && m.username === captainName;
-          return `<span class="flex items-center gap-0.5">${_esc(m.username)}${cap ? '<span class="text-[#FFB800] text-[8px] ml-0.5">C</span>' : ''}</span>`;
+          return `<span class="flex items-center gap-0.5">${_esc(m.username)}${cap ? '<span class="text-[color:var(--olc-accent-text)] text-[8px] ml-0.5">C</span>' : ''}</span>`;
         }).join('<span class="text-gray-600">·</span>');
         if (overflow > 0) names += `<span class="text-gray-600">+${overflow}</span>`;
 
@@ -7557,7 +7309,7 @@ const HubEngine = (() => {
       const avatarSrc = p.logo_url || p.profile_avatar_url || '';
       const logo = avatarSrc
         ? `<img src="${_esc(avatarSrc)}" class="w-full h-full object-cover" alt="${_esc(p.name)}" loading="lazy" decoding="async" data-fallback="hide">`
-        : `<span class="font-black text-xl">${_esc(p.tag)}</span>`;
+        : `<span class="font-bold text-lg">${_esc(_initials(p.name))}</span>`;
       const logoColorClass = p.is_you ? 'bg-white/10 text-[color:var(--ol-saffron)]' : 'bg-white/5 text-gray-400';
 
       // Wrap in link if detail_url exists
@@ -8409,7 +8161,7 @@ const HubEngine = (() => {
       if (list) {
         list.innerHTML = `
           <div class="text-center py-8">
-            <i data-lucide="triangle-alert" class="w-8 h-8 text-[#FFB800] mx-auto mb-2"></i>
+            <i data-lucide="triangle-alert" class="w-8 h-8 text-[color:var(--olc-accent-text)] mx-auto mb-2"></i>
             <p class="text-xs text-gray-400">Could not load ticket history</p>
             <p class="text-xs text-gray-600 mt-1">New submissions will still be sent successfully.</p>
           </div>`;
@@ -8438,9 +8190,9 @@ const HubEngine = (() => {
     }
 
     const statusClassMap = {
-      open: 'bg-[#FFB800]/12 border-[#FFB800]/20 text-[#FFB800]',
+      open: 'bg-[#FFB800]/12 border-[#FFB800]/20 text-[color:var(--olc-accent-text)]',
       in_review: 'bg-white/10 border-white/15 text-[color:var(--ol-saffron)]',
-      resolved: 'bg-[#7fd3a0]/12 border-[#7fd3a0]/20 text-[#7fd3a0]',
+      resolved: 'bg-[#7fd3a0]/12 border-[#7fd3a0]/20 text-[color:var(--olc-success)]',
       closed: 'bg-white/10 border-white/15 text-gray-300',
     };
 
@@ -8453,7 +8205,7 @@ const HubEngine = (() => {
             <span class="text-xs text-gray-600">${_esc(ticket.time_ago || '')}</span>
           </div>
           <p class="text-sm font-bold text-white">${_esc(ticket.subject || '')}</p>
-          ${ticket.match_ref ? `<p class="text-xs text-[#FFB800] mt-1">Match: ${_esc(ticket.match_ref)}</p>` : ''}
+          ${ticket.match_ref ? `<p class="text-xs text-[color:var(--olc-accent-text)] mt-1">Match: ${_esc(ticket.match_ref)}</p>` : ''}
           <p class="text-xs text-gray-400 mt-2 leading-relaxed">${_esc(ticket.message || '')}</p>
           <div class="mt-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-xs font-bold ${badgeClass}">${_esc(ticket.status_display || 'Open')}</div>
         </div>`;
@@ -8647,9 +8399,6 @@ const HubEngine = (() => {
     bracketFit,
     bracketReset,
     // Module 5: Bounty Board
-    openPrizeModal,
-    closePrizeModal,
-    submitPrizeClaim,
     // Module 9: Participants
     filterParticipants,
     loadMoreParticipants,

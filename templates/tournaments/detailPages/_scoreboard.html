@@ -1,12 +1,12 @@
 {% load tournament_filters %}{% with d=m.dx %}
-<a class="dx-sb k-{{ dx.kind }}" href="{{ d.href|default:'#' }}" aria-label="Open the Match Center for {{ m.team1_name|default:'TBD' }} vs {{ m.team2_name|default:'TBD' }}">
+<a class="dx-sb k-{{ dx.kind }}" href="{{ d.href|default:'#' }}" aria-label="Open the Match Center for {% if dx.kind == 'br' %}{{ d.stage }}{% else %}{{ m.team1_name|default:'TBD' }} vs {{ m.team2_name|default:'TBD' }}{% endif %}">
   <span class="dx-sb__bg" aria-hidden="true"></span>
   {% if dx.kind == 'br' %}
   <div class="dx-sb__lobby">
     <span class="dx-plate" style="--s:48px;--h:{{ d.ts|stringformat:'s'|slice:'-3:' }}" aria-hidden="true"><i>{{ d.map|default:'L'|slice:':1' }}</i></span>
     <div><b>{{ d.map|default:d.stage }}</b><span>{% if d.map %}{{ d.stage }} · {% endif %}{{ d.time }}</span></div>
   </div>
-  <div class="dx-sb__squads">{% if not d.tbd1 %}<span>{% dx_av m.team1_name m.team1_logo_url 28 %}{{ m.team1_name }}</span>{% endif %}{% if not d.tbd2 %}<span>{% dx_av m.team2_name m.team2_logo_url 28 %}{{ m.team2_name }}</span>{% endif %}</div>
+  <div class="dx-sb__squads">{% for t in m.lobby_top %}<span>{% dx_av t.name t.image 28 %}{{ t.name }}</span>{% endfor %}</div>
   <div class="dx-sb__meta"><span class="dx-sb__clk t-{{ d.tone }}">{% if d.tone == 'live' %}<span class="dx-dot is-pulse t-live" aria-hidden="true"></span>Live now{% elif d.tone == 'done' %}Finished{% else %}{{ dx.terms.start }} {{ d.time }}{% endif %}</span></div>
   {% else %}
   <div class="dx-sb__row">

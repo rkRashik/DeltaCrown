@@ -17,7 +17,6 @@
   let clock = null;
 
   function render(data) {
-    const first = !config;
     const counts = data.summary || {};
     players = data.participants || [];
     config = data.config || {};
@@ -37,8 +36,7 @@
       : `${config.was_opened && waiting ? '<button type="button" class="tc-btn is-danger" data-click="TOC.checkin.autoDQ">Remove no-shows</button>' : ''}
          <button type="button" class="tc-btn tc-btn-primary" data-click="TOC.checkin.openCheckin">Open check-in</button>`;
 
-    // Keep what the organizer is typing when the screen refreshes itself.
-    if (first || !$('checkin-rules').contains(document.activeElement)) fillRules();
+    if (!$('checkin-rules').hasAttribute('data-editing')) fillRules();
     renderRounds(data.round_checkin || []);
     renderPlayers();
     TOC.icons();
@@ -117,17 +115,17 @@
   }
 
   async function saveConfig() {
-    const button = $('checkin-save');
-    button.setAttribute('aria-busy', 'true');
-    const result = await run(api.post('checkin/config/', {
+    const result = await act(api.post('checkin/config/', {
       checkin_required: $('checkin-required').checked,
       per_round: $('checkin-per-round').checked,
       auto_dq: $('checkin-auto-dq').checked,
       window_minutes: Number($('checkin-window').value) || 15,
       check_in_closes_minutes_before: Number($('checkin-closes').value) || 0,
     }), 'Check-in rules saved.');
-    button.removeAttribute('aria-busy');
-    if (result) document.dispatchEvent(new CustomEvent('toc:checkin-config-updated', { detail: result.config }));
+    if (!result) return;
+    TOC.lock($('checkin-rules'));
+    await refresh();
+    document.dispatchEvent(new CustomEvent('toc:checkin-config-updated', { detail: result.config }));
   }
 
   $('checkin-find').addEventListener('input', renderPlayers);

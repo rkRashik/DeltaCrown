@@ -12,8 +12,6 @@ from __future__ import annotations
 from decimal import Decimal
 from typing import Any, Dict, Iterable, List, Optional
 
-from django.db import IntegrityError
-
 from apps.tournaments.models import (
     Certificate,
     PrizeClaim,
@@ -24,6 +22,7 @@ from apps.tournaments.models import (
     Tournament,
     TournamentResult,
 )
+from apps.tournaments.services import prize_delivery
 from apps.tournaments.services.completion_truth import (
     get_tournament_completion_payload,
     is_tournament_effectively_completed,
@@ -37,13 +36,7 @@ from apps.tournaments.services.staff_permission_checker import StaffPermissionCh
 class TournamentRewardsReadModel:
     """Build surface-specific results/rewards payloads for one tournament."""
 
-    NO_BRONZE_REASON = 'No Third Place Match configured, 3rd place cannot be assigned.'
-
-    RANK_TO_TRANSACTION_PLACEMENT = {
-        1: PrizeTransaction.Placement.FIRST,
-        2: PrizeTransaction.Placement.SECOND,
-        3: PrizeTransaction.Placement.THIRD,
-    }
+    NO_BRONZE_REASON = 'No third-place match was played. The organizer decides this place.'
 
     RANK_TO_CERTIFICATE_TYPE = {
         1: Certificate.WINNER,
@@ -78,13 +71,14 @@ class TournamentRewardsReadModel:
         payload['surface'] = 'hub'
         payload['viewer'] = cls._viewer_payload(registration)
         payload['your_result'] = cls._your_result(ctx, registration)
-        payload['your_prizes'] = cls._your_prizes(ctx, registration)
+        payload['your_prizes'] = cls._your_prizes(ctx, registration, user)
+        if any(prize['can_fill_in'] for prize in payload['your_prizes']):
+            payload['saved_numbers'] = prize_delivery.saved_numbers(user)
         payload['certificate'] = cls._certificate_payload(
             ctx['certificates_by_participant'].get(registration.id)
             if registration else None,
             include_private=False,
         )
-        payload['claim_actions_locked'] = False
 
         # Legacy HubEngine compatibility keys.
         payload['prize_pool'] = {
@@ -103,7 +97,7 @@ class TournamentRewardsReadModel:
         ctx = cls._build_context(tournament, ensure_transactions=True)
         public_preview = cls._public_from_context(ctx)
         permissions = cls._toc_permissions(tournament, user)
-        operations = cls._toc_operations(ctx, permissions)
+        operations = cls._toc_operations(ctx, permissions, user)
         return {
             'surface': 'toc',
             'config': ctx['config'],
@@ -199,11 +193,7 @@ class TournamentRewardsReadModel:
         )
 
         if ensure_transactions and effectively_completed:
-            cls._ensure_prize_transactions(
-                tournament,
-                standings_by_rank,
-                tier_by_rank,
-            )
+            prize_delivery.sync(tournament, cfg, standings)
 
         transactions = list(
             PrizeTransaction.objects.filter(tournament=tournament)
@@ -270,61 +260,6 @@ class TournamentRewardsReadModel:
             ctx['special_awards_toc'] or ctx['derived_achievements_toc']
         )
         return ctx
-
-    @classmethod
-    def _ensure_prize_transactions(
-        cls,
-        tournament: Tournament,
-        standings_by_rank: Dict[int, Dict[str, Any]],
-        tier_by_rank: Dict[int, Dict[str, Any]],
-    ) -> None:
-        """Create missing manual prize transactions for completed winners.
-
-        This is intentionally idempotent and only creates the audit record that
-        lets the winner submit a claim. It does not execute an automated payout.
-        """
-        for rank, placement in cls.RANK_TO_TRANSACTION_PLACEMENT.items():
-            standing = standings_by_rank.get(rank) or {}
-            registration_id = cls._int(standing.get('registration_id'))
-            if not registration_id:
-                continue
-            tier = tier_by_rank.get(rank) or {}
-            fiat = cls._int(tier.get('fiat'))
-            coins = cls._int(tier.get('coins'))
-            if not (fiat or coins):
-                continue
-            amount = Decimal(str(coins or fiat or 0))
-            notes = (
-                'Manual payout required. Created from Results & Rewards read model. '
-                f'Configured reward: fiat={fiat}, coins={coins}.'
-            )
-            try:
-                tx, created = PrizeTransaction.objects.get_or_create(
-                    tournament=tournament,
-                    participant_id=registration_id,
-                    placement=placement,
-                    defaults={
-                        'amount': amount,
-                        'status': PrizeTransaction.Status.PENDING,
-                        'notes': notes,
-                    },
-                )
-            except IntegrityError:
-                tx = PrizeTransaction.objects.filter(
-                    tournament=tournament,
-                    participant_id=registration_id,
-                    placement=placement,
-                ).first()
-                created = False
-            if not tx or created:
-                continue
-            if tx.status == PrizeTransaction.Status.PENDING and (
-                tx.amount != amount or 'Manual payout required' not in (tx.notes or '')
-            ):
-                tx.amount = amount
-                if 'Manual payout required' not in (tx.notes or ''):
-                    tx.notes = f'{tx.notes}\n{notes}'.strip() if tx.notes else notes
-                tx.save(update_fields=['amount', 'notes', 'updated_at'])
 
     @classmethod
     def _placement_rows(cls, ctx: Dict[str, Any]) -> List[Dict[str, Any]]:
@@ -487,10 +422,6 @@ class TournamentRewardsReadModel:
                     registration,
                     row.get('rank'),
                 )
-                out['claimable'] = bool(transaction and not claim and transaction.status in (
-                    PrizeTransaction.Status.PENDING,
-                    PrizeTransaction.Status.COMPLETED,
-                ))
                 return out
         return None
 
@@ -499,39 +430,29 @@ class TournamentRewardsReadModel:
         cls,
         ctx: Dict[str, Any],
         registration: Optional[Registration],
+        user=None,
     ) -> List[Dict[str, Any]]:
         if not registration:
             return []
-        transactions = ctx['transactions_by_participant'].get(registration.id) or []
+        rows = [pt for pt in ctx['transactions_by_participant'].get(registration.id) or []
+                if pt.status != PrizeTransaction.Status.FAILED]
+        may_act = bool(rows and user and prize_delivery.can_receive(user, registration))
         prizes = []
-        for pt in transactions:
+        for pt in rows:
             claim = getattr(pt, 'claim', None)
+            state = prize_delivery.state(pt)
+            payout = (claim.claim_details or {}).get('payout', {}) if claim else {}
             prizes.append({
-                'id': pt.id,
-                'placement': pt.placement,
-                'placement_display': pt.get_placement_display(),
-                'amount': str(pt.amount),
-                'status': pt.status,
-                'claimed': claim is not None,
-                'claimable': bool(not claim and pt.status in (
-                    PrizeTransaction.Status.PENDING,
-                    PrizeTransaction.Status.COMPLETED,
-                )),
+                **state,
+                'title': prize_delivery.prize_title(ctx['tournament'], pt.placement),
+                'currency': ctx['currency'],
+                'can_fill_in': may_act and state['hand_state'] in ('waiting', 'ready', 'asked_again'),
+                'can_confirm': may_act and state['hand_state'] == 'sent' and bool(claim) and not state['received_at'],
+                'send_to': claim.payout_destination if claim and may_act else '',
+                'details': {**payout, 'courier': claim.claim_details.get('courier', {})} if may_act and payout else {},
                 'claim_status': claim.status if claim else None,
-                'claim': cls._claim_payload(claim, include_private=False),
-                'payout': cls._payout_payload(pt, claim, include_private=False),
-                'claim_payout_method': claim.payout_method if claim else None,
-                'paid_at': claim.paid_at.isoformat() if claim and claim.paid_at else None,
-                'certificate': cls._certificate_payload(
-                    ctx['certificates_by_participant'].get(registration.id),
-                    include_private=False,
-                ),
             })
-
-        if prizes:
-            return prizes
-
-        return []
+        return prizes
 
     # ------------------------------------------------------------------
     # TOC
@@ -542,8 +463,29 @@ class TournamentRewardsReadModel:
         cls,
         ctx: Dict[str, Any],
         permissions: Dict[str, bool],
+        user=None,
     ) -> Dict[str, Any]:
         private = bool(permissions.get('can_manage_payouts'))  # payout numbers and addresses
+        rows = {}
+        for tx in ctx['transactions']:
+            if tx.status != PrizeTransaction.Status.FAILED:
+                rows.setdefault(tx.placement, []).append(tx)
+        people = prize_delivery.receivers([tx.participant for txs in rows.values() for tx in txs])
+
+        def delivery(placement, participant_id):
+            """How far this prize is. After a corrected result it can belong to someone else."""
+            txs = rows.get(placement, [])
+            tx = next((t for t in txs if t.participant_id == participant_id), None) or next(iter(txs), None)
+            if not tx:
+                return None
+            person = people.get(tx.participant_id)
+            return {
+                **prize_delivery.state(tx),
+                'to': person.username if person else '',
+                'other_winner': cls._registration_label(tx.participant) if tx.participant_id != participant_id else '',
+                'claim': cls._claim_payload(getattr(tx, 'claim', None), include_private=private),
+            }
+
         placements = []
         for row in ctx['standings_rows']:
             participant_id = row.get('registration_id')
@@ -560,19 +502,7 @@ class TournamentRewardsReadModel:
                 'enabled': False,
                 'label': 'Messaging integration pending',
             }
-            claim_status = getattr(claim, 'status', '') if claim else ''
-            claim_is_open = claim_status in {
-                PrizeClaim.STATUS_PENDING,
-                PrizeClaim.STATUS_PROCESSING,
-            }
-            merged['actions'] = {
-                'can_review_claim': bool(
-                    claim and permissions.get('can_manage_payouts') and claim_is_open
-                ),
-                'can_mark_paid': bool(
-                    claim and permissions.get('can_manage_payouts') and claim_is_open
-                ),
-            }
+            merged['delivery'] = delivery(_ordinal(cls._int(row.get('rank'))), participant_id)
             placements.append(merged)
 
         for row in ctx['placements']:
@@ -604,21 +534,19 @@ class TournamentRewardsReadModel:
                     'enabled': False,
                     'label': 'Placement unresolved',
                 },
-                'actions': {
-                    'can_review_claim': False,
-                    'can_mark_paid': False,
-                },
             })
 
-        claim_queue = [
-            item for item in placements
-            if item.get('claim') and item['claim'].get('status') != PrizeClaim.STATUS_PAID
-        ]
+        suggested = {}
+        if ctx['effectively_completed'] and permissions.get('can_edit_prizes'):
+            suggested = prize_delivery.suggested_winners(ctx['tournament'], ctx['config']['special_awards'])
+        for award in ctx['special_awards_toc']:
+            award['delivery'] = delivery(f"award:{award['id']}", award.get('recipient_id'))
+            award['suggested'] = suggested.get(award['id'])
 
         return {
             'status': ctx['result_status'],
             'placements': placements,
-            'claim_queue': claim_queue,
+            'fund': prize_delivery.fund_summary(ctx['tournament'], user, ctx['transactions']) if private else None,
             'special_awards': ctx['special_awards_toc'],
             'achievements': ctx['achievement_cards_toc'],
             'derived_achievements': ctx['derived_achievements_toc'],
@@ -1343,13 +1271,7 @@ class TournamentRewardsReadModel:
     ) -> Optional[PrizeTransaction]:
         if not participant_id:
             return None
-        placement = cls.RANK_TO_TRANSACTION_PLACEMENT.get(cls._int(rank))
-        if placement:
-            tx = ctx['transactions_by_participant_placement'].get((participant_id, placement))
-            if tx:
-                return tx
-        participant_txs = ctx['transactions_by_participant'].get(participant_id) or []
-        return participant_txs[0] if participant_txs else None
+        return ctx['transactions_by_participant_placement'].get((participant_id, _ordinal(cls._int(rank))))
 
     @staticmethod
     def _registration_label(registration: Optional[Registration]) -> str:

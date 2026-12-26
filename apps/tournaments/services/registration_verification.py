@@ -23,6 +23,7 @@ from typing import Any
 from django.db.models import Q
 
 from apps.tournaments.models import Registration
+from apps.tournaments.services.lineup_limits import lineup_limits
 
 try:
     from apps.user_profile.models import GameProfile as _GameProfile
@@ -74,6 +75,7 @@ class RegistrationVerificationService:
         game_id_map = defaultdict(list)  # game_id -> [(reg_id, display_name)]
         user_team_map = defaultdict(list)  # user_id -> [(reg_id, team_id)]
 
+        limits = lineup_limits(tournament)
         for reg in registrations:
             reg_flags = []
             snapshot = reg.lineup_snapshot or []
@@ -145,14 +147,8 @@ class RegistrationVerificationService:
                 ))
 
             # Roster size check
-            try:
-                from apps.games.services.game_service import GameService
-                rl = GameService.get_roster_limits(tournament.game)
-                min_size = rl.get('min_team_size', 1)
-                max_size = rl.get('max_roster_size', 20)
-            except Exception:
-                min_size = 1
-                max_size = 20
+            min_size = limits['min_team_size']
+            max_size = limits['max_roster_size']
 
             total = starters + subs
             if starters < min_size:
@@ -182,10 +178,7 @@ class RegistrationVerificationService:
                 ))
 
             # Substitute count cap
-            try:
-                max_subs = rl.get('max_substitutes', 5)
-            except NameError:
-                max_subs = 5
+            max_subs = limits['max_substitutes']
             if subs > max_subs:
                 reg_flags.append(cls._flag(
                     reg.id, cls.SEVERITY_WARNING, 'too_many_subs',

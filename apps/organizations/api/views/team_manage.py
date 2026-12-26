@@ -65,6 +65,7 @@ def api_login_required(view_func):
         )
     return _wrapped
 
+from apps.common.background import run_task
 from apps.games.models import Game
 from apps.organizations.models import Team, TeamCompetitiveSettings, TeamMembership, TeamMembershipEvent, TeamInvite
 from apps.organizations.services.roster_capacity import roster_full_message, roster_locked_message
@@ -2464,7 +2465,7 @@ def discord_config_save(request, slug):
     # Fire async validation of bot presence
     if guild_id:
         from apps.organizations.tasks.discord_sync import validate_discord_bot_presence
-        validate_discord_bot_presence.delay(team.pk)
+        run_task(validate_discord_bot_presence, team.pk)
 
     return JsonResponse({
         'success': True,
@@ -2598,7 +2599,7 @@ def discord_chat_send(request, slug):
     # Dispatch to Discord asynchronously (webhook OR bot â€” task decides)
     if team.discord_webhook_url or (team.discord_bot_active and team.discord_chat_channel_id):
         from apps.organizations.tasks.discord_sync import send_discord_chat_message
-        send_discord_chat_message.delay(team.pk, msg.pk)
+        run_task(send_discord_chat_message, team.pk, msg.pk)
 
     # Resolve avatar + display_name for the sender
     avatar_url = None

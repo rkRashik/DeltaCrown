@@ -862,6 +862,7 @@
     const can = (capability) => (window.TOC_USER_CAPABILITIES || []).some((item) => item === 'full_access' || item === capability);
 
     window.TOC = {
+        ...window.TOC,  // lock() from toc-workspace.js
         config: CFG,
         can,
         slug: CFG.tournamentSlug || '',

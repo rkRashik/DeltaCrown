@@ -17,7 +17,7 @@
             <div id="settings-loading" class="tc-card"><div class="tc-skel"><i></i><i></i><i></i></div></div>
 
             <div data-panel="general" class="tc-stack" hidden>
-                <form class="tc-card tc-form" data-settings data-submit-action="TOC.settings.save">
+                <form class="tc-card tc-form" data-settings data-lock data-submit-action="TOC.settings.save">
                     <h2>Name and description</h2>
                     <div class="tc-field"><label for="set-name">Event name</label><input id="set-name" name="name" class="tc-input" maxlength="255" required></div>
                     <div class="tc-field"><span>Description</span>
@@ -33,7 +33,7 @@
                     <div><h2>Pictures</h2><p class="tc-hint">JPG, PNG or WebP. A picture is saved as soon as you choose it.</p></div>
                     <div id="settings-pictures" class="tc-pictures"></div>
                 </section>
-                <form class="tc-card tc-form" data-settings data-submit-action="TOC.settings.save">
+                <form class="tc-card tc-form" data-settings data-lock data-submit-action="TOC.settings.save">
                     <div><h2>Video links</h2><p class="tc-hint">Shown on the event page and in the player hub.</p></div>
                     <div class="tc-field"><label for="set-promo">Trailer</label><input id="set-promo" name="promo_video_url" type="url" class="tc-input" placeholder="https://"></div>
                     <div class="tc-form-row">
@@ -44,7 +44,7 @@
                 </form>
             </div>
 
-            <form data-panel="dates" class="tc-card tc-form" data-settings data-submit-action="TOC.settings.save" hidden>
+            <form data-panel="dates" class="tc-card tc-form" data-settings data-lock data-submit-action="TOC.settings.save" hidden>
                 <h2>Dates</h2>
                 <div class="tc-field"><label for="set-zone">Time zone of the event</label><select id="set-zone" name="timezone_name" class="tc-input">
                     <option value="Asia/Dhaka">Bangladesh (Dhaka)</option><option value="Asia/Kolkata">India</option><option value="Asia/Singapore">Singapore</option><option value="Asia/Tokyo">Japan</option><option value="Asia/Seoul">South Korea</option><option value="Asia/Dubai">Dubai</option><option value="Europe/London">London</option><option value="Europe/Berlin">Central Europe</option><option value="America/New_York">New York</option><option value="America/Chicago">Chicago</option><option value="America/Los_Angeles">Los Angeles</option><option value="America/Sao_Paulo">São Paulo</option><option value="UTC">UTC</option></select>
@@ -70,7 +70,7 @@
                 <div class="tc-form-foot"><button type="submit" class="tc-btn tc-btn-primary">Save</button><span data-state class="tc-hint" aria-live="polite"></span></div>
             </form>
 
-            <form data-panel="entry" class="tc-card tc-form" data-settings data-submit-action="TOC.settings.save" hidden>
+            <form data-panel="entry" class="tc-card tc-form" data-settings data-lock data-submit-action="TOC.settings.save" hidden>
                 <h2>Format and size</h2>
                 <div class="tc-form-row">
                     <div class="tc-field"><label for="set-format">Format</label><select id="set-format" name="format" class="tc-input"><option value="single_elimination">Single elimination</option><option value="double_elimination">Double elimination</option><option value="group_playoff">Groups, then knockout</option><option value="round_robin">Round robin (league)</option><option value="swiss">Swiss</option><option value="battle_royale">Battle royale lobbies</option></select><p id="settings-format-lock" class="tc-hint" hidden>The matches are already made. Start the bracket again to change the format.</p></div>
@@ -93,7 +93,7 @@
             </form>
 
             <div data-panel="fee" class="tc-stack" hidden>
-                <form class="tc-card tc-form" data-settings data-submit-action="TOC.settings.save">
+                <form class="tc-card tc-form" data-settings data-lock data-submit-action="TOC.settings.save">
                     <h2>Price</h2>
                     <label class="tc-option"><span><strong>Players pay to join</strong><small>Turn off for a free event</small></span><input type="checkbox" name="has_entry_fee" class="toc-switch" role="switch"></label>
                     <div data-when="has_entry_fee=on" class="tc-form">
@@ -114,16 +114,16 @@
                     <div class="tc-panel__head"><h2>Where players send the money</h2><button type="button" id="settings-add-method" class="tc-btn is-sm" data-click="TOC.settings.editMethod"><i data-lucide="plus" aria-hidden="true"></i>Add</button></div>
                     <div id="settings-methods" class="tc-rows tc-panel__list"></div>
                 </section>
-                <form id="settings-pay-note" class="tc-card tc-form" data-submit-action="TOC.settings.saveNote">
+                <form id="settings-pay-note" class="tc-card tc-form" data-lock data-submit-action="TOC.settings.saveNote">
                     <div class="tc-field"><label for="set-note">Message while you check a payment</label><textarea id="set-note" name="note" class="tc-input" rows="2" maxlength="1000" placeholder="We check payments every evening before 10 PM."></textarea><p class="tc-hint">Players see it after they send their payment.</p></div>
                     <div class="tc-form-foot"><button type="submit" class="tc-btn">Save message</button></div>
                 </form>
             </div>
 
             <div data-panel="play" class="tc-stack" hidden>
-                <form id="settings-play" class="tc-card tc-form" data-settings data-submit-action="TOC.settings.save">
+                <form id="settings-play" class="tc-card tc-form" data-settings data-lock data-submit-action="TOC.settings.save">
                     <h2>Matches</h2>
-                    <div class="tc-field"><label for="set-length">Usual match length</label><select id="set-length" name="default_match_format" class="tc-input is-auto"><option value="bo1">One game</option><option value="bo3">Best of 3</option><option value="bo5">Best of 5</option><option value="bo7">Best of 7</option></select><p class="tc-hint">Shown in the match room. You can choose another length for one match in Matches.</p></div>
+                    <div class="tc-field"><label for="set-length">Usual match length</label><select id="set-length" name="default_match_format" class="tc-input is-auto"><option value="bo1">One game</option><option value="bo3">Best of 3</option><option value="bo5">Best of 5</option><option value="bo7">Best of 7</option></select><p class="tc-hint">Used when matches are made. You can choose another length for one match in Matches.</p></div>
                     <div id="settings-points" class="tc-form">
                         <div><h2>Points in the table</h2><p class="tc-hint">Used in groups and leagues. Tables are counted again as soon as you save.</p></div>
                         <div class="tc-form-row is-three">
@@ -145,7 +145,7 @@
             </div>
 
             <div data-panel="contact" class="tc-stack" hidden>
-                <form class="tc-card tc-form" data-settings data-submit-action="TOC.settings.save">
+                <form class="tc-card tc-form" data-settings data-lock data-submit-action="TOC.settings.save">
                     <div><h2>Help for players</h2><p class="tc-hint">Shown in the player hub.</p></div>
                     <div class="tc-form-row">
                         <div class="tc-field"><label for="set-email">Email</label><input id="set-email" name="contact_email" type="email" class="tc-input"></div>
@@ -164,7 +164,7 @@
                     </div>
                     <div class="tc-form-foot"><button type="submit" class="tc-btn tc-btn-primary">Save</button><span data-state class="tc-hint" aria-live="polite"></span></div>
                 </form>
-                <form class="tc-card tc-form" data-settings data-submit-action="TOC.settings.save">
+                <form class="tc-card tc-form" data-settings data-lock data-submit-action="TOC.settings.save">
                     <div><h2>Post updates to Discord</h2><p class="tc-hint">Results and news go to one channel by themselves. In Discord, open the channel settings, then Integrations, then Webhooks, and copy the link.</p></div>
                     <div class="tc-field"><label for="set-hook">Channel webhook link</label><input id="set-hook" name="discord_webhook_url" type="url" class="tc-input" placeholder="https://discord.com/api/webhooks/" autocomplete="off"></div>
                     <div class="tc-form-foot"><button type="submit" class="tc-btn tc-btn-primary">Save</button><button type="button" class="tc-btn" data-click="TOC.settings.testDiscord">Send a test message</button><span data-state class="tc-hint" aria-live="polite"></span></div>
@@ -180,7 +180,7 @@
             </div>
 
             <div data-panel="more" class="tc-stack" hidden>
-                <form class="tc-card tc-form" data-settings data-submit-action="TOC.settings.save">
+                <form class="tc-card tc-form" data-settings data-lock data-submit-action="TOC.settings.save">
                     <div class="tc-field"><label for="set-meta">Text in search results and shared links</label><textarea id="set-meta" name="meta_description" class="tc-input" rows="2" maxlength="300"></textarea><p class="tc-hint">One or two sentences. Leave it empty to use your description.</p></div>
                     <div class="tc-form-foot"><button type="submit" class="tc-btn tc-btn-primary">Save</button><span data-state class="tc-hint" aria-live="polite"></span></div>
                 </form>

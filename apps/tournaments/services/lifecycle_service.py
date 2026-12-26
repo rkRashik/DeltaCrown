@@ -230,6 +230,9 @@ def _on_enter_registration_open(t: Tournament) -> None:
 
 
 def _on_enter_registration_closed(t: Tournament) -> None:
+    if t.registration_end and t.registration_end > timezone.now():
+        t.registration_end = timezone.now()  # closed early: with the old date auto_advance would open sign-up again
+        t.save(update_fields=['registration_end'])
     try:
         from apps.tournaments.api.toc.notifications_service import TOCNotificationsService
         TOCNotificationsService.fire_auto_event(t, "registrations_closed")
@@ -393,6 +396,11 @@ class TournamentLifecycleService:
         # Lookup transition
         key = (from_status, to_status)
         tr = _TRANSITION_MAP.get(key)
+        if tr is None and force and to_status == Tournament.COMPLETED and from_status in (
+                Tournament.REGISTRATION_OPEN, Tournament.REGISTRATION_CLOSED):
+            # Played and published before its start time, so it never went live.
+            tr = Transition(from_status, to_status, on_enter=_on_enter_completed)
+            tournament._skip_status_validation = True  # the model only knows the normal path
         if tr is None:
             raise ValidationError(
                 f"Invalid transition: '{from_status}' → '{to_status}'. "

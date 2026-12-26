@@ -11,6 +11,8 @@ import logging
 from django.db.models.signals import post_save, pre_save
 from django.dispatch import receiver
 
+from apps.common.background import run_task
+
 logger = logging.getLogger(__name__)
 
 
@@ -49,7 +51,8 @@ def sync_membership_role_to_discord(sender, instance, created, **kwargs):
 
     try:
         from apps.organizations.tasks.discord_sync import sync_discord_role
-        sync_discord_role.delay(
+        run_task(
+            sync_discord_role,
             team.pk,
             instance.user_id,
             new_role,
@@ -78,7 +81,7 @@ def sync_announcement_to_discord(sender, instance, created, **kwargs):
 
     try:
         from apps.organizations.tasks.discord_sync import send_discord_announcement
-        send_discord_announcement.delay(team.pk, instance.pk)
+        run_task(send_discord_announcement, team.pk, instance.pk)
         logger.info(
             'Dispatched Discord announcement sync for team=%s announcement=%s',
             team.pk, instance.pk,

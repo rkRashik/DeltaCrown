@@ -137,7 +137,7 @@ def _load_notifications(user) -> dict:
                     requester_name = getattr(req.requester, 'display_name', '') or req.requester.user.username
                     follow_request_meta[req.id] = {
                         'actor_name': requester_name,
-                        'actor_avatar': _img_url(req.requester, 'avatar') or _avatar_fallback(requester_name, '0f3460'),
+                        'actor_avatar': _img_url(req.requester, 'avatar') or _avatar_fallback(requester_name),
                         'is_pending': req.status == FollowRequest.STATUS_PENDING,
                     }
 

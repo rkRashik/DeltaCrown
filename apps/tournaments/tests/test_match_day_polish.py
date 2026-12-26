@@ -41,11 +41,11 @@ def test_rule_steps_run_in_time_order_and_checkin_is_optional():
         check_in_minutes_before = 15
 
     keys, steps = detail_page._rule_keys(T(), [{'best_of': 1}], 'vs')
-    assert [s['title'] for s in steps] == ['Room opens', 'Check in', 'Kick-off', 'Late limit']
+    assert [s['title'] for s in steps] == ['Room opens', 'Check in', 'Start', 'Late limit']
     assert [k['value'] for k in keys if not k['when']] == ['Best of 1']
 
     class N:
         enable_check_in = False
 
     _, steps = detail_page._rule_keys(N(), [{'best_of': 3}], 'vs')
-    assert [s['title'] for s in steps] == ['Room opens', 'Kick-off', 'Late limit']
+    assert [s['title'] for s in steps] == ['Room opens', 'Start', 'Late limit']

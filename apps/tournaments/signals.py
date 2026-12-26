@@ -32,6 +32,7 @@ from django.db.models.signals import post_save, pre_save
 from django.dispatch import receiver
 from django.conf import settings
 
+from apps.common.background import run_task
 from apps.common.signals import make_status_tracker
 from apps.tournaments.models import PaymentVerification, Match, Tournament, FormResponse
 from apps.notifications.services import notify
@@ -267,32 +268,9 @@ def handle_match_state_change(sender, instance, created, **kwargs):
             f"old_state={old_state}, new_state={new_state}"
         )
 
-        # Resolve actual user recipients from participant IDs.
-        # For solo tournaments participant IDs are user IDs directly.
-        # For team tournaments we look up the registered user for each team.
         try:
-            from django.contrib.auth import get_user_model
-            from apps.tournaments.models import Registration as _Reg
-
-            User = get_user_model()
-            p_ids = [
-                pid for pid in [instance.participant1_id, instance.participant2_id]
-                if pid is not None
-            ]
-
-            if tournament.participation_type == Tournament.SOLO:
-                # Participant IDs == user IDs
-                recipients = list(User.objects.filter(id__in=p_ids, is_active=True))
-            else:
-                # Team tournament: resolve via confirmed/active registrations
-                user_ids = list(
-                    _Reg.objects.filter(
-                        tournament=tournament,
-                        team_id__in=p_ids,
-                        is_deleted=False,
-                    ).values_list('user_id', flat=True)
-                )
-                recipients = list(User.objects.filter(id__in=user_ids, is_active=True))
+            from apps.tournaments.services.notification_service import TournamentNotificationService
+            recipients = TournamentNotificationService.match_players(instance)
         except Exception as _exc:
             logger.warning(f"Could not resolve match recipients: {_exc}")
             recipients = []
@@ -493,13 +471,6 @@ def handle_tournament_status_change(sender, instance, created, **kwargs):
     
     Events:
     - tournament_published: Status changes to PUBLISHED → Discord announcement
-    - tournament_completed: Status changes to COMPLETED → participant notifications
-    
-    Recipients: All confirmed registrations (for completed)
-    
-    Feature Flags:
-    - NOTIFICATIONS_EMAIL_ENABLED: Send email notifications
-    - NOTIFICATIONS_WEBHOOK_ENABLED: Send webhook notifications
     """
     # Skip notifications if created (initial creation)
     if created:
@@ -523,7 +494,7 @@ def handle_tournament_status_change(sender, instance, created, **kwargs):
         )
         try:
             from apps.organizations.tasks.discord_sync import send_tournament_announcement_to_discord
-            send_tournament_announcement_to_discord.delay(instance.pk)
+            run_task(send_tournament_announcement_to_discord, instance.pk)
             logger.info(f"Queued Discord announcement for tournament {instance.pk}")
         except Exception as e:
             logger.error(f"Failed to queue Discord tournament announcement: {e}")
@@ -554,48 +525,7 @@ def handle_tournament_status_change(sender, instance, created, **kwargs):
                 "EVIDENCE_RETENTION_DAYS", 30),
         instance.id,
     )
-    
-    # Get all confirmed participants
-    confirmed_registrations = instance.registrations.filter(
-        status='confirmed',
-        is_deleted=False
-    ).select_related('user')
-    
-    recipients = [reg.user for reg in confirmed_registrations if reg.user]
-    
-    if not recipients:
-        logger.debug(f"No recipients for tournament_completed event: tournament_id={instance.id}")
-        return
-    
-    # Notification content
-    event = 'tournament_completed'
-    title = f'Tournament Completed - {instance.name}'
-    body = f'{instance.name} has been completed! Check the final results and standings.'
-    email_template = 'tournament_completed'
-    
-    notify_kwargs = {
-        'recipients': recipients,
-        'event': event,
-        'title': title,
-        'body': body,
-        'tournament_id': instance.id,
-        'url': f'/tournaments/{instance.slug}/results/',
-    }
-    
-    # Add email parameters if enabled
-    if EMAIL_ENABLED:
-        notify_kwargs['email_subject'] = title
-        notify_kwargs['email_template'] = email_template
-        notify_kwargs['email_ctx'] = {
-            'tournament': instance,
-        }
-    
-    result = notify(**notify_kwargs)
-    
-    logger.info(
-        f"Tournament completion notifications sent: tournament_id={instance.id}, "
-        f"created={result.get('created', 0)}, email_sent={result.get('email_sent', 0)}"
-    )
+    # Players hear about it from the TOC's own "The event ends" message.
 
 
 # Phase 6: DRYed via make_status_tracker (apps/common/signals.py)

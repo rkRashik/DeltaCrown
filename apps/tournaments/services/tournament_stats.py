@@ -295,7 +295,7 @@ def golden_boot(tournament, model=None):
     runner = board['rows'][1] if len(board['rows']) > 1 else None
     return {'title': 'Golden Boot' if model['football'] else 'Top performer', 'person': lead,
             'value': lead['display'], 'unit': board['unit'], 'sub': lead['sub'],
-            'chase': f"Next: {runner['name']}, {runner['display']}" if runner else ''}
+            'chase': f"2nd: {runner['name']} ({runner['display']})" if runner else ''}
 
 
 def player_of_the_match(tournament, match):

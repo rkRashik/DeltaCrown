@@ -11,7 +11,7 @@
       {% if a.amount or a.who %}<div class="dx-award__amt">{% if a.who %}{% dx_av a.who a.image 24 %}{% endif %}{% if a.amount %}{{ a.amount }}{% endif %}{% if a.who %}<span>{{ a.who }}</span>{% endif %}</div>{% endif %}
     </div>{% endfor %}</div>
   {% endif %}
-  <p class="dx-fine"><i data-lucide="info" aria-hidden="true"></i>Prizes are paid once the organizer confirms the final results.</p>
+  {% if not dx.champion %}<p class="dx-fine"><i data-lucide="info" aria-hidden="true"></i>Prizes are paid once the organizer confirms the final results.</p>{% endif %}
   {% else %}
   <div class="dx-empty"><span class="dx-glyph g-gold" style="--gs:56px" aria-hidden="true"><i data-lucide="trophy"></i></span><b>Playing for the title</b><p>This event has no prize pool.</p></div>
   {% endif %}

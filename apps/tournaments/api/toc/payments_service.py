@@ -506,37 +506,6 @@ class TOCPaymentsService:
         }
 
     # ──────────────────────────────────────────────────────────────
-    # S4-B9: Trigger Prize Distribution (placeholder)
-    # ──────────────────────────────────────────────────────────────
-
-    @classmethod
-    @transaction.atomic
-    def distribute_prizes(
-        cls,
-        tournament: Tournament,
-        *,
-        distributed_by,
-    ) -> Dict[str, Any]:
-        """
-        Trigger prize distribution.
-
-        This creates a preview; actual money movement requires
-        the PrizeTransaction/PrizeClaim flow from existing services.
-        """
-        pool_data = cls.get_prize_pool(tournament)
-
-        logger.info(
-            "Prize distribution triggered for tournament %s by %s",
-            tournament.slug, distributed_by.username,
-        )
-
-        return {
-            "status": "preview",
-            "message": "Prize distribution preview generated. Confirm to execute.",
-            "pool": pool_data,
-        }
-
-    # ──────────────────────────────────────────────────────────────
     # S4-B10: Bounty CRUD
     # ──────────────────────────────────────────────────────────────
 

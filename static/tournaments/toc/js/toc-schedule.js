@@ -263,7 +263,7 @@
 
   async function saveRequests() {
     const form = new FormData($('schedule-requests'));
-    return act(api.put('schedule/participant-rescheduling/', { allow_participant_rescheduling: !!form.get('allow'), deadline_minutes_before: Math.round(Number(form.get('hours')) * 60) }), 'Saved.');
+    if (await act(api.put('schedule/participant-rescheduling/', { allow_participant_rescheduling: !!form.get('allow'), deadline_minutes_before: Math.round(Number(form.get('hours')) * 60) }), 'Saved.')) TOC.lock($('schedule-requests'));
   }
 
   /* ── Load ─────────────────────────────────────────────────── */

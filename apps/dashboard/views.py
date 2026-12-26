@@ -152,13 +152,13 @@ def competitive_hub_view(request: HttpRequest) -> HttpResponse:
             wallet_snapshot['has_wallet'] = True
             locked = (
                 DeltaCrownTransaction.objects
-                .filter(wallet=wallet, reason=DeltaCrownTransaction.Reason.ESCROW_LOCK)
+                .filter(wallet=wallet, reason=DeltaCrownTransaction.Reason.ESCROW_LOCK, tournament_id__isnull=True)
                 .order_by()
                 .values_list('amount', flat=True)
             )
             refunded = (
                 DeltaCrownTransaction.objects
-                .filter(wallet=wallet, reason=DeltaCrownTransaction.Reason.ESCROW_REFUND)
+                .filter(wallet=wallet, reason=DeltaCrownTransaction.Reason.ESCROW_REFUND, tournament_id__isnull=True)
                 .order_by()
                 .values_list('amount', flat=True)
             )
@@ -1688,10 +1688,7 @@ def dashboard_index(request: HttpRequest) -> HttpResponse:
                 lst = roster_data.setdefault(rm.team_id, [])
                 if len(lst) < 5:
                     uname = rm.user.username
-                    initials = ''.join([w[0] for w in uname.split()[:2]]).upper() or 'U'
-                    avatar = avatar_map.get(rm.user_id) or (
-                        'https://ui-avatars.com/api/?name=%s&background=222&color=fff&size=64' % initials
-                    )
+                    avatar = avatar_map.get(rm.user_id) or _avatar_fallback(uname)
                     lst.append({
                         "name": "You" if rm.user_id == user.id else uname,
                         "isCaptain": rm.role in ("OWNER", "CAPTAIN"),

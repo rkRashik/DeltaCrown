@@ -1,5 +1,5 @@
 /**
- * TOC Standings: group tables with the columns that fit the game, and the knockout rounds.
+ * TOC Standings: group tables with the columns that fit the game, and who is still in the knockout.
  * Data: GET /api/toc/<slug>/standings/
  */
 ;(function () {
@@ -14,56 +14,80 @@
   let stage = '';
 
   const signed = (value) => (value > 0 ? `+${value}` : String(value || 0));
+  const number = (value) => Number(value || 0);
+  const goals = (row) => `${number(row.goals_for)}:${number(row.goals_against)}`;
+  // [heading, value, what it means]. The last column is what the table is sorted by.
+  const RECORD = [['W', 'wins', 'Won'], ['D', 'draws', 'Drawn'], ['L', 'losses', 'Lost']];
   const COLUMNS = {
-    royale: [['Played', 'matches_played'], ['Kills', 'kills'], ['Placement', 'placement_points'], ['Total', (row) => row.total_score || row.points]],
-    goals: [['Played', 'matches_played'], ['Won', 'wins'], ['Drawn', 'draws'], ['Lost', 'losses'], ['Goals', (row) => `${row.goals_for}:${row.goals_against}`], ['Diff', (row) => signed(row.goal_difference)], ['Points', 'points']],
-    rounds: [['Played', 'matches_played'], ['Won', 'wins'], ['Drawn', 'draws'], ['Lost', 'losses'], ['Rounds', (row) => signed(row.round_difference)], ['Points', 'points']],
-    plain: [['Played', 'matches_played'], ['Won', 'wins'], ['Drawn', 'draws'], ['Lost', 'losses'], ['Points', 'points']],
+    royale: [['Kills', 'kills', 'Eliminations in all lobbies'], ['Place', 'placement_points', 'Points for finishing places'], ['Total', (row) => number(row.total_score || row.points), 'Total points']],
+    goals: [...RECORD, ['Goals', goals, 'Goals scored and let in'], ['+/−', (row) => signed(row.goal_difference), 'Goal difference'], ['Points', 'points', 'Points']],
+    rounds: [...RECORD, ['+/−', (row) => signed(row.round_difference), 'Round difference'], ['Points', 'points', 'Points']],
+    plain: [...RECORD, ['Points', 'points', 'Points']],
   };
 
   /** Columns follow the numbers this game actually records. */
-  function columnsFor(groups) {
+  function kindOf(groups) {
     const rows = groups.flatMap((group) => group.standings || []);
-    const any = (...keys) => rows.some((row) => keys.some((key) => Number(row[key])));
-    const kind = any('placement_points', 'kills') && !any('goals_for', 'goals_against') ? 'royale' : any('goals_for', 'goals_against') ? 'goals' : any('rounds_won', 'rounds_lost') ? 'rounds' : 'plain';
-    return COLUMNS[kind].filter(([, key]) => key !== 'draws' || any('draws'));
+    const any = (...keys) => rows.some((row) => keys.some((key) => number(row[key])));
+    return any('placement_points', 'kills') && !any('goals_for', 'goals_against') ? 'royale' : any('goals_for', 'goals_against') ? 'goals' : any('rounds_won', 'rounds_lost') ? 'rounds' : 'plain';
   }
 
-  const isKey = (label) => (['Points', 'Total'].includes(label) ? 'is-key' : '');
+  const value = (row, key) => (typeof key === 'function' ? key(row) : number(row[key]));
   const FORM = { W: ['is-good', 'Won'], D: ['', 'Drew'], L: ['is-bad', 'Lost'] };
+  const dots = (form) => `<span class="tc-form-dots">${[...form].reverse().map((item) => `<i class="${(FORM[item] || FORM.D)[0]}" title="${(FORM[item] || FORM.D)[1]}">${esc(item)}</i>`).join('')}</span>`;
+  const record = (row) => [`${number(row.wins)} won`, number(row.draws) ? `${row.draws} drawn` : '', `${number(row.losses)} lost`].filter(Boolean).join(', ');
 
-  function table(group, columns) {
+  /** A bar next to the points: how far each one is behind the leader. In battle royale it shows placement and kills. */
+  function share(row, key, best, kind) {
+    const total = value(row, key);
+    const part = (amount, tone) => `<i class="${tone}" style="width:${best > 0 ? Math.max(0, Math.min(100, amount / best * 100)) : 0}%"></i>`;
+    return `<span class="tc-share" aria-hidden="true">${kind === 'royale' ? part(number(row.placement_points), '') + part(total - number(row.placement_points), 'is-soft') : part(total, '')}</span>`;
+  }
+
+  function table(group, kind) {
     const cut = group.qualify_count || 0;
     const rows = group.standings || [];
+    const drawn = rows.some((row) => number(row.draws));
+    const columns = COLUMNS[kind].filter(([, key]) => key !== 'draws' || drawn);
+    const [, last] = columns[columns.length - 1];
+    const best = Math.max(0, ...rows.map((row) => value(row, last)));
     const form = rows.some((row) => (row.form || []).length);
-    return `<section class="tc-panel"><div class="tc-panel__head"><h2>${esc(group.group_name || 'Table')}</h2>${cut ? `<span class="tc-hint">${cut === 1 ? 'The winner goes' : `Top ${cut} go`} through</span>` : ''}</div>
-      <div class="tc-standings"><table class="tc-table"><thead><tr><th class="is-num">#</th><th>${window.TOC_CONFIG.isSolo ? 'Player' : 'Team'}</th>
-        ${columns.map(([label]) => `<th class="is-num ${isKey(label)}">${label}</th>`).join('')}${form ? '<th>Last games</th>' : ''}</tr></thead><tbody>
+    const wide = columns.length + 3 + (form ? 1 : 0);
+    return `<section class="tc-panel"><div class="tc-panel__head"><h2>${esc(group.group_name || 'Table')}</h2>${kind === 'royale' ? '<span class="tc-hint tc-share-key"><i></i>Places<i class="is-soft"></i>Kills</span>' : ''}</div>
+      <table class="tc-table tc-standings"><thead><tr><th><span class="sr-only">Place</span></th><th>${TOC.config.isSolo ? 'Player' : 'Team'}</th><th class="is-num is-extra" title="Matches played">P</th>
+        ${columns.map(([label, , hint], i) => `<th class="is-num ${i === columns.length - 1 ? 'is-key' : 'is-extra'}" title="${hint}">${label}</th>`).join('')}${form ? '<th class="is-extra">Last matches</th>' : ''}</tr></thead><tbody>
       ${rows.map((row, index) => {
-        const through = cut && (row.is_advancing || row.rank <= cut);
-        return `<tr ${cut && index + 1 === cut && index + 1 < rows.length ? 'class="is-cut"' : ''}><td class="is-num"><span class="tc-rank ${through ? 'is-in' : ''}" ${through ? 'title="Goes through"' : ''}>${row.rank || index + 1}</span></td>
-          <td><strong>${esc(row.name)}</strong></td>
-          ${columns.map(([label, key]) => `<td class="is-num ${isKey(label)}">${esc(typeof key === 'function' ? key(row) : Number(row[key] || 0))}</td>`).join('')}
-          ${form ? `<td><span class="tc-form-dots">${(row.form || []).map((item) => `<i class="${(FORM[item] || FORM.D)[0]}" title="${(FORM[item] || FORM.D)[1]}">${esc(item)}</i>`).join('')}</span></td>` : ''}</tr>`;
-      }).join('')}</tbody></table></div></section>`;
+        const through = cut && (row.is_advancing || index < cut);
+        return `${cut && index === cut ? `<tr class="tc-cut"><td colspan="${wide}"><span>${cut === 1 ? 'The winner goes' : `The top ${cut} go`} through</span></td></tr>` : ''}
+          <tr class="${through ? 'is-in' : ''}"><td><span class="tc-rank ${through ? 'is-in' : ''}">${row.rank || index + 1}</span></td>
+          <td><span class="tc-who">${TOC.face(row.name, row.image)}<span><strong title="${esc(row.name)}">${esc(row.name)}</strong><small>${kind === 'royale' ? `${number(row.kills)} kills` : record(row)}</small></span></span></td><td class="is-num is-extra">${number(row.matches_played)}</td>
+          ${columns.map(([, key], i) => (i === columns.length - 1 ? `<td class="is-num is-key"><b>${value(row, key)}</b>${share(row, key, best, kind)}</td>` : `<td class="is-num is-extra">${value(row, key)}</td>`)).join('')}
+          ${form ? `<td class="is-extra">${dots(row.form || [])}</td>` : ''}</tr>`;
+      }).join('')}</tbody></table></section>`;
   }
 
-  const ROUND = { done: ['is-good', 'Finished'], live: ['is-bad', 'Live'], now: ['is-gold', 'Now'], up: ['', 'Up next'] };
+  /** The best three of a single table, once somebody has played. */
+  function podium(group, kind) {
+    const rows = (group.standings || []).slice(0, 3);
+    if (rows.length < 3 || !rows.some((row) => number(row.matches_played))) return '';
+    const [label, key] = COLUMNS[kind][COLUMNS[kind].length - 1];
+    return `<div class="tc-podium">${rows.map((row, i) => `<div class="${i ? '' : 'is-first'}"><span class="tc-rank ${i ? '' : 'is-first'}">${i + 1}</span>${TOC.face(row.name, row.image)}<strong>${esc(row.name)}</strong><small>${value(row, key)} ${label === 'Total' || value(row, key) !== 1 ? 'points' : 'point'}</small></div>`).join('')}</div>`;
+  }
 
+  const TONE = { champion: 'trophy', medal: 'medal', in: 'circle-check', out: 'circle-x' };
+
+  /** Who is still in, and where everybody else went out. The matches are in the Bracket screen. */
   function knockout(bracket) {
-    if (!bracket?.rounds?.length) return TOC.empty('git-branch', 'No knockout matches yet', 'They show up here once the bracket is published.');
-    const side = (match, key, index) => `<span class="${match.winner === key ? 'is-won' : ''}"><span>${esc(match[`participant${index}_name`] || 'To be decided')}</span>${match[`score${index}`] != null && match.match_state === 'completed' ? `<b>${esc(match[`score${index}`])}</b>` : ''}</span>`;
-    return `${bracket.champion ? `<div class="tc-notice is-flush"><i data-lucide="trophy" aria-hidden="true"></i><p><strong>${esc(bracket.champion)}</strong>won the event</p></div>` : ''}
-      <div class="tc-stack">${bracket.rounds.map((round) => `<section class="tc-panel"><div class="tc-panel__head"><h2>${esc(round.round_label || `Round ${round.round}`)}</h2>
-        ${ROUND[round.status] ? `<span class="tc-badge ${ROUND[round.status][0]}">${ROUND[round.status][1]}</span>` : ''}</div>
-        <div class="tc-ties">${(round.matches || []).map((match) => `<div class="tc-tie"><small>${esc([match.code, match.when].filter(Boolean).join(', '))}${match.match_state === 'live' ? '<em class="tc-badge is-bad">Live</em>' : ''}</small>
-          ${side(match, 'p1', 1)}${side(match, 'p2', 2)}${match.next ? `<small>${esc(match.next)}</small>` : ''}</div>`).join('')}
-          ${(round.byes || []).map((bye) => `<div class="tc-tie is-bye"><span><span>${esc(bye.name)}</span></span><small>${esc(bye.note)}</small></div>`).join('')}</div></section>`).join('')}</div>`;
+    const steps = bracket.steps || [];
+    return `${steps.length ? `<ol class="tc-funnel">${steps.map((step) => `<li class="is-${esc(step.state)}" ${['now', 'live'].includes(step.state) ? 'aria-current="step"' : ''}><b>${step.count}</b><span>${esc(step.title)}</span></li>`).join('')}</ol>` : ''}
+      <div class="tc-places">${bracket.places.map((part) => `<section class="tc-panel is-${part.kind} ${part.people.length > 1 || part.kind === 'champion' ? 'is-wide' : ''}"><div class="tc-panel__head"><h2><i data-lucide="${TONE[part.kind]}" aria-hidden="true"></i>${esc(part.title)}</h2>${part.people.length > 1 ? `<span class="tc-hint">${part.people.length}</span>` : ''}</div>
+        <ul class="tc-people">${part.people.map((who) => `<li>${TOC.face(who.name, who.image)}<span><strong>${esc(who.name)}${who.seed ? ` <em>${esc(who.seed)}</em>` : ''}</strong><small>${esc(who.note)}</small></span></li>`).join('')}</ul></section>`).join('')}</div>`;
   }
 
   function render() {
     const groups = data.groups || [];
-    const both = groups.length > 0 && !!data.bracket_standings?.rounds?.length;
+    const drawn = !!data.bracket_standings?.places?.length;
+    const both = groups.length > 0 && drawn;
     if (!stage) stage = both && String(data.current_stage).startsWith('knockout') ? 'knockout' : 'group';
     const shown = !groups.length ? 'knockout' : both ? stage : 'group';
     $('standings-stage').hidden = !both;
@@ -75,11 +99,12 @@
     pick.innerHTML = `<option value="">All groups</option>${groups.map((group) => `<option value="${group.group_id}" ${String(group.group_id) === chosen ? 'selected' : ''}>${esc(group.group_name)}</option>`).join('')}`;
 
     if (shown === 'knockout') {
-      body.innerHTML = data.bracket_standings?.rounds?.length ? knockout(data.bracket_standings)
+      body.innerHTML = drawn ? knockout(data.bracket_standings)
         : `<div class="tc-card">${TOC.empty('list-ordered', 'No standings yet', 'Tables fill in after the first results.')}</div>`;
     } else {
       const list = groups.filter((group) => !chosen || String(group.group_id) === chosen);
-      body.innerHTML = `<div class="${list.length > 1 ? 'tc-tables' : 'tc-stack'}">${list.map((group) => table(group, columnsFor(groups))).join('')}</div>`;
+      const kind = kindOf(groups);
+      body.innerHTML = `${groups.length === 1 ? podium(groups[0], kind) : ''}<div class="${list.length > 1 ? 'tc-tables' : 'tc-stack'}">${list.map((group) => table(group, kind)).join('')}</div>`;
     }
     TOC.icons();
   }

@@ -148,14 +148,13 @@ class TestLifecycleCronEndpoint(SimpleTestCase):
     @patch('deltacrown.lifecycle_cron._run_auto_advance', return_value={'ok': True, 'advanced': []})
     @patch('deltacrown.lifecycle_cron._run_wrapup', return_value={'ok': True, 'completed': 0})
     @patch('deltacrown.lifecycle_cron._run_no_show', return_value={'ok': True})
-    @patch('deltacrown.lifecycle_cron._run_lobby_close', return_value={'ok': True})
     @patch('deltacrown.lifecycle_cron._run_payment_expiry', return_value={'ok': True})
     @patch('deltacrown.lifecycle_cron._run_group_playoff_reconcile', return_value={'ok': True})
     @patch('deltacrown.lifecycle_cron._run_auto_confirm_submissions', return_value={'ok': True, 'confirmed': 0})
     @patch('deltacrown.lifecycle_cron._run_dispute_escalation', return_value={'ok': True})
     def test_accepts_valid_token_and_runs_all_tasks(
         self, mock_dispute, mock_confirm, mock_reconcile,
-        mock_payment, mock_lobby, mock_noshow, mock_wrapup, mock_advance,
+        mock_payment, mock_noshow, mock_wrapup, mock_advance,
     ):
         import deltacrown.lifecycle_cron as lc_mod
         lc_mod._CRON_SECRET = 'test-secret-123'
@@ -200,14 +199,13 @@ class TestLifecycleCronResilience(SimpleTestCase):
     @patch('deltacrown.lifecycle_cron._run_auto_advance', side_effect=RuntimeError('boom'))
     @patch('deltacrown.lifecycle_cron._run_wrapup', return_value={'ok': True, 'completed': 0})
     @patch('deltacrown.lifecycle_cron._run_no_show', return_value={'ok': True})
-    @patch('deltacrown.lifecycle_cron._run_lobby_close', return_value={'ok': True})
     @patch('deltacrown.lifecycle_cron._run_payment_expiry', return_value={'ok': True})
     @patch('deltacrown.lifecycle_cron._run_group_playoff_reconcile', return_value={'ok': True})
     @patch('deltacrown.lifecycle_cron._run_auto_confirm_submissions', return_value={'ok': True, 'confirmed': 0})
     @patch('deltacrown.lifecycle_cron._run_dispute_escalation', return_value={'ok': True})
     def test_single_task_failure_does_not_block_others(
         self, mock_dispute, mock_confirm, mock_reconcile,
-        mock_payment, mock_lobby, mock_noshow, mock_wrapup, mock_advance,
+        mock_payment, mock_noshow, mock_wrapup, mock_advance,
     ):
         import deltacrown.lifecycle_cron as lc_mod
         lc_mod._CRON_SECRET = 'secret'

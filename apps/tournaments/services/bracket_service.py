@@ -50,6 +50,7 @@ from apps.tournaments.models import (
 
 # Module 2.3: Real-time WebSocket broadcasting
 from apps.tournaments.realtime.utils import broadcast_bracket_updated
+from apps.tournaments.services.series_length import usual_best_of
 from asgiref.sync import async_to_sync  # Module 6.1: Wrap async broadcast helpers
 
 try:
@@ -287,6 +288,7 @@ class BracketService:
             participant1_name=existing_node.participant1_name or '',
             participant2_id=existing_node.participant2_id,
             participant2_name=existing_node.participant2_name or '',
+            best_of=usual_best_of(tournament),
             state=Match.SCHEDULED,
             scheduled_time=knockout_plan.planned_third(tournament) or BracketService._default_knockout_start(tournament),
             lobby_info={
@@ -1861,6 +1863,7 @@ class BracketService:
         if not _knockout_start:
             _knockout_start = timezone.now()
 
+        best_of = usual_best_of(bracket.tournament)
         for node in ready_nodes:
             # Create Match instance — bracket FK links knockout matches to the
             # bracket so they are distinguishable from group-stage matches
@@ -1874,6 +1877,7 @@ class BracketService:
                 participant1_name=node.participant1_name or '',
                 participant2_id=node.participant2_id,
                 participant2_name=node.participant2_name or '',
+                best_of=best_of,
                 state=Match.SCHEDULED,
                 scheduled_time=_knockout_start,
             )

@@ -28,6 +28,7 @@ from apps.tournaments.models import (
 from apps.tournaments.services.bracket_service import BracketService
 from apps.tournaments.services.group_stage_service import GroupStageService
 from apps.tournaments.services.match_lobby_service import hydrate_match_lobby_info
+from apps.tournaments.services.series_length import BEST_OF, match_config
 
 logger = logging.getLogger(__name__)
 
@@ -491,6 +492,11 @@ class TOCBracketsService:
             tournament.config = config
             tournament.save(update_fields=["config"])
 
+        if data.get("match_format") in BEST_OF:
+            config_row = match_config(tournament)
+            config_row.default_match_format = data["match_format"]
+            config_row.save(update_fields=["default_match_format"])
+
         # ── Non-bracket formats route BEFORE the Bracket existence check ────────
         # Round Robin and Battle Royale never create a Bracket object — they use
         # GroupStage / leaderboard infrastructure instead.  An existing Bracket
@@ -513,7 +519,7 @@ class TOCBracketsService:
                 raise ValueError(str(exc))
             try:
                 from apps.tournaments.api.toc.notifications_service import TOCNotificationsService
-                TOCNotificationsService.fire_auto_event(tournament, "bracket_generated")
+                TOCNotificationsService.fire_auto_event(tournament, "bracket_published")  # leagues have no publish step
             except Exception:
                 pass
             try:

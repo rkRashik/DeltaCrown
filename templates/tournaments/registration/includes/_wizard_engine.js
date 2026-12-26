@@ -908,7 +908,7 @@
             else starters += 1;
         }
         if (starters < runtimeConfig.rosterConfig.minTeamSize) return false;
-        if (runtimeConfig.rosterConfig.maxSubs && subs > runtimeConfig.rosterConfig.maxSubs) return false;
+        if (subs > runtimeConfig.rosterConfig.maxSubs) return false;
         if (!runtimeConfig.rosterConfig.allowCoaches && coaches > 0) return false;
         if (runtimeConfig.rosterConfig.maxCoaches && coaches > runtimeConfig.rosterConfig.maxCoaches) return false;
         return true;
@@ -934,12 +934,21 @@
         // Check captain game ID field if visible (no passport case)
         const captainGid = document.getElementById('captain-game-id-input');
         if (captainGid && captainGid.closest('#captain-game-id-section') && !captainGid.value.trim()) return false;
-        let starters = 0;
-        document.querySelectorAll('[data-member-id]').forEach(card => {
-            const slot = (card.dataset.memberRosterSlot || 'STARTER').toUpperCase();
-            if (slot !== 'SUBSTITUTE' && slot !== 'COACH') starters += 1;
-        });
-        return starters >= runtimeConfig.rosterConfig.minTeamSize;
+        return !lineupProblem();
+    }
+
+    // The same rules as lineup_problem() on the server.
+    function lineupProblem() {
+        const rc = runtimeConfig.rosterConfig;
+        const slots = [...document.querySelectorAll('[data-wizard-step="roster"] [data-member-id]')].map((card) => card.dataset.memberRosterSlot || 'STARTER');
+        const subs = slots.filter((slot) => slot === 'SUBSTITUTE').length;
+        const starters = slots.filter((slot) => !['SUBSTITUTE', 'COACH', 'ANALYST', 'NOT_PLAYING'].includes(slot)).length;
+        if (starters < rc.minTeamSize) return `You need at least ${rc.minTeamSize} starters. You have ${starters}.`;
+        if (starters > rc.maxTeamSize) return `This event allows ${rc.maxTeamSize} starters. You have ${starters}. Move the others to substitute or to not playing.`;
+        if (starters + subs < rc.minRoster) return `This event needs at least ${rc.minRoster} players. You have ${starters + subs}.`;
+        if (starters + subs > rc.maxRoster) return `This event allows ${rc.maxRoster} players in a team. You have ${starters + subs}. Move the others to not playing.`;
+        if (subs > rc.maxSubs) return `This event allows ${rc.maxSubs} substitutes. You have ${subs}. Move the others to not playing.`;
+        return '';
     }
 
     function validateCoordinator() {
@@ -1351,7 +1360,7 @@
                 const slot = card.dataset.memberRosterSlot || 'STARTER';
                 if (slot === 'SUBSTITUTE') subs++;
                 else if (slot === 'COACH') coaches++;
-                else starters++;
+                else if (!['ANALYST', 'NOT_PLAYING'].includes(slot)) starters++;
             });
 
             const cs = document.getElementById('count-starters');
@@ -1367,12 +1376,10 @@
             // Validation message
             const valMsg = document.getElementById('roster-validation');
             if (valMsg) {
-                const min = runtimeConfig.rosterConfig.minTeamSize;
-                if (starters < min) {
-                    valMsg.classList.remove('hidden');
+                const problem = lineupProblem();
+                if (problem) {
                     valMsg.className = 'mt-4 p-3 rounded-xl border text-xs font-medium border-yellow-500/20 bg-yellow-500/5 text-yellow-400';
-                    valMsg.innerHTML = `<i data-lucide="alert-triangle" class="w-4 h-4 inline mr-1"></i> Need at least ${min} starters. Currently: ${starters}`;
-                    lucide.createIcons();
+                    valMsg.textContent = problem;
                 } else {
                     valMsg.classList.add('hidden');
                 }
@@ -1449,7 +1456,7 @@
 
         // Build avatar
         const avatarImg = cardEl.querySelector('img');
-        const avatarSrc = avatarImg ? avatarImg.src : `https://ui-avatars.com/api/?name=${encodeURIComponent(username)}&background=111&color=fff&size=96`;
+        const avatarSrc = avatarImg ? avatarImg.src : '';
 
         // Role options
         const roles = runtimeConfig.rosterRoles || [];
@@ -1468,6 +1475,7 @@
         if (rc.allowCoaches) {
             slotOptions += `<option value="COACH" ${rosterSlot === 'COACH' ? 'selected' : ''}>🎓 Coach</option>`;
         }
+        slotOptions += `<option value="NOT_PLAYING" ${rosterSlot === 'NOT_PLAYING' ? 'selected' : ''}>Not playing in this event</option>`;
 
         // Passport display name — discriminator already includes # prefix (e.g. "#SIUU")
         const passportDisplay = gpInGameName || (gpIGN ? (gpDisc ? `${gpIGN}${gpDisc}` : gpIGN) : '—');
@@ -1526,7 +1534,7 @@
             {# ── Header Card ── #}
             <div class="flex items-center gap-4 pb-4 border-b border-white/10">
                 <div class="w-16 h-16 rounded-full overflow-hidden border-2 ${isCaptain ? 'border-dc-gold' : 'border-white/10'} shadow-xl shrink-0 relative">
-                    <img src="${avatarSrc}" class="w-full h-full object-cover" alt="${displayName}">
+                    ${avatarSrc ? `<img src="${avatarSrc}" class="w-full h-full object-cover" alt="${displayName}">` : `<span class="grid h-full w-full place-items-center font-bold">${displayName.charAt(0).toUpperCase()}</span>`}
                     ${isCaptain ? '<div class="absolute -top-0.5 -right-0.5 w-5 h-5 bg-dc-gold rounded-full flex items-center justify-center shadow"><i data-lucide="crown" class="w-3 h-3 text-black"></i></div>' : ''}
                 </div>
                 <div class="flex-1 min-w-0">
@@ -1877,6 +1885,7 @@
             'STARTER': 'roster-starters',
             'SUBSTITUTE': 'roster-subs',
             'COACH': 'roster-coaches',
+            'NOT_PLAYING': 'roster-out',
         };
         const targetContainerId = sectionMap[slot];
         if (!targetContainerId) return;
@@ -1896,6 +1905,7 @@
             });
             // Show/hide empty state messages in sections
             updateSectionEmptyStates();
+            document.getElementById('section-out')?.classList.toggle('hidden', !document.querySelector('#roster-out [data-member-id]'));
         }, 200);
     }
 
@@ -1926,8 +1936,12 @@
         const badges = card.querySelectorAll('.font-black.uppercase.rounded.tracking-wider');
         badges.forEach(badge => {
             const text = badge.textContent.trim().toLowerCase();
-            if (['starter', 'sub', 'coach'].includes(text)) {
-                if (slot === 'SUBSTITUTE') {
+            if (['starter', 'sub', 'coach', 'not playing'].includes(text)) {
+                if (slot === 'NOT_PLAYING') {
+                    badge.textContent = 'Not playing';
+                    badge.className = 'px-2 py-1 border border-white/10 text-gray-400 text-[9px] font-black uppercase rounded tracking-wider';
+                    badge.removeAttribute('style');
+                } else if (slot === 'SUBSTITUTE') {
                     badge.textContent = 'Sub';
                     badge.className = 'px-2 py-1 bg-blue-500/10 border border-blue-500/20 text-blue-400 text-[9px] font-black uppercase rounded tracking-wider';
                 } else if (slot === 'COACH') {
@@ -1947,7 +1961,7 @@
         if (quickMove) {
             const toSubBtn = '<button type="button" data-action="move-to-sub" class="px-2 py-1 text-[9px] font-black uppercase rounded border border-blue-500/20 bg-blue-500/10 text-blue-300 hover:text-blue-200 hover:border-blue-400/40 transition-all" title="Move to Sub"><i data-lucide="arrow-down" class="w-3 h-3 inline -mt-0.5 mr-1"></i>To Sub</button>';
             const toStarterBtn = '<button type="button" data-action="move-to-starter" class="px-2 py-1 text-[9px] font-black uppercase rounded border border-white/10 bg-white/5 text-gray-300 hover:text-white hover:border-white/20 transition-all" title="Move to Starter"><i data-lucide="arrow-up" class="w-3 h-3 inline -mt-0.5 mr-1"></i>To Starter</button>';
-            if (slot === 'SUBSTITUTE') {
+            if (slot === 'SUBSTITUTE' || slot === 'NOT_PLAYING') {
                 quickMove.innerHTML = toStarterBtn;
             } else if (slot === 'COACH') {
                 quickMove.innerHTML = '';
@@ -2316,7 +2330,7 @@
             const slot = card.dataset.memberRosterSlot || 'STARTER';
             if (slot === 'SUBSTITUTE') subs.push(card);
             else if (slot === 'COACH') coaches.push(card);
-            else starters.push(card);
+            else if (slot !== 'NOT_PLAYING') starters.push(card);
         });
 
         if (startersList) startersList.innerHTML = starters.map(c => buildRow(c, 'Starter', 'text-emerald-400/50')).join('');

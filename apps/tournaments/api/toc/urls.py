@@ -92,7 +92,6 @@ urlpatterns = [
 
     # ── Prize Pool (S4-B8/B9) ──
     path('<slug:slug>/prize-pool/', payments.PrizePoolView.as_view(), name='prize-pool'),
-    path('<slug:slug>/prize-pool/distribute/', payments.PrizeDistributeView.as_view(), name='prize-distribute'),
 
     # ── Modern Prize Tab (config + placement publish) ──
     path('<slug:slug>/prizes/', prizes.PrizeConfigView.as_view(), name='prizes-config'),
@@ -101,11 +100,10 @@ urlpatterns = [
     path('<slug:slug>/prizes/recipients/', prizes.PrizeRecipientSearchView.as_view(), name='prizes-recipient-search'),
     path('<slug:slug>/prizes/placements/assign/', prizes.PrizePlacementAssignView.as_view(), name='prizes-placement-assign'),
     path('<slug:slug>/prizes/bronze/create/', prizes.PrizeBronzeCreateView.as_view(), name='prizes-bronze-create'),
-    path(
-        '<slug:slug>/prizes/claims/<int:claim_id>/action/',
-        prizes.PrizeClaimActionView.as_view(),
-        name='prizes-claim-action',
-    ),
+    path('<slug:slug>/prizes/fund/', prizes.PrizeFundView.as_view(), name='prizes-fund-add'),
+    path('<slug:slug>/prizes/fund/return/', prizes.PrizeFundReturnView.as_view(), name='prizes-fund-return'),
+    path('<slug:slug>/prizes/send/', prizes.PrizeSendView.as_view(), name='prizes-send'),
+    path('<slug:slug>/prizes/<int:prize_id>/', prizes.PrizeRowView.as_view(), name='prizes-row'),
 
     # ── Bounties (S4-B10) ──
     path('<slug:slug>/bounties/', payments.BountyListCreateView.as_view(), name='bounties'),
@@ -125,6 +123,7 @@ urlpatterns = [
     path('<slug:slug>/brackets/publish/', brackets.BracketPublishView.as_view(), name='brackets-publish'),
     path('<slug:slug>/brackets/seeds/', brackets.BracketSeedsView.as_view(), name='brackets-seeds'),
     path('<slug:slug>/brackets/format-config/', brackets.BracketFormatConfigView.as_view(), name='brackets-format-config'),
+    path('<slug:slug>/brackets/br-room/', brackets.BracketBRRoomView.as_view(), name='brackets-br-room'),
     path('<slug:slug>/brackets/br-score-entry/', brackets.BracketBRScoreEntryView.as_view(), name='brackets-br-score-entry'),
     path('<slug:slug>/brackets/br-score-screenshot/', brackets.BracketBRScreenshotExtractView.as_view(), name='brackets-br-score-screenshot'),
     path('<slug:slug>/brackets/sports-score-screenshot/', brackets.BracketSportsScreenshotExtractView.as_view(), name='brackets-sports-score-screenshot'),

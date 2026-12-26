@@ -30,7 +30,7 @@
                 <div id="checkin-list" class="tc-rows"><div class="tc-skel"><i></i><i></i><i></i></div></div>
             </section>
         </div>
-        <form id="checkin-rules" class="tc-panel" data-submit-action="TOC.checkin.saveConfig">
+        <form id="checkin-rules" class="tc-panel" data-lock data-submit-action="TOC.checkin.saveConfig">
             <div class="tc-panel__head"><h2>Check-in rules</h2></div>
             <div class="tc-panel__body tc-form">
                 <label class="tc-option"><span><strong>Players must check in</strong><small>They confirm they are ready before the event starts</small></span><input id="checkin-required" type="checkbox" class="toc-switch"></label>
@@ -40,7 +40,7 @@
                     <div class="tc-field"><label for="checkin-window">Open for (minutes)</label><input id="checkin-window" type="number" min="5" max="120" class="tc-input"></div>
                     <div class="tc-field"><label for="checkin-closes">Close before start (minutes)</label><input id="checkin-closes" type="number" min="0" max="120" class="tc-input"></div>
                 </div>
-                <button type="submit" id="checkin-save" class="tc-btn tc-btn-primary">Save rules</button>
+                <div class="tc-form-foot"><button type="submit" class="tc-btn tc-btn-primary">Save rules</button></div>
             </div>
         </form>
     </div>

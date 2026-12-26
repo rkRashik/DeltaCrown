@@ -25,7 +25,6 @@ from apps.tournaments.services.lifecycle_service import TournamentLifecycleServi
 from apps.tournaments.services.staff_permission_checker import StaffPermissionChecker
 
 
-STANDINGS_FORMATS = ('group_playoff', 'round_robin', 'swiss', 'battle_royale')
 
 # One plain sentence per screen: the menu tooltip and the line under the screen title.
 SCREENS = {
@@ -37,7 +36,7 @@ SCREENS = {
     'matches': ('Matches', 'swords', "Every match: results, scores and match rooms"),
     'schedule': ('Schedule', 'calendar', "When each round and match is played"),
     'brackets': ('Bracket', 'git-branch', "Choose the format, draw groups and make the bracket"),
-    'standings': ('Standings', 'list-ordered', "Points and rankings"),
+    'standings': ('Standings', 'list-ordered', "Points, and who is still in"),
     'disputes': ('Disputes', 'scale', "Result disagreements waiting for your decision"),
     'lobby': ('Match rooms', 'key-round', "Room codes for upcoming matches, and match room rules"),
     'match-stats': ('Stats', 'bar-chart-3', "Leader boards, match endings and player stats"),
@@ -92,9 +91,7 @@ def workspace_shell(request, tournament, active=''):
                        and not competition_service.is_external_competition(t)):
         hidden.add('in-game')  # too late to switch a running event to in-game pools
     if not fmt:
-        hidden.add('brackets')
-    if fmt not in STANDINGS_FORMATS:
-        hidden.add('standings')
+        hidden |= {'brackets', 'standings'}
     if fmt == 'battle_royale':  # leader boards and match endings are for versus formats (TCR-19)
         hidden.add('match-stats')
     if is_solo and not getattr(game, 'has_servers', False) and getattr(game, 'category', 'OTHER') not in ('FPS', 'MOBA', 'BR', 'SPORTS'):

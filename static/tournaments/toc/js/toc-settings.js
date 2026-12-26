@@ -54,6 +54,8 @@
     const panel = form.closest('[data-panel]');
     $('settings-nav').querySelector(`[data-section="${panel.dataset.panel}"]`).toggleAttribute('data-dirty', panel.matches('[data-dirty]') || !!panel.querySelector('[data-dirty]'));
   }
+  /** Nothing was ever written here, so there is nothing to protect. */
+  const isEmpty = (form) => !fields(form).some((input) => input.type === 'checkbox' || input.tagName === 'SELECT' || input.value);
   function clearErrors(form) {
     form.querySelectorAll('.tc-error').forEach((note) => note.remove());
     form.querySelectorAll('[aria-invalid]').forEach((input) => input.removeAttribute('aria-invalid'));
@@ -94,6 +96,7 @@
     forms.forEach(fill);
     editor.setData(settings.description, data.rich_text_html.description);
     settings.description = $('set-description').value;
+    forms.forEach((form) => TOC.lock(form, isEmpty(form)));
 
     const { elements } = $('set-format').form;
     elements.format.disabled = format.format_locked;
@@ -110,12 +113,13 @@
     const form = event.target.closest('form');
     const body = changes(form);
     clearErrors(form);
-    if (!Object.keys(body).length) return TOC.toast('Nothing to save. You did not change anything.', 'info');
+    if (!Object.keys(body).length) return TOC.lock(form);
     try {
       const result = await api.put('settings/', { ...body, settings_version: version });
       Object.assign(settings, body);
       version = result.settings_version || result._meta?.settings_version || null;
       mark(form);
+      TOC.lock(form);
       TOC.toast('Saved.', 'success');
       if ('format' in body) $('settings-points').hidden = !['group_playoff', 'round_robin'].includes(body.format);
     } catch (e) {
@@ -204,7 +208,7 @@
     if (await act(api.put(`settings/payment-methods/${id}/`, { is_enabled: input.checked }), input.checked ? 'Players can use it.' : 'Players cannot choose it now.')) methods.find((item) => item.id === id).is_enabled = input.checked;
     else input.checked = !input.checked;
   }
-  const saveNote = () => act(api.put('settings/payment-verification-note/', { note: $('set-note').value.trim() }), 'Message saved.');
+  const saveNote = async () => { if (await act(api.put('settings/payment-verification-note/', { note: $('set-note').value.trim() }), 'Message saved.')) TOC.lock($('settings-pay-note')); };
 
   /* ── Maps ─────────────────────────────────────────────────── */
 
@@ -312,6 +316,7 @@
       const [data, note] = await Promise.all([api.get('settings/'), api.get('settings/payment-verification-note/'), loadMethods(), loadMaps()]);
       take(data);
       $('set-note').value = note.note;
+      TOC.lock($('settings-pay-note'), !note.note);
       $('settings-loading').hidden = true;
       open(view.dataset.open);
     } catch (e) {
@@ -327,6 +332,7 @@
     else if (target.dataset.map) toggleMap(target);
     else if (target.dataset.staff) changeRole(target);
   });
+  forms.forEach((form) => form.addEventListener('toc:cancel', () => clearErrors(form)));
   addEventListener('beforeunload', (event) => { if (forms.some((form) => form.hasAttribute('data-dirty'))) event.preventDefault(); });
 
   TOC.settings = { refresh, open, save, removePicture, editMethod, saveMethod, removeMethod, saveNote, addMap, removeMap, testDiscord, addStaff, assignStaff, removeStaff, copyEvent, archive, remove };

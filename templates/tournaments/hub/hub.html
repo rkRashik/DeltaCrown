@@ -136,7 +136,7 @@
   <div class="hub-lock-banner px-4 lg:px-6 py-2.5">
     <div class="hub-lock-banner-inner max-w-[1600px] mx-auto flex flex-wrap items-center gap-x-3 gap-y-2 text-xs">
       <span class="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-[#FFB800]/20 border border-[#FFB800]/40 text-[#FFD86B] font-black">
-        <i data-lucide="shield-alert" class="w-3.5 h-3.5 text-[#FFB800]"></i>
+        <i data-lucide="shield-alert" class="w-3.5 h-3.5 text-[color:var(--olc-accent-text)]"></i>
         Entry status
       </span>
       <span class="text-[#F8F4DC] font-medium">{{ hub_lock_reason }}</span>
@@ -220,9 +220,6 @@
       {% endif %}
 
       {% comment %}Tab: Results & Achievements{% endcomment %}
-      <div id="hub-tab-results-achievements" class="hub-tab-content">
-        {% include "tournaments/hub/_tab_results_achievements.html" %}
-      </div>
 
       {% comment %}Tab: Schedule{% endcomment %}
       <div id="hub-tab-schedule" class="hub-tab-content">
@@ -266,13 +263,13 @@
     <button type="button" class="hub-nav-btn hx-dock__i active" data-hub-tab="overview" data-click="HubEngine.switchTab" data-click-args='["overview"]' aria-current="page">
       <span class="hx-dock__pill"><i data-lucide="house" aria-hidden="true"></i></span><span class="hub-nav-label">Home</span>
     </button>
-    <button type="button" class="hub-nav-btn hx-dock__i" data-hub-tab="schedule" data-click="HubEngine.switchTab" data-click-args='["schedule"]'>
+    <button type="button" class="hub-nav-btn hx-dock__i" data-hub-tab="{% if tournament.format == 'battle_royale' %}matches{% else %}schedule{% endif %}" data-click="HubEngine.switchTab" data-click-args='["schedule"]'>
       <span class="hx-dock__pill"><i data-lucide="calendar-days" aria-hidden="true"></i></span><span class="hub-nav-label">{% if tournament.format == 'battle_royale' %}Lobbies{% else %}{{ hub_terms.fixtures|default:"Fixtures" }}{% endif %}</span>
     </button>
     {% if tournament.format == 'battle_royale' %}
-    <a href="{% url 'tournaments:leaderboard' slug=tournament.slug %}" class="hub-nav-btn hx-dock__i">
+    <button type="button" class="hub-nav-btn hx-dock__i" data-hub-tab="standings" data-click="HubEngine.switchTab" data-click-args='["standings"]'>
       <span class="hx-dock__pill"><i data-lucide="list-ordered" aria-hidden="true"></i></span><span class="hub-nav-label">Table</span>
-    </a>
+    </button>
     {% elif tournament.format == 'group_playoff' and not hub_has_bracket or tournament.format == 'round_robin' %}
     <button type="button" class="hub-nav-btn hx-dock__i" data-hub-tab="standings" data-click="HubEngine.switchTab" data-click-args='["standings"]'>
       <span class="hx-dock__pill"><i data-lucide="list-ordered" aria-hidden="true"></i></span><span class="hub-nav-label">{% if tournament.format == 'group_playoff' %}Groups{% else %}{{ hub_terms.table|default:"Table" }}{% endif %}</span>
@@ -607,7 +604,6 @@
 <script src="{% static 'tournaments/js/ol-stats.js' %}?v={{ STATIC_VERSION }}" defer></script>
 <script src="{% static 'tournaments/js/hub-engine.js' %}?v={{ STATIC_VERSION }}"></script>
 <script src="{% static 'tournaments/js/rewards-board.js' %}?v={{ STATIC_VERSION }}" defer></script>
-<script src="{% static 'tournaments/js/results-achievements-engine.js' %}?v={{ STATIC_VERSION }}"></script>
 <script src="{% static 'tournaments/js/share-clips-uploader.js' %}?v={{ STATIC_VERSION }}"></script>
 <script nonce="{{ request.csp_nonce }}">
   document.addEventListener('DOMContentLoaded', function() {

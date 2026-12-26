@@ -173,6 +173,7 @@ fieldset.tc-field { display: grid; gap: 8px; }
 .tc-sheet__head h2 { font-size: 17px; font-weight: 650; }
 .tc-sheet__body { flex: 1; overflow-y: auto; padding: 20px; }
 .tc-sheet__foot { padding: 14px 20px calc(14px + env(safe-area-inset-bottom)); border-top: 1px solid var(--ws-border); }
+.tc-sheet__foot, .tc-sheet__body > p:has(> .tc-badge) { display: flex; flex-wrap: wrap; gap: 8px; }
 @keyframes tc-slide { from { transform: translateX(32px); opacity: 0; } }
 @keyframes tc-rise { from { transform: translateY(14px); opacity: 0; } }
 .toc-workspace dialog.tc-dialog, .toc-stage-dialog { width: min(480px, calc(100% - 28px)); max-height: 88dvh; margin: auto; padding: 22px; border: 1px solid var(--ws-border); border-radius: 16px; background: var(--ws-surface); color: var(--ws-ink); box-shadow: var(--ws-shadow); overflow-y: auto; }

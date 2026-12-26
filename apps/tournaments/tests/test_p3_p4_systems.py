@@ -253,6 +253,7 @@ class MapPoolToggleSafetyTests(TestCase):
 
         # The toggle should create a MapPoolEntry (tournament-level) not mutate GameMapPool.
         with patch.object(GameMatchConfig.objects, "get_or_create") as mock_cfg, \
+             patch.object(GameMatchConfig.objects, "filter"), \
              patch.object(MapPoolEntry.objects, "filter") as mock_filter, \
              patch.object(MapPoolEntry.objects, "create") as mock_create:
 

@@ -307,12 +307,12 @@ class TestSwissTOCClassification:
         assert tabs['brackets'] == 'Swiss rounds'
         assert 'standings' in tabs
 
-    def test_single_elimination_has_a_bracket_and_no_standings(self, organizer, game):
+    def test_single_elimination_has_a_bracket_and_shows_who_is_still_in(self, organizer, game):
         t = _make_live_tournament(organizer, game, slug='se-tabs-1')
         ctx = self._ctx_for(t, organizer)
 
         tabs = {tab['id']: tab['label'] for tab in ctx['toc_tabs']}
-        assert 'brackets' in tabs and 'standings' not in tabs
+        assert 'brackets' in tabs and 'standings' in tabs
 
     def test_round_robin_has_a_table_and_standings(self, organizer, game):
         t = _make_live_tournament(organizer, game, slug='rr-tabs-1', fmt=Tournament.ROUND_ROBIN)

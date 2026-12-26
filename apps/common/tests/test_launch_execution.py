@@ -42,7 +42,7 @@ class TaskExecutionTests(SimpleTestCase):
     def test_authenticated_cron_probe_failure_returns_500(self):
         from django.test import RequestFactory
         from deltacrown import lifecycle_cron as cron
-        runners = ('auto_advance', 'wrapup', 'no_show', 'lobby_close', 'payment_expiry',
+        runners = ('auto_advance', 'wrapup', 'no_show', 'payment_expiry',
                    'group_playoff_reconcile', 'auto_confirm_submissions', 'dispute_escalation')
         with ExitStack() as stack:
             stack.enter_context(patch.object(cron, '_CRON_SECRET', 'synthetic'))

@@ -38,6 +38,7 @@ from apps.tournaments.models import (
     Registration,
 )
 from apps.tournaments.services.group_stage_service import GroupStageService
+from apps.tournaments.services.series_length import usual_best_of
 
 logger = logging.getLogger(__name__)
 
@@ -474,6 +475,7 @@ class StageTransitionService:
             raise ValidationError(f"Bracket generation failed: {e}")
         
         # Persist MatchDTOs as Match objects
+        best_of = usual_best_of(stage.tournament)
         for idx, match_dto in enumerate(match_dtos, start=1):
             Match.objects.create(
                 tournament=stage.tournament,
@@ -481,6 +483,7 @@ class StageTransitionService:
                 participant2_id=match_dto.team_b_id if match_dto.team_b_id else None,
                 round_number=match_dto.round_number,
                 match_number=idx,
+                best_of=best_of,
                 state=Match.SCHEDULED,
                 lobby_info={
                     "stage_id": stage.id,

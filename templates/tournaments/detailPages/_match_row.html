@@ -1,16 +1,21 @@
 {% load tournament_filters %}{% with d=m.dx %}
 <article class="dx-mc k-{{ dx.kind }} t-{{ d.tone }}{% if d.mine %} is-mine{% endif %}"{% if d.href %} data-href="{{ d.href }}" tabindex="0" role="link"{% endif %}
   data-section="{{ d.section }}" data-group="{{ d.group }}" data-ts="{{ d.ts }}"{% if d.mine %} data-mine="1"{% endif %}
-  aria-label="{{ d.stage }}: {{ m.team1_name|default:'TBD' }} vs {{ m.team2_name|default:'TBD' }}{% if d.scores %}, {{ d.scores.0 }}–{{ d.scores.1 }}{% endif %}">
+  aria-label="{{ d.stage }}: {% if dx.kind == 'br' %}{% if m.lobby_top %}won by {{ m.lobby_top.0.name }}{% else %}{{ d.map|default:'map not announced' }}{% endif %}{% else %}{{ m.team1_name|default:'TBD' }} vs {{ m.team2_name|default:'TBD' }}{% if d.scores %}, {{ d.scores.0 }}–{{ d.scores.1 }}{% endif %}{% endif %}">
   <div class="dx-mc__st">
     <b>{% if d.tone == 'live' %}<span class="dx-dot is-pulse t-live" aria-hidden="true"></span>{% elif d.tone == 'done' %}<i data-lucide="{{ d.icon }}" aria-hidden="true"></i>{% endif %}{% if d.tone != 'live' or not d.scores %}{{ d.short }}{% else %}Live{% endif %}</b>
     <span>{{ d.stage }}{% if dx.kind != 'br' and d.bo %} · {{ d.bo }}{% endif %}</span>
   </div>
   <div class="dx-mc__teams">
+    {% if dx.kind == 'br' %}
+    {% for t in m.lobby_top %}<div class="dx-mc__t{% if forloop.first %} is-win{% else %} is-lose{% endif %}">{% dx_av t.name t.image 26 %}<span class="nm">{{ t.name }}</span><span class="dx-mc__k">{{ t.kills }} kill{{ t.kills|pluralize }}</span></div>
+    {% empty %}<div class="dx-mc__t"><span class="nm">{{ d.map|default:'Map not announced yet' }}</span></div>{% endfor %}
+    {% else %}
     <div class="dx-mc__t{% if d.winner == 1 %} is-win{% elif d.winner == 2 %} is-lose{% endif %}" data-side="a">{% if d.tbd1 %}{% dx_av '' '' 26 %}{% else %}{% dx_av m.team1_name m.team1_logo_url 26 %}{% endif %}<span class="nm{% if d.tbd1 %} is-tbd{% endif %}">{{ m.team1_name|default:'TBD' }}</span>{% if d.me1 %}<span class="dx-you">You</span>{% endif %}<b class="dx-mc__s">{% if d.scores %}{{ d.scores.0 }}{% endif %}</b></div>
     <div class="dx-mc__t{% if d.winner == 2 %} is-win{% elif d.winner == 1 %} is-lose{% endif %}" data-side="b">{% if d.tbd2 %}{% dx_av '' '' 26 %}{% else %}{% dx_av m.team2_name m.team2_logo_url 26 %}{% endif %}<span class="nm{% if d.tbd2 %} is-tbd{% endif %}">{{ m.team2_name|default:'TBD' }}</span>{% if d.me2 %}<span class="dx-you">You</span>{% endif %}<b class="dx-mc__s">{% if d.scores %}{{ d.scores.1 }}{% endif %}</b></div>
+    {% endif %}
   </div>
-  <div class="dx-mc__x">{% if d.pens %}<span class="dx-mc__pens" title="Won on penalties">Pens {{ d.pens.0 }}–{{ d.pens.1 }}</span>{% endif %}{% if d.map %}<span class="dx-mc__map"><i data-lucide="map" aria-hidden="true"></i>{{ d.map }}</span>{% endif %}{% if d.note %}<span class="dx-mc__note t-{{ d.tone }}"><i data-lucide="{{ d.icon }}" aria-hidden="true"></i>{{ d.note }}</span>{% endif %}</div>
+  <div class="dx-mc__x">{% if d.pens %}<span class="dx-mc__pens" title="Won on penalties">Pens {{ d.pens.0 }}–{{ d.pens.1 }}</span>{% endif %}{% if d.map and dx.kind != 'br' or d.map and m.lobby_top %}<span class="dx-mc__map"><i data-lucide="map" aria-hidden="true"></i>{{ d.map }}</span>{% endif %}{% if d.note %}<span class="dx-mc__note t-{{ d.tone }}"><i data-lucide="{{ d.icon }}" aria-hidden="true"></i>{{ d.note }}</span>{% endif %}</div>
   {% if d.room %}<div class="dx-mc__act"><a class="dx-btn dx-btn--primary dx-btn--sm" href="{{ d.room }}">Open match room</a></div>{% endif %}
 </article>
 {% endwith %}

@@ -34,8 +34,9 @@ from django.views import View
 from django.views.decorators.csrf import csrf_protect
 from django.views.generic import DetailView
 
+from apps.siteui.templatetags.dc_avatar import initials_avatar
 from apps.common.media import origin
-from apps.tournaments.services import match_settings as match_settings_fields
+from apps.tournaments.services import map_veto, match_settings as match_settings_fields
 from apps.tournaments.models import Match, MatchResultSubmission
 from apps.tournaments.models.dispute import DisputeRecord
 from apps.tournaments.services.match_lobby_service import (
@@ -76,11 +77,11 @@ PIPELINE_OVERRIDES = {
 # fallback inside the resolver — NOT here.
 
 DEFAULT_CREDENTIAL_SCHEMA = [
-    {"key": "lobby_code", "label": "Lobby Code", "kind": "text", "required": True},
+    {"key": "lobby_code", "label": "Lobby code", "kind": "text", "required": True},
     {"key": "password", "label": "Password", "kind": "text", "required": False},
     {"key": "map", "label": "Map", "kind": "text", "required": False},
     {"key": "server", "label": "Server", "kind": "text", "required": False},
-    {"key": "game_mode", "label": "Game Mode", "kind": "text", "required": False},
+    {"key": "game_mode", "label": "Game mode", "kind": "text", "required": False},
     {"key": "notes", "label": "Notes", "kind": "textarea", "required": False},
 ]
 
@@ -518,7 +519,7 @@ def _build_match_rules(match: Match, runtime: Dict[str, Any]) -> List[Dict[str, 
 
     pipeline_label = "Direct Setup" if phase_mode == "direct" else "Coin Toss -> Veto -> Lobby"
     _append_rule("Pipeline", pipeline_label)
-    _append_rule("Match Format", _format_match_format(default_match_format, best_of))
+    _append_rule("Match Format", _format_match_format("" if default_match_format.lower().startswith("bo") else default_match_format, best_of))
     _append_rule("Check-In", _build_check_in_rule_text(match, check_in_window))
     _append_rule("Result Evidence", "Required (image upload)" if evidence_required else "Optional")
 
@@ -601,14 +602,14 @@ def _mask_result_submissions_for_view(
     return masked, visibility
 
 
-def _credential_schema_for_game(*, game_key: str, game_slug: str, phase_mode: str) -> List[Dict[str, Any]]:
+def _credential_schema_for_game(*, game_key: str, game_slug: str, phase_mode: str, has_maps: bool = True) -> List[Dict[str, Any]]:
     if game_key == "efootball" or game_slug == "efootball":
         return deepcopy(EFOOTBALL_CREDENTIAL_SCHEMA)
 
     if phase_mode == "direct" and game_key in {"eafc", "fc", "fifa"}:
         return deepcopy(EFOOTBALL_CREDENTIAL_SCHEMA)
 
-    return deepcopy(DEFAULT_CREDENTIAL_SCHEMA)
+    return [deepcopy(row) for row in DEFAULT_CREDENTIAL_SCHEMA if has_maps or row["key"] != "map"]
 
 
 def _credential_schema_keys(schema: Any) -> List[str]:
@@ -644,31 +645,6 @@ def _deep_merge_dict(base: Dict[str, Any], incoming: Dict[str, Any]) -> Dict[str
         else:
             base[key] = value
     return base
-
-
-def _default_veto_sequence(best_of: int) -> List[Dict[str, Any]]:
-    """Hardcoded fallback used when no ``VetoConfiguration`` exists for the game.
-
-    Kept as a defensive last resort so existing tournaments without seeded
-    veto configs keep working. New game support should add a
-    ``VetoConfiguration`` row rather than extending this function.
-    """
-    if best_of >= 3:
-        return [
-            {"side": 1, "action": "ban"},
-            {"side": 2, "action": "ban"},
-            {"side": 1, "action": "pick"},
-            {"side": 2, "action": "pick"},
-            {"side": 1, "action": "ban"},
-            {"side": 2, "action": "ban"},
-        ]
-    return [
-        {"side": 1, "action": "ban"},
-        {"side": 2, "action": "ban"},
-        {"side": 1, "action": "ban"},
-        {"side": 2, "action": "ban"},
-        {"side": 1, "action": "pick"},
-    ]
 
 
 # Default veto step timer (seconds). Overridden per-game via VetoConfiguration.
@@ -723,6 +699,7 @@ def _compute_series_view(match: Match, workflow: Dict[str, Any]) -> Dict[str, An
     current_game = len(games) + 1 if not is_complete else len(games)
 
     # Map binding — picks list from veto first, then remaining pool.
+    # Without picks (veto still running, or a game without one) only the room details can name the map.
     veto = workflow.get("veto") if isinstance(workflow.get("veto"), dict) else {}
     picks: List[str] = [str(m) for m in (veto.get("picks") or []) if str(m or "").strip()]
     pool: List[str] = [str(m) for m in (veto.get("pool") or []) if str(m or "").strip()]
@@ -734,7 +711,7 @@ def _compute_series_view(match: Match, workflow: Dict[str, Any]) -> Dict[str, An
             return picks[game_idx_1based - 1]
         used = set(picks) | bans | {str(g.get("map") or "") for g in games if isinstance(g, dict)}
         remaining = [m for m in pool if m and m not in used]
-        if remaining:
+        if picks and remaining:
             return remaining[0]
         # Last resort: whatever credentials currently carry, or empty.
         creds = workflow.get("credentials") or {}
@@ -817,15 +794,15 @@ def _reset_workflow_for_next_game(workflow: Dict[str, Any], series_view: Dict[st
     workflow["final_result"] = None
 
 
-def _resolve_veto_template(match: Match, best_of: int) -> Tuple[List[Dict[str, Any]], int, bool]:
+def _resolve_veto_template(match: Match, best_of: int, maps: int) -> Tuple[List[Dict[str, Any]], int, bool]:
     """Return ``(sequence, time_per_action_seconds, auto_random_on_timeout)``.
 
     Resolution order:
-      1. Active ``VetoConfiguration`` for the match's game (domain="map") provides the sequence.
+      1. The newest active ``VetoConfiguration`` of the game (domain="map") that fits the match length and the pool.
       2. Per-tournament TOC Lobby Settings (``config['lobby']``) override timing/auto-pick:
          ``map_veto_seconds`` → time_per_action_seconds
          ``map_veto_auto_pick`` → auto_random_on_timeout
-      3. Hardcoded ``_default_veto_sequence(best_of)`` fallback with defaults.
+      3. ``map_veto.default_sequence`` with defaults.
 
     The VetoConfiguration ``sequence`` may use a per-step ``count`` to compress
     "side A bans 2" into one entry — we expand it to one workflow step per
@@ -840,15 +817,9 @@ def _resolve_veto_template(match: Match, best_of: int) -> Tuple[List[Dict[str, A
     if game is not None:
         try:
             from apps.games.models.rules import VetoConfiguration
-            cfg = (
-                VetoConfiguration.objects
-                .filter(game=game, domain="map", is_active=True)
-                .order_by("-updated_at")
-                .first()
-            )
-            if cfg and isinstance(cfg.sequence, list) and cfg.sequence:
+            for cfg in VetoConfiguration.objects.filter(game=game, domain="map", is_active=True).order_by("-updated_at"):
                 expanded: List[Dict[str, Any]] = []
-                for raw_step in cfg.sequence:
+                for raw_step in _safe_list(cfg.sequence):
                     if not isinstance(raw_step, dict):
                         continue
                     action = str(raw_step.get("action") or "ban").strip().lower()
@@ -860,18 +831,18 @@ def _resolve_veto_template(match: Match, best_of: int) -> Tuple[List[Dict[str, A
                         count = max(1, int(raw_step.get("count") or 1))
                     except (TypeError, ValueError):
                         count = 1
-                    for _ in range(count):
-                        expanded.append({"side": side, "action": action})
-                if expanded:
+                    expanded.extend({"side": side, "action": action} for _ in range(count))
+                if expanded and map_veto.fits(expanded, best_of, maps):
                     sequence = expanded
                     time_default = int(cfg.time_per_action_seconds or VETO_DEFAULT_STEP_SECONDS)
                     auto_default = bool(cfg.auto_random_on_timeout)
+                    break
         except Exception as exc:
             logger.warning("veto template resolution failed match=%s err=%s",
                            getattr(match, "id", None), exc)
 
     if sequence is None:
-        sequence = _default_veto_sequence(best_of)
+        sequence = map_veto.default_sequence(best_of, maps)
 
     # Tournament-level overrides from TOC Lobby Settings.
     try:
@@ -892,6 +863,10 @@ def _resolve_veto_template(match: Match, best_of: int) -> Tuple[List[Dict[str, A
         pass
 
     return sequence, time_default, auto_default
+
+
+def _side_name(match: Match, side: int) -> str:
+    return (match.participant1_name if side == 1 else match.participant2_name) or f"Side {side}"
 
 
 def _veto_step_expires_at(veto: Dict[str, Any]) -> Optional[str]:
@@ -1074,12 +1049,12 @@ def _resolve_lobby_policy(match: Match) -> Dict[str, Any]:
 
 
 def _resolve_phase_mode(match: Match, game_profile: Dict[str, Any]) -> str:
-    """Pick the phase pipeline (``veto`` / ``draft`` / ``direct``) for this match.
+    """Pick the phase pipeline (``veto`` / ``direct``) for this match.
 
     Resolution order (P2.D — pluggable):
       1. ``GameMatchPipeline`` for the match's game: ``require_map_veto`` → veto;
-         archetype ``moba`` → draft; otherwise → direct. This is the canonical
-         per-game config — adding a new game means seeding a pipeline row.
+         otherwise → direct (a MOBA draft is played inside the game). This is the
+         canonical per-game config — adding a new game means seeding a pipeline row.
       2. Legacy ``PIPELINE_OVERRIDES`` dict (deprecated). Kept so existing
          tournaments for games without a seeded pipeline keep working. Logs an
          INFO line so the gap is visible in monitoring.
@@ -1092,16 +1067,6 @@ def _resolve_phase_mode(match: Match, game_profile: Dict[str, Any]) -> str:
             if pipeline is not None:
                 if bool(getattr(pipeline, "require_map_veto", False)):
                     return "veto"
-                arch = ""
-                try:
-                    arch = str(pipeline.resolved_archetype() or "").lower()
-                except Exception:
-                    arch = str(getattr(pipeline, "archetype", "") or "").lower()
-                if arch == "moba":
-                    return "draft"
-                # Sports / duel_1v1 / battle_royale / tactical_fps without veto
-                # all enter the direct flow at the workflow level (BR has its
-                # own lobby pipeline elsewhere).
                 return "direct"
         except Exception as exc:
             logger.warning("phase mode resolution via GameMatchPipeline failed "
@@ -1119,17 +1084,14 @@ def _resolve_phase_mode(match: Match, game_profile: Dict[str, Any]) -> str:
 def _build_phase_order(phase_mode: str, effective_policy: Dict[str, Any]) -> Tuple[List[str], str]:
     phase_order: List[str] = []
 
-    allow_coin_toss = phase_mode in {"veto", "draft"} and bool(effective_policy.get("require_coin_toss"))
+    allow_coin_toss = phase_mode == "veto" and bool(effective_policy.get("require_coin_toss"))
     if allow_coin_toss:
         phase_order.append("coin_toss")
 
     phase1_kind = "none"
     include_phase1 = False
 
-    if phase_mode == "draft":
-        include_phase1 = True
-        phase1_kind = "draft"
-    elif phase_mode == "veto":
+    if phase_mode == "veto":
         include_phase1 = bool(effective_policy.get("require_map_veto"))
         phase1_kind = "veto" if include_phase1 else "none"
     elif phase_mode == "direct":
@@ -1279,7 +1241,7 @@ def _build_default_workflow(
         "notes": str(lobby_info.get("notes") or ""),
     }
 
-    veto_sequence, veto_time, veto_auto = _resolve_veto_template(match, best_of)
+    veto_sequence, veto_time, veto_auto = _resolve_veto_template(match, best_of, len(map_pool))
     base = {
         "phase": _phase_for_match_state(match, phase_order),
         "phase_order": list(phase_order),
@@ -1333,8 +1295,7 @@ def _ensure_match_workflow(match: Match, persist: bool = False) -> Tuple[Dict[st
 
     best_of = int(getattr(match, "best_of", 1) or 1)
     # Single resolution point — tournament override → game default → legacy
-    # fallback dict, all inside config_resolver. If everything's empty, fall
-    # back to placeholder labels so the UI can still render.
+    # fallback dict, all inside config_resolver.
     from apps.games.services.config_resolver import (
         resolve_map_pool,
         resolve_map_pool_by_game_slug,
@@ -1347,8 +1308,6 @@ def _ensure_match_workflow(match: Match, persist: bool = False) -> Tuple[Dict[st
         # Some pipelines normalize the game identifier to a canonical_game_key
         # distinct from game.slug; cover that path too.
         map_pool = resolve_map_pool_by_game_slug(game_key)
-    if not map_pool:
-        map_pool = ["Map 1", "Map 2", "Map 3", "Map 4", "Map 5"]
     # RP.F — Rich map metadata for premium UX (image URLs + codes). Always a
     # list aligned by name with ``map_pool``; entries may have empty
     # image_url if the game/tournament hasn't seeded images yet.
@@ -1362,6 +1321,8 @@ def _ensure_match_workflow(match: Match, persist: bool = False) -> Tuple[Dict[st
 
     policy = _resolve_lobby_policy(match)
     effective_policy = _safe_dict(policy.get("effective"))
+    if phase_mode == "veto" and not (map_pool and effective_policy.get("require_map_veto")):
+        phase_mode = "direct"  # nothing to ban: both sides confirm they are ready instead
     phase_order, phase1_kind = _build_phase_order(phase_mode, effective_policy)
 
     # Override with GameMatchPipeline if one exists for this game
@@ -1377,14 +1338,14 @@ def _ensure_match_workflow(match: Match, persist: bool = False) -> Tuple[Dict[st
         # "direct_ready" and "map_veto" become "phase1" internally
         mapped = []
         for p in pipeline_phases:
-            if p == "direct_ready":
+            if p in ("direct_ready", "map_veto"):
                 mapped.append("phase1")
-                phase1_kind = "direct"
-            elif p == "map_veto":
-                mapped.append("phase1")
-                phase1_kind = "veto"
-            elif p in PHASES:
+                phase1_kind = phase_mode
+            elif p in PHASES and (p != "coin_toss" or phase_mode == "veto"):
                 mapped.append(p)
+        if mapped and phase_mode == "direct" and "phase1" not in mapped:
+            mapped.insert(0, "phase1")
+            phase1_kind = "direct"
         if mapped:
             phase_order = mapped
 
@@ -1393,6 +1354,7 @@ def _ensure_match_workflow(match: Match, persist: bool = False) -> Tuple[Dict[st
         game_key=game_key,
         game_slug=game_slug,
         phase_mode=phase_mode,
+        has_maps=getattr(game, "category", "") != "MOBA",
     )
 
     lobby_info = _safe_dict(getattr(match, "lobby_info", {}))
@@ -1421,6 +1383,13 @@ def _ensure_match_workflow(match: Match, persist: bool = False) -> Tuple[Dict[st
     workflow = deepcopy(defaults)
     if existing:
         _deep_merge_dict(workflow, existing)
+
+    veto = _safe_dict(workflow.get("veto"))
+    if not veto.get("step"):  # nothing banned yet: follow the current match length, map pool and coin toss
+        toss_winner = _safe_dict(workflow.get("coin_toss")).get("winner_side")
+        veto["pool"] = defaults["veto"]["pool"]
+        veto["sequence"] = map_veto.starting_with(defaults["veto"]["sequence"], 2 if toss_winner == 2 else 1)
+        workflow["veto"] = veto
 
     workflow["mode"] = phase_mode
     workflow["phase_order"] = list(phase_order)
@@ -1601,11 +1570,6 @@ def _resolve_match_room_access(
     }
 
 
-def _fallback_avatar_url(seed: str) -> str:
-    token = str(seed or "?").strip()[:2] or "??"
-    return f"https://ui-avatars.com/api/?name={token}&background=0A0A0E&color=fff&size=64"
-
-
 def _normalize_media_url(value: Any) -> str:
     raw = str(value or "").strip()
     if not raw:
@@ -1639,24 +1603,6 @@ def _participant_media_map(match: Match) -> Dict[int, str]:
             except Exception:
                 logo_url = ""
             media_map[team.id] = logo_url
-
-        # Fallback: for teams without logos, use registrant avatar
-        empty_team_ids = {tid for tid, url in media_map.items() if not url}
-        if empty_team_ids:
-            from apps.tournaments.models.registration import Registration
-            for reg in Registration.objects.filter(
-                tournament=tournament,
-                team_id__in=empty_team_ids,
-            ).select_related("user", "user__profile")[:len(empty_team_ids)]:
-                if reg.team_id and not media_map.get(reg.team_id):
-                    avatar_url = ""
-                    try:
-                        profile = getattr(reg.user, "profile", None)
-                        if profile:
-                            avatar_url = _normalize_media_url(profile.get_avatar_url() or "")
-                    except Exception:
-                        pass
-                    media_map[reg.team_id] = avatar_url or _fallback_avatar_url(getattr(reg.user, "username", ""))
         return media_map
 
     from django.contrib.auth import get_user_model
@@ -1671,7 +1617,7 @@ def _participant_media_map(match: Match) -> Dict[int, str]:
                 avatar_url = _normalize_media_url(profile.get_avatar_url() or "")
         except Exception:
             avatar_url = ""
-        media_map[user.id] = avatar_url or _fallback_avatar_url(getattr(user, "username", ""))
+        media_map[user.id] = avatar_url or initials_avatar(user.username)
 
     return media_map
 
@@ -1744,13 +1690,22 @@ def _serialize_side_submission(submission: MatchResultSubmission, side: int) -> 
     }
 
 
+def _open_game(match: Match) -> Dict[str, int]:
+    """Filter for the reports of the game being played in a best-of-3/5/7; empty when the match is one result or over."""
+    if int(match.best_of or 1) <= 1 or match.state in (Match.COMPLETED, Match.FORFEIT, Match.CANCELLED):
+        return {}
+    return {"game_number": len(match.game_scores or []) + 1}
+
+
 def _side_submission_map(match: Match) -> Dict[int, MatchResultSubmission]:
     teams = {1: match.participant1_id, 2: match.participant2_id}
     team_ids = [tid for tid in teams.values() if tid]
     if not team_ids:
         return {}
 
-    rows = MatchResultSubmission.objects.filter(match=match, submitted_by_team_id__in=team_ids).order_by("-submitted_at")
+    rows = MatchResultSubmission.objects.filter(
+        match=match, submitted_by_team_id__in=team_ids, is_archived=False, **_open_game(match),
+    ).order_by("-submitted_at")
     resolved: Dict[int, MatchResultSubmission] = {}
 
     for row in rows:
@@ -1897,6 +1852,7 @@ def _build_room_payload(
         "game": {
             "name": runtime["game_name"],
             "slug": runtime["game_slug"],
+            "category": str(getattr(getattr(match.tournament, "game", None), "category", "") or ""),
             "pipeline_game_key": runtime.get("pipeline_game_key", ""),
             "pipeline_phases": runtime.get("pipeline_phases") or [],
             "phase_mode": runtime["phase_mode"],
@@ -2096,10 +2052,10 @@ class MatchRoomView(LoginRequiredMixin, DetailView):
                             opens_at_label = str(opens_at)
                         messages.info(
                             request,
-                            f"Match lobby opens at {opens_at_label} ({LOBBY_OPENS_BEFORE_MINUTES} minutes before kickoff).",
+                            f"Match lobby opens at {opens_at_label} ({LOBBY_OPENS_BEFORE_MINUTES} minutes before the start).",
                         )
                     else:
-                        messages.info(request, f"Match lobby opens {LOBBY_OPENS_BEFORE_MINUTES} minutes before kickoff.")
+                        messages.info(request, f"Match lobby opens {LOBBY_OPENS_BEFORE_MINUTES} minutes before the start.")
                 elif denied == "lobby_closed":
                     messages.warning(
                         request,
@@ -2166,7 +2122,7 @@ class MatchCheckInView(LoginRequiredMixin, View):
                         opens_at_label = str(opens_at)
                     messages.error(request, f"Match lobby opens at {opens_at_label}.")
                 else:
-                    messages.error(request, f"Match lobby opens {LOBBY_OPENS_BEFORE_MINUTES} minutes before kickoff.")
+                    messages.error(request, f"Match lobby opens {LOBBY_OPENS_BEFORE_MINUTES} minutes before the start.")
                 return redirect("tournaments:match_detail", slug=slug, match_id=match_id)
             if denied == "lobby_closed":
                 if request.headers.get("X-Requested-With") == "XMLHttpRequest":
@@ -2486,6 +2442,8 @@ class MatchRoomWorkflowView(LoginRequiredMixin, View):
                 return
             if is_staff and is_admin_mode:
                 return
+            if setup_phase and actor_side in (1, 2):  # a side that sets up the match in the room is there
+                setattr(match, f"participant{actor_side}_checked_in", True)
 
             current_phase = str(workflow.get("phase") or phase or "").strip().lower()
 
@@ -2544,7 +2502,7 @@ class MatchRoomWorkflowView(LoginRequiredMixin, View):
             # the ACTIVE submission for this side is relevant for result processing.
             return (
                 MatchResultSubmission.objects.filter(
-                    match=match, submitted_by_team_id=team_id, is_archived=False,
+                    match=match, submitted_by_team_id=team_id, is_archived=False, **_open_game(match),
                 )
                 .order_by("-submitted_at")
                 .first()
@@ -2575,9 +2533,6 @@ class MatchRoomWorkflowView(LoginRequiredMixin, View):
                 "submitted_at": timezone.now().isoformat(),
             }
 
-            if _latest_submission_for_side(side):
-                raise ValueError("Result already submitted for this side. Contact admin for correction.")
-
             submission = MatchResultSubmission(
                 match=match,
                 submitted_by_user_id=access.get("user_id"),
@@ -2596,12 +2551,7 @@ class MatchRoomWorkflowView(LoginRequiredMixin, View):
                 submission.proof_screenshot = proof_file
 
             # P3.6 — tag with the current game number in a BO3/BO5 series.
-            best_of_sub = int(getattr(match, "best_of", 1) or 1)
-            if best_of_sub > 1:
-                games_played = len(list(getattr(match, "game_scores", None) or []))
-                submission.game_number = games_played + 1  # 1-indexed current game
-            else:
-                submission.game_number = None
+            submission.game_number = _open_game(match).get("game_number")
 
             proof_dropped = _save_tolerating_storage_outage(submission)
             if proof_dropped:
@@ -2665,7 +2615,7 @@ class MatchRoomWorkflowView(LoginRequiredMixin, View):
         elif action == "coin_toss":
             _assert_checkin_gate(setup_phase=True)
             if mode != "veto":
-                raise ValueError("Coin toss is available only for Valorant veto pipeline.")
+                raise ValueError("This match has no coin toss.")
             if "coin_toss" not in phase_order:
                 raise ValueError("Coin toss is disabled by lobby policy.")
 
@@ -2698,6 +2648,9 @@ class MatchRoomWorkflowView(LoginRequiredMixin, View):
             toss["winner_side"] = winner_side
             toss["performed_at"] = timezone.now().isoformat()
             workflow["coin_toss"] = toss
+            veto_state = _safe_dict(workflow.get("veto"))
+            veto_state["sequence"] = map_veto.starting_with(_safe_list(veto_state.get("sequence")), winner_side)
+            workflow["veto"] = veto_state
 
             if phase == "coin_toss":
                 workflow["phase"] = _next_phase("coin_toss")
@@ -2711,7 +2664,7 @@ class MatchRoomWorkflowView(LoginRequiredMixin, View):
                         workflow["veto"] = veto_state
 
             changed = True
-            message = f"Coin toss resolved. Side {winner_side} won first control."
+            message = f"{_side_name(match, winner_side)} won the coin toss and starts the map veto."
 
         elif action == "veto_action":
             _assert_checkin_gate(setup_phase=True)
@@ -2729,16 +2682,7 @@ class MatchRoomWorkflowView(LoginRequiredMixin, View):
                 raise ValueError("Map selection is required.")
 
             veto = _safe_dict(workflow.get("veto"))
-            sequence = veto.get("sequence")
-            if not isinstance(sequence, list) or not sequence:
-                # Defensive on-demand init for workflows that predate
-                # _build_default_workflow seeding the timer fields.
-                resolved_seq, resolved_time, resolved_auto = _resolve_veto_template(match, int(runtime["best_of"]))
-                sequence = resolved_seq
-                veto["sequence"] = sequence
-                veto.setdefault("time_per_action_seconds", resolved_time)
-                veto.setdefault("auto_random_on_timeout", resolved_auto)
-
+            sequence = _safe_list(veto.get("sequence"))
             step = int(veto.get("step") or 0)
             if step >= len(sequence):
                 raise ValueError("Veto sequence is already complete.")
@@ -2765,7 +2709,6 @@ class MatchRoomWorkflowView(LoginRequiredMixin, View):
                 bans.append(item)
             else:
                 picks.append(item)
-                veto["selected_map"] = item
 
             veto["bans"] = bans
             veto["picks"] = picks
@@ -2777,30 +2720,14 @@ class MatchRoomWorkflowView(LoginRequiredMixin, View):
                 "at": timezone.now().isoformat(),
             }
 
-            if not veto.get("selected_map") and veto["step"] >= len(sequence):
-                remaining = [token for token in pool if token not in set(bans + picks)]
-                if remaining:
-                    veto["selected_map"] = remaining[0]
-                    if remaining[0] not in picks:
-                        picks.append(remaining[0])
-
-            # P2.B — re-prime (or clear) the per-step timer. Returns None when
-            # the sequence is complete; sweeper task skips matches with None.
+            # Re-prime the timer of the next step; None once the last one is done.
             veto["step_expires_at"] = _veto_step_expires_at(veto)
-
             workflow["veto"] = veto
-
-            selected_map = str(veto.get("selected_map") or "")
-            if selected_map:
-                workflow["phase"] = "lobby_setup" if "lobby_setup" in phase_order else _next_phase("phase1")
-                credentials = _safe_dict(workflow.get("credentials"))
-                if not str(credentials.get("map") or ""):
-                    credentials["map"] = selected_map
-                workflow["credentials"] = credentials
-                lobby_info["map"] = str(credentials.get("map") or "")
+            if map_veto.settle(workflow, int(runtime["best_of"])):
+                lobby_info["map"] = str(workflow["credentials"]["map"] or "")
 
             changed = True
-            message = f"Veto updated: side {actor_side} {expected_action}ed {item}."
+            message = f"{_side_name(match, actor_side)} {'banned' if expected_action == 'ban' else 'picked'} {item}."
 
         elif action == "veto_force_advance":
             # Client-triggered fallback when the veto timer has expired but the
@@ -2834,19 +2761,11 @@ class MatchRoomWorkflowView(LoginRequiredMixin, View):
                 logger.warning("veto_force_advance failed match=%s err=%s", match.id, _auto_err)
                 raise ValueError("Auto-pick failed. An admin will resolve this manually.")
 
-            # Reflect any newly selected map into credentials/lobby info.
-            veto_post = _safe_dict(workflow.get("veto"))
-            selected_map = str(veto_post.get("selected_map") or "")
-            if selected_map:
-                workflow["phase"] = "lobby_setup" if "lobby_setup" in phase_order else _next_phase("phase1")
-                credentials = _safe_dict(workflow.get("credentials"))
-                if not str(credentials.get("map") or ""):
-                    credentials["map"] = selected_map
-                workflow["credentials"] = credentials
-                lobby_info["map"] = selected_map
+            if _safe_dict(workflow.get("veto")).get("selected_map"):
+                lobby_info["map"] = str(_safe_dict(workflow.get("credentials")).get("map") or "")
 
             changed = True
-            message = "Auto-pick applied — veto step advanced."
+            message = "Time ran out, so a map was chosen at random."
 
         elif action == "direct_ready":
             _assert_checkin_gate(allow_direct_ready_action=True)
@@ -2874,7 +2793,7 @@ class MatchRoomWorkflowView(LoginRequiredMixin, View):
                     match.state = Match.CHECK_IN
 
             changed = True
-            message = "Ready status updated."
+            message = f"{_side_name(match, actor_side)} is ready."
 
         elif action == "save_credentials":
             _assert_checkin_gate(setup_phase=True)
@@ -2942,7 +2861,7 @@ class MatchRoomWorkflowView(LoginRequiredMixin, View):
                     raise ValueError("Complete map veto before sharing lobby credentials.")
                 workflow["phase"] = "lobby_setup"
             elif phase == "phase1":
-                # phase1 is the meta-phase for veto / draft / direct setup.
+                # phase1 is the meta-phase for veto / direct setup.
                 veto_state = _safe_dict(workflow.get("veto"))
                 veto_done = bool(veto_state.get("selected_map"))
                 ready_state = _safe_dict(workflow.get("direct_ready"))
@@ -2956,7 +2875,7 @@ class MatchRoomWorkflowView(LoginRequiredMixin, View):
                 raise ValueError("Credentials can only be saved during lobby setup phases.")
 
             changed = True
-            message = "Host broadcasted lobby credentials."
+            message = "The room details are shared."
 
         elif action == "start_live":
             _assert_checkin_gate()
@@ -2973,7 +2892,7 @@ class MatchRoomWorkflowView(LoginRequiredMixin, View):
             # pre-match lobby window so teams can prepare ahead of time.
             scheduled_time = getattr(match, "scheduled_time", None)
             if scheduled_time and timezone.now() < scheduled_time and not is_admin_mode:
-                raise ValueError("Match cannot start until the scheduled kickoff time.")
+                raise ValueError("Match cannot start until its start time.")
 
             workflow["phase"] = "live"
             if match.state in (Match.SCHEDULED, Match.CHECK_IN, Match.READY, Match.PENDING_RESULT):
@@ -2982,7 +2901,7 @@ class MatchRoomWorkflowView(LoginRequiredMixin, View):
                 match.started_at = timezone.now()
 
             changed = True
-            message = "Match marked live."
+            message = "The match is live."
 
         elif action == "start_results":
             if actor_side not in (1, 2) and not is_staff:
@@ -2996,7 +2915,7 @@ class MatchRoomWorkflowView(LoginRequiredMixin, View):
                 match.state = Match.PENDING_RESULT
 
             changed = True
-            message = "Match advancing to result submission."
+            message = "The game is over. Both sides send the result now."
 
         elif action == "submit_result":
             if actor_side not in (1, 2):
@@ -3008,14 +2927,7 @@ class MatchRoomWorkflowView(LoginRequiredMixin, View):
             if match.state in (Match.COMPLETED, Match.CANCELLED, Match.FORFEIT, Match.DISPUTED):
                 raise ValueError("Match is already complete. No further results accepted.")
 
-            # P2.C verification — for BO3/BO5, only a PENDING submission from
-            # this side blocks. Once a game's submissions transition to
-            # CONFIRMED/FINALIZED (mirror resolved, game recorded), the side
-            # is free to submit for the next game. For BO1 this is identical
-            # to the legacy behaviour because BO1 never leaves CONFIRMED until
-            # FINALIZED, and both are non-PENDING.
-            _latest_active = _latest_submission_for_side(actor_side)
-            if _latest_active and _latest_active.status == MatchResultSubmission.STATUS_PENDING:
+            if _latest_submission_for_side(actor_side):
                 raise ValueError("Result already submitted. You cannot edit it. Contact admin for correction.")
 
             score_for = self._parse_int(payload.get("score_for"), "score_for")
@@ -3061,6 +2973,7 @@ class MatchRoomWorkflowView(LoginRequiredMixin, View):
             workflow["result_submissions"] = submissions
             workflow["phase"] = "results"
             workflow["result_status"] = "pending"
+            message = f"{_side_name(match, actor_side)} sent the result."
 
             if match.state in (Match.SCHEDULED, Match.CHECK_IN, Match.READY, Match.LIVE):
                 match.state = Match.PENDING_RESULT
@@ -3150,8 +3063,8 @@ class MatchRoomWorkflowView(LoginRequiredMixin, View):
                                 "verified_at": timezone.now().isoformat(),
                             }
                             message = (
-                                f"Series complete — side {winner_side} wins "
-                                f"{p1_wins}-{p2_wins}."
+                                f"{_side_name(match, winner_side)} won the match "
+                                f"{max(p1_wins, p2_wins)}–{min(p1_wins, p2_wins)}."
                             )
                         else:
                             # Game recorded; advance to next game.
@@ -3161,9 +3074,8 @@ class MatchRoomWorkflowView(LoginRequiredMixin, View):
                             if match.state == Match.PENDING_RESULT:
                                 match.state = Match.LIVE
                             message = (
-                                f"Game {len(series_view['games'])} recorded "
-                                f"({p1_wins}-{p2_wins} series). Next map: "
-                                f"{series_view.get('current_map') or 'pending veto'}."
+                                f"{_side_name(match, game_winner)} won game {len(series_view['games'])}. "
+                                f"The match stands at {p1_wins}–{p2_wins}."
                             )
                         # BO3+ branch is fully handled — fall through to the
                         # common tail at the bottom of the handler (which sets
@@ -3259,7 +3171,7 @@ class MatchRoomWorkflowView(LoginRequiredMixin, View):
                                 "winner_side": winner_side,
                                 "verified_at": timezone.now().isoformat(),
                             }
-                            message = "Result verified and match completed."
+                            message = "Both results match. The match is finished."
                 else:
                     for side_sub in (sub_1, sub_2):
                         if not side_sub:
@@ -3284,7 +3196,7 @@ class MatchRoomWorkflowView(LoginRequiredMixin, View):
                     workflow["phase"] = "results"
                     match.state = Match.PENDING_RESULT
                     message = ("Scores match. Required evidence is missing, so an organizer must approve the result."
-                               if evidence_hold else "Score mismatch detected. Awaiting staff resolution.")
+                               if evidence_hold else "The two results are different. An organizer decides.")
 
             if getattr(submission, "_proof_dropped", False):
                 message = f"{message} {origin.UPLOAD_UNAVAILABLE}"

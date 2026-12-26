@@ -81,7 +81,7 @@
         {% elif match_core.is_finished %}
         <p class="mcp-note">This match is finished. The result above is final.</p>
         {% else %}
-        <p class="mcp-note">The match room opens before kick-off{% if lobby_window_opens_at %}, at {{ lobby_window_opens_at|date:"g:i A, M j" }}{% endif %}.</p>
+        <p class="mcp-note">The match room opens before the start{% if lobby_window_opens_at %}, at {{ lobby_window_opens_at|date:"g:i A, M j" }}{% endif %}.</p>
         {% endif %}
       </section>
       {% endif %}
@@ -93,7 +93,7 @@
         <ul class="mcp-kv">
           <li><span>Stage</span><b>{% if group_label %}{{ group_label }} · {% endif %}{{ match_core.round_label }}</b></li>
           {% if not is_br_layout %}<li><span>Format</span><b>{% if match_core.best_of > 1 %}Best of {{ match_core.best_of }}{% else %}Single game{% endif %}</b></li>{% endif %}
-          <li><span>Kick-off</span><b>{% if match_core.scheduled_time %}{{ match_core.scheduled_time|date:"D, M j · g:i A" }}{% else %}To be set{% endif %}</b></li>
+          <li><span>Start</span><b>{% if match_core.scheduled_time %}{{ match_core.scheduled_time|date:"D, M j · g:i A" }}{% else %}To be set{% endif %}</b></li>
           <li><span>Status</span><b id="mc-state-display">{{ match_core.state_display }}</b></li>
         </ul>
         <div class="mcp-links">
@@ -114,7 +114,7 @@
             </button>
             {% endfor %}
           </div>
-          {% if not match_poll.open %}<p class="mcc-sub" id="mc-poll-closed">Voting closed at kick-off.</p>{% elif not match_poll.viewer_can_vote %}<a class="mcp-btn" href="{{ viewer_login_url }}">Sign in to vote</a>{% endif %}
+          {% if not match_poll.open %}<p class="mcc-sub" id="mc-poll-closed">Voting closed when the match started.</p>{% elif not match_poll.viewer_can_vote %}<a class="mcp-btn" href="{{ viewer_login_url }}">Sign in to vote</a>{% endif %}
         </div>
       </section>
 

@@ -29,7 +29,7 @@
     }).join('') || (query ? TOC.empty('search', 'No match found') : filter === 'missing' ? TOC.empty('circle-check', 'Every match has a code') : TOC.empty('key-round', 'No upcoming matches', 'Matches show up here until they are finished.'));
 
     const form = $('lobby-rules');
-    if (!form.contains(document.activeElement)) {
+    if (!form.hasAttribute('data-editing')) {
       Object.entries(data.config).forEach(([key, value]) => { const field = form.elements[key]; if (field) field[field.type === 'checkbox' ? 'checked' : 'value'] = value; });
       form.querySelectorAll('[data-only]').forEach((part) => { part.hidden = !data.capabilities[part.dataset.only]; });
     }
@@ -59,10 +59,12 @@
   }
   const copy = (code) => navigator.clipboard.writeText(code).then(() => TOC.toast('Code copied.', 'success'), () => TOC.toast('Your browser did not allow copying.', 'warning'));
 
-  function saveRules() {
+  async function saveRules() {
     const body = {};
     [...$('lobby-rules').elements].filter((field) => field.name).forEach((field) => { body[field.name] = field.type === 'checkbox' ? field.checked : field.value; });
-    return act(api.post('lobby/config/', body), 'Match room rules saved.');
+    if (!(await act(api.post('lobby/config/', body), 'Match room rules saved.'))) return;
+    Object.assign(data.config, body);
+    TOC.lock($('lobby-rules'));
   }
 
   $('lobby-find').addEventListener('input', () => data && render());

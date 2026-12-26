@@ -80,7 +80,7 @@ class CommandCenterService:
         if tournament.registration_end:
             now = timezone.now()
             time_until_close = tournament.registration_end - now
-            if timedelta(0) < time_until_close <= timedelta(hours=24):
+            if tournament.status == tournament.REGISTRATION_OPEN and timedelta(0) < time_until_close <= timedelta(hours=24):
                 hours_left = int(time_until_close.total_seconds() / 3600)
                 alerts.append({
                     'severity': cls.WARNING,

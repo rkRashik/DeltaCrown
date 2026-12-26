@@ -25,7 +25,7 @@
         return node;
     };
     const slug = (text) => text.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40);
-    let config = null, questions = [], dirty = false;
+    let config = null, questions = [], dirty = false, saved = '';
 
     function status(message, bad = false) { $('status').textContent = message; $('status').classList.toggle('tc-error', bad); }
     function changed() { dirty = true; $('save').disabled = false; status('Not saved yet'); preview(); }
@@ -96,6 +96,7 @@
 
     function apply(data) {
         config = data;
+        saved = JSON.stringify(data);
         questions = (data.communication_channels || []).map((q) => ({ ...q }));
         $('passport').textContent = data.passport_required
             ? 'A Game Passport is needed too, so the game ID is checked.'
@@ -128,6 +129,7 @@
                 headers: { 'Content-Type': 'application/json', 'X-CSRFToken': form.elements.csrfmiddlewaretoken.value } });
             apply(data.configuration);
             status('Saved');
+            window.TOC.lock(form);
         } catch (error) {
             status(error.message, true);
         } finally {
@@ -139,6 +141,7 @@
         renderQuestions(); changed();
         $('questions').lastElementChild.querySelector('input').focus();
     };
+    form.addEventListener('toc:cancel', () => { apply(JSON.parse(saved)); status(''); });
     window.addEventListener('beforeunload', (event) => { if (dirty) event.preventDefault(); });
-    send().then((data) => { apply(data); status('No changes yet'); }).catch((error) => status(error.message, true));
+    send().then((data) => { apply(data); status(''); }).catch((error) => status(error.message, true));
 })();
