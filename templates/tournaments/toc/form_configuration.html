@@ -205,10 +205,9 @@
       if (new Set(keys).size !== keys.length) { status('Two questions have the same key.', 'error'); return; }
       $('save').disabled = true;
       status('Saving…');
-      const token = (document.cookie.match(/(?:^|; )csrftoken=([^;]+)/) || [])[1] || '';
       try {
         const response = await fetch(API, { method: 'PUT', credentials: 'same-origin',
-          headers: { 'Content-Type': 'application/json', 'X-CSRFToken': decodeURIComponent(token) }, body: JSON.stringify(payload) });
+          headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}' }, body: JSON.stringify(payload) });
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || data.detail || 'Save failed');
         apply(data.configuration);

@@ -72,15 +72,6 @@
 
   // ── CSRF / fetch helpers ──────────────────────────────────────────
 
-  function getCookie(name) {
-    const cookies = (document.cookie || '').split(';');
-    for (const c of cookies) {
-      const v = c.trim();
-      if (v.startsWith(name + '=')) return decodeURIComponent(v.substring(name.length + 1));
-    }
-    return '';
-  }
-
   async function jsonFetch(url, options = {}) {
     const init = Object.assign({ method: 'GET', credentials: 'same-origin', headers: {} }, options);
     init.headers = Object.assign({
@@ -89,7 +80,7 @@
       'X-Requested-With': 'XMLHttpRequest',
     }, init.headers || {});
     if (init.method && init.method.toUpperCase() !== 'GET') {
-      init.headers['X-CSRFToken'] = getCookie('csrftoken');
+      init.headers['X-CSRFToken'] = document.querySelector('meta[name="csrf-token"]').content; // the cookie is HttpOnly in production
     }
     let res;
     try { res = await fetch(url, init); }
