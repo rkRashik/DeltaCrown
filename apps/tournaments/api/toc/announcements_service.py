@@ -9,8 +9,9 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
-from apps.tournaments.models import Tournament, TournamentAnnouncement
+from apps.tournaments.models import Tournament, TournamentAnnouncement, TournamentStaffAssignment
 from apps.tournaments.realtime.broadcast import broadcast_event
+from apps.tournaments.services import message_ideas
 
 logger = logging.getLogger("toc.announcements")
 
@@ -94,20 +95,18 @@ class TOCAnnouncementsService:
     # Notify people about it
     # ------------------------------------------------------------------
 
-    PLAYING = ("confirmed", "auto_approved")
-    OUT = ("rejected", "cancelled", "no_show", "draft")
-
     @classmethod
     def publish(cls, tournament: Tournament, data: dict, user=None) -> dict:
         """Post an announcement and, if asked, notify people about it.
 
-        ``notify``: "" | "all" | "registered" | "checked_in" | "staff". A staff message is never posted publicly.
+        ``notify``: "" | "staff" | one of message_ideas.AUDIENCES. A staff message is never posted publicly.
+        Players picked by their match get their own opponent, time and match page.
         """
         title = str(data.get("title") or "").strip()[:200]
         target = str(data.get("notify") or "")
         if not title:
             raise ValidationError({"error": "Write a title first."})
-        if target not in ("", "all", "registered", "checked_in", "staff"):
+        if target not in ("", "staff", *message_ideas.AUDIENCES):
             raise ValidationError({"error": "Pick who gets this message."})
 
         data = {**data, "title": title}
@@ -121,29 +120,22 @@ class TOCAnnouncementsService:
         Notification.objects.bulk_create([
             Notification(
                 recipient_id=uid,
-                title=f"[{tournament.name}] {title}"[:200],
-                body=str(data.get("message") or "")[:300],
-                category="tournament",
-                url=f"/toc/{tournament.slug}/" if target == "staff" else f"/tournaments/{tournament.slug}/",
+                title=f"[{tournament.name}] {title}"[:140],
+                body=" ".join(filter(None, [line, str(data.get("message") or "")]))[:300],
+                category=Notification.NotificationCategory.TOURNAMENT,  # bulk_create skips the spelling fix in save()
+                url=link or (f"/toc/{tournament.slug}/" if target == "staff" else f"/tournaments/{tournament.slug}/"),
             )
-            for uid in recipients
+            for uid, (line, link) in recipients.items()
         ], ignore_conflicts=True)
         return {**result, "notified": len(recipients)}
 
     @classmethod
-    def _recipients(cls, tournament: Tournament, target: str) -> list[int]:
-        from apps.tournaments.models import Registration, TournamentStaffAssignment
-        from apps.tournaments.services.notification_service import TournamentNotificationService
-
+    def _recipients(cls, tournament: Tournament, target: str) -> dict:
+        """{user id: (their own first line, link)}"""
         if target == "staff":
             staff = TournamentStaffAssignment.objects.filter(tournament=tournament, is_active=True)
-            return list({tournament.organizer_id, *staff.values_list("user_id", flat=True)})
-        registrations = Registration.objects.filter(tournament=tournament, is_deleted=False).exclude(status__in=cls.OUT)
-        if target != "all":
-            registrations = registrations.filter(status__in=cls.PLAYING)
-        if target == "checked_in":
-            registrations = registrations.filter(checked_in=True)
-        return TournamentNotificationService.player_ids(registrations)
+            return {uid: ("", "") for uid in {tournament.organizer_id, *staff.values_list("user_id", flat=True)}}
+        return message_ideas.Context(tournament).audience(target)
 
     # ------------------------------------------------------------------
     # Helpers

@@ -465,3 +465,4 @@ form[data-lock]:not([data-editing]) .tc-savebar > .tc-hint:empty { display: none
 .tc-lock:disabled .tournament-editor { border: 0; background: none; box-shadow: none; }
 .tc-lock:disabled .tournament-editor-body { min-height: 1.7em; padding: 0; background: none; cursor: default; }
 .tc-lock:disabled .tournament-editor-body[data-empty="true"]::before { content: 'Not set'; }
+@media (max-width: 860px) { .tc-idea .tc-row__main { flex-basis: calc(100% - 60px); } .tc-idea .tc-row__actions { padding-left: 48px; } }

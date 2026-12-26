@@ -7,6 +7,7 @@ from rest_framework.response import Response
 
 from apps.tournaments.api.toc.base import TOCBaseView
 from apps.tournaments.api.toc.announcements_service import TOCAnnouncementsService
+from apps.tournaments.services import message_ideas
 
 logger = logging.getLogger("toc.announcements")
 
@@ -55,6 +56,7 @@ class AnnouncementListView(TOCBaseView):
         return Response({
             "announcements": data,
             "lifecycle": lifecycle,
+            **message_ideas.build(self.tournament),
         })
 
     def post(self, request, slug):

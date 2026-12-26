@@ -4,6 +4,10 @@
         <div class="tc-head__actions"><button type="button" class="tc-btn tc-btn-primary" data-cap-require="make_announcements" data-click="TOC.announcements.compose"><i data-lucide="plus" aria-hidden="true"></i>New message</button></div>
     </header>
     <div class="tc-stack">
+        <section id="announcements-ideas" class="tc-panel" data-cap-require="make_announcements" hidden>
+            <div class="tc-panel__head"><h2>Good to send now</h2></div>
+            <div id="announcements-ideas-list" class="tc-rows tc-panel__list"></div>
+        </section>
         <div id="announcements-list" class="tc-card tc-rows"><div class="tc-skel"><i></i><i></i><i></i></div></div>
         <section id="announcements-auto" class="tc-panel" hidden>
             <div class="tc-panel__head"><h2>Posted automatically</h2><button type="button" class="tc-link" data-click="TOC.navigate" data-click-args='["notifications"]'>Change these</button></div>
