@@ -205,9 +205,9 @@
     const button = $('#btn-confirm-finalize');
     button.setAttribute('aria-busy', 'true');
     try {
-      const result = await TOC.fetch(`${API}/lifecycle/finalize/`, { method: 'POST', body: { force: !!$('#finalize-force')?.checked } });
+      await TOC.fetch(`${API}/lifecycle/finalize/`, { method: 'POST', body: { force: !!$('#finalize-force')?.checked } });
       $('#modal-finalize').close();
-      TOC.toast(result.message || 'The event is finished.', 'success');
+      TOC.toast('The event is finished.', 'success');
       load();
     } catch (e) {
       TOC.toast(e.payload?.reason || e.message || 'The event could not be finished.', 'error');

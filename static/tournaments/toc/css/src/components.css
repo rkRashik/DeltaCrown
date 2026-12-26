@@ -180,7 +180,7 @@ fieldset.tc-field { display: grid; gap: 8px; }
 .toc-workspace dialog[open] { animation: tc-rise .18s ease-out; }
 :is(.tc-dialog, .toc-stage-dialog) h2 { font-size: 18px; font-weight: 680; }
 :is(.tc-dialog, .toc-stage-dialog) h2 + p { margin-top: 6px; color: var(--ws-muted); }
-.toc-stage-dialog > label { display: block; margin: 16px 0 6px; font-size: 13.5px; font-weight: 550; }
+.toc-stage-dialog > label:not(.toc-stage-choice) { display: block; margin: 16px 0 6px; font-size: 13.5px; font-weight: 550; }
 .toc-stage-dialog > .tc-input { width: 100%; }
 .toc-stage-dialog fieldset { margin-top: 14px; }
 .toc-stage-dialog legend { margin-bottom: 8px; font-size: 13.5px; font-weight: 550; }

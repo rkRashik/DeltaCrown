@@ -197,6 +197,14 @@ class SwissService:
             p["buchholz"] = sum(standings.get(opp_id, {}).get("wins", 0) for opp_id in p["opponent_ids"])
         return sorted(standings.values(), key=lambda p: (-p["wins"], p["losses"], -p["buchholz"], p["seed"]))
 
+    @staticmethod
+    def table(tournament) -> Dict[int, Dict]:
+        """{participant id: its row with a rank} in table order, or {} when the event is not Swiss."""
+        from apps.tournaments.models.bracket import Bracket
+        bracket = Bracket.objects.filter(tournament=tournament, format=Bracket.SWISS).first()
+        rows = SwissService.get_standings(bracket) if bracket else []
+        return {row["id"]: {**row, "rank": rank} for rank, row in enumerate(rows, start=1)}
+
     # ----------------------------------------------------------------
     # Private helpers
     # ----------------------------------------------------------------

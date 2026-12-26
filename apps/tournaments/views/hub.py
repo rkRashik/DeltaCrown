@@ -5493,7 +5493,13 @@ class HubStandingsAPIView(LoginRequiredMixin, View):
                 'round_losses': s['round_losses'],
             })
 
-        rows.sort(key=lambda r: (-r['points'], -r['wins'], -r['map_diff'], -r['round_diff']))
+        from apps.tournaments.services.swiss_service import SwissService
+        swiss = SwissService.table(tournament)
+        for r in rows:
+            place = swiss.get(r['participant_id'])
+            if place:  # a round of rest counts as a win, and a win is one point
+                r.update(wins=place['wins'], losses=place['losses'], points=place['wins'])
+        rows.sort(key=lambda r: (swiss.get(r['participant_id'], {}).get('rank', 0), -r['points'], -r['wins'], -r['map_diff'], -r['round_diff']))
         for i, r in enumerate(rows, 1):
             r['rank'] = i
 
