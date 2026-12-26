@@ -201,3 +201,46 @@ class TrainingCancelTests(Base):
         practice.refresh_from_db()
         self.assertEqual(practice.status, 'CANCELLED')
         self.assertEqual(TryoutApplication.objects.count(), 0)
+
+
+class TeamFeedTests(Base):
+    def test_a_post_is_shared_only_when_asked_and_can_be_deleted(self):
+        from apps.organizations.models import TeamAnnouncement
+        from apps.siteui.models import CommunityPost
+        self.team.visibility = 'PUBLIC'
+        self.team.save()
+        self.assertEqual(self.api(self.owner, 'community/posts/', {'content': 'Practice at 9', 'share': False})[0], 200)
+        self.assertEqual(CommunityPost.objects.count(), 0)
+        self.api(self.owner, 'community/posts/', {'content': 'We won', 'share': True})
+        self.assertEqual(CommunityPost.objects.count(), 1)
+        self.team.visibility = 'PRIVATE'
+        self.team.save()
+        self.api(self.owner, 'community/posts/', {'content': 'Secret', 'share': True})
+        self.assertEqual(CommunityPost.objects.count(), 1)
+        post = TeamAnnouncement.objects.first()
+        self.assertEqual(self.api(self.player, f'community/posts/{post.pk}/delete/')[0], 403)
+        rival = self.make_team('Rivals', UserFactory(username='rival'))
+        self.client.force_login(rival.created_by)
+        self.assertEqual(self.client.post(f'/api/vnext/teams/{rival.slug}/community/posts/{post.pk}/delete/').status_code, 404)
+        self.assertEqual(self.api(self.owner, f'community/posts/{post.pk}/delete/')[0], 200)
+        self.assertFalse(TeamAnnouncement.objects.filter(pk=post.pk).exists())
+
+
+class HqEditRightsTests(Base):
+    def test_the_page_offers_only_what_the_server_allows(self):
+        import re
+        from html import unescape
+        manager, coach = UserFactory(username='mgr'), UserFactory(username='coachy')
+        TeamMembershipFactory(team=self.team, user=manager, role=MembershipRole.MANAGER)
+        TeamMembershipFactory(team=self.team, user=coach, role=MembershipRole.COACH)
+        TeamMembershipFactory(team=self.team, user=self.player, role=MembershipRole.PLAYER)
+
+        def rights(user):
+            self.client.force_login(user)
+            html = self.client.get(f'/teams/{self.team.slug}/manage/', follow=True).content.decode()
+            rows = [json.loads(unescape(x)) for x in re.findall(r'data-hq-member="([^"]+)"', html)]
+            return {r['id']: r['edit'] for r in rows}
+        ids = dict(TeamMembership.objects.filter(team=self.team).values_list('user__username', 'pk'))
+        self.assertEqual(rights(self.owner), {ids['boss']: 'lineup', ids['mgr']: 'full', ids['coachy']: 'full', ids['newbie']: 'full'})
+        self.assertEqual(rights(manager), {ids['mgr']: 'lineup', ids['coachy']: 'full', ids['newbie']: 'full'})
+        self.assertEqual(rights(self.player), {ids['newbie']: 'self'})

@@ -1122,6 +1122,11 @@ def update_profile(request, slug):
     if 'emergency_contact_phone' in data:
         team.emergency_contact_phone = (data.get('emergency_contact_phone') or '').strip()
     
+    if data.get('platform'):
+        if data['platform'] not in ('PC', 'Mobile', 'Console', 'Cross-Platform'):
+            return JsonResponse({'error': 'Choose a platform from the list.'}, status=400)
+        team.platform = data['platform']
+
     # Handle file uploads
     if logo:
         team.logo = logo
@@ -1970,6 +1975,31 @@ def cancel_invite(request, slug, invite_id):
     return JsonResponse({'success': True, 'message': 'Invite cancelled.'})
 
 
+def _event_text(ev):
+    """One plain sentence for a roster change."""
+    who, meta = ev.user.username if ev.user else 'Someone', ev.metadata or {}
+    if ev.event_type == MembershipEventType.ROLE_CHANGED:
+        parts = []
+        if ev.new_role and ev.new_role != ev.old_role:
+            parts.append(f'is now {MembershipRole(ev.new_role).label}' if ev.new_role in MembershipRole.values else f'is now {ev.new_role}')
+        def changed(key):
+            return meta[key].get('new') if isinstance(meta.get(key), dict) else None
+        if changed('is_tournament_captain') is not None:
+            parts.append('is the captain' if changed('is_tournament_captain') else 'is no longer the captain')
+        if changed('roster_slot'):
+            parts.append({'STARTER': 'moved to the starting lineup', 'SUBSTITUTE': 'moved to substitute'}.get(changed('roster_slot'), 'moved to staff'))
+        if changed('player_role'):
+            parts.append(f'plays {changed("player_role")}')
+        if changed('display_name'):
+            parts.append(f'shows as {changed("display_name")}')
+        return f'{who} {", ".join(parts)}' if parts else f'{who}: details updated'
+    return {
+        MembershipEventType.JOINED: f'{who} joined the team',
+        MembershipEventType.REMOVED: f'{who} was removed from the team',
+        MembershipEventType.LEFT: f'{who} left the team',
+    }.get(ev.event_type, f'{who}: {ev.get_event_type_display().lower()}')
+
+
 # â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 # 15. Activity Timeline (History Section)
 # â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -2004,7 +2034,7 @@ def activity_timeline(request, slug):
     
     if filter_type == 'roster':
         events_qs = events_qs.filter(event_type__in=['JOINED', 'REMOVED', 'ROLE_CHANGED', 'LEFT'])
-    elif filter_type == 'settings' or filter_type == 'profile':
+    elif filter_type in ('settings', 'profile', 'tournament'):
         events_qs = events_qs.none()
 
     for ev in events_qs[:50]:
@@ -2012,7 +2042,7 @@ def activity_timeline(request, slug):
             'id': f'me-{ev.id}',
             'source': 'membership',
             'event_type': ev.event_type,
-            'description': f'{ev.user.username if ev.user else "?"} — {ev.get_event_type_display() if hasattr(ev, "get_event_type_display") else ev.event_type}',
+            'description': _event_text(ev),
             'user': ev.user.username if ev.user else None,
             'actor': ev.actor.username if ev.actor else None,
             'old_role': ev.old_role or '',
@@ -2558,7 +2588,6 @@ def community_data(request, slug):
     gallery = list(
         TeamMedia.objects.filter(team=team)
         .order_by('-created_at')[:50]
-        .values('id', 'title', 'category', 'file', 'file_url', 'created_at')
     )
     highlights = list(
         TeamHighlight.objects.filter(team=team)
@@ -2577,10 +2606,10 @@ def community_data(request, slug):
             'time_ago': timesince(p['created_at'], now) + ' ago' if p['created_at'] else '',
         } for p in posts],
         'gallery': [{
-            'id': g['id'],
-            'title': g['title'],
-            'category': g['category'],
-            'url': (settings.MEDIA_URL + g['file']) if g['file'] else (g['file_url'] or ''),
+            'id': g.pk,
+            'title': g.title,
+            'category': g.category,
+            'url': g.url or '',
         } for g in gallery],
         'highlights': [{
             'id': h['id'],
@@ -2633,8 +2662,8 @@ def community_create_post(request, slug):
     )
     # post_save signal will fire Discord sync if announcement type
 
-    # Cross-post to CommunityPost so the announcement also appears in the
-    # main community feed with the team badge attached.
+    # Also in the site-wide Community feed when the author asks for it, and never for a team that is not public.
+    share = bool(data.get('share', True)) and team.visibility == 'PUBLIC'
     try:
         from apps.siteui.models import CommunityPost
         from apps.user_profile.models import UserProfile
@@ -2642,16 +2671,17 @@ def community_create_post(request, slug):
             user=request.user,
             defaults={'display_name': request.user.get_full_name() or request.user.username},
         )
-        CommunityPost.objects.create(
-            author=profile,
-            team=team,
-            post_type='text',
-            title='',
-            content=content,
-            game=str(team.game_id) if getattr(team, 'game_id', None) else '',
-            visibility='public',
-            is_approved=True,
-        )
+        if share:
+            CommunityPost.objects.create(
+                author=profile,
+                team=team,
+                post_type='text',
+                title='',
+                content=content,
+                game=str(team.game_id) if getattr(team, 'game_id', None) else '',
+                visibility='public',
+                is_approved=True,
+            )
     except Exception:
         pass  # Cross-post failure must not break the primary announcement
 
@@ -2801,6 +2831,23 @@ def community_add_highlight(request, slug):
             'url': highlight.url,
         },
     })
+
+
+@require_http_methods(["POST"])
+@api_login_required
+def community_delete(request, slug, kind, item_id):
+    """POST /api/vnext/teams/<slug>/community/{posts|media|highlights}/<id>/delete/"""
+    from apps.organizations.models import TeamAnnouncement, TeamHighlight, TeamMedia
+    team = get_object_or_404(Team, slug=slug, status=TeamStatus.ACTIVE)
+    allowed, reason = _check_manage_permissions(team, request.user)
+    if not allowed:
+        return JsonResponse({'error': reason, 'error_code': 'INSUFFICIENT_PERMISSIONS'}, status=403)
+    item = get_object_or_404({'posts': TeamAnnouncement, 'media': TeamMedia, 'highlights': TeamHighlight}[kind], pk=item_id, team=team)
+    stored = item.file if kind == 'media' else None
+    item.delete()
+    if stored:
+        stored.delete(save=False)
+    return JsonResponse({'success': True, 'message': 'Deleted.'})
 
 
 # ============================================================================

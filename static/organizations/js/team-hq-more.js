@@ -92,8 +92,27 @@
     el.innerHTML = '<div class="hq-two hq-two--top"><article class="hq-card"><h2>Your items</h2>' + list + '</article><article class="hq-card" data-me-form><h2>Add an item</h2>' + merchForm() + '</article></div>';
   }
 
+  /* ---------- Team story (Trophies) ---------- */
+  var ms = [], msheet = document.getElementById('hq-milestone');
+  function loadStory() {
+    var el = $('[data-journey-body]'); if (!el) return;
+    H.get('journey/').then(function (d) {
+      ms = d.milestones;
+      el.innerHTML = ms.length ? '<ul class="hq-feed">' + ms.map(function (m) {
+        return '<li><span class="hq-ai">' + ico({ TROPHY: 'trophy', TRANSFER: 'user-plus', RANK_UP: 'trending-up' }[m.milestone_type] || 'flag-triangle-right') + '</span><span class="hq-feed__t"><b>' + esc(m.title) + '</b><small>' + esc(new Date(m.milestone_date + 'T00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })) + '</small>' + (m.description ? '<small>' + esc(m.description) + '</small>' : '') + '</span>' +
+          (m.is_visible ? '' : '<span class="hq-chip">Hidden</span>') +
+          '<span class="hq-rowact"><button type="button" class="hq-btn" data-ms-toggle="' + m.id + '">' + (m.is_visible ? 'Hide' : 'Show') + '</button><button type="button" class="hq-btn" data-ms-edit="' + m.id + '">Edit</button><button type="button" class="hq-btn is-bad" data-ms-del="' + m.id + '">Remove</button></span></li>';
+      }).join('') + '</ul>' : '<p class="hq-empty">Nothing added yet.</p>';
+    }, function (e) { fail(el, e, loadStory); });
+  }
+  function editStory(m) {
+    var f = $('form', msheet); f.reset();
+    ['id', 'title', 'milestone_date', 'milestone_type', 'description'].forEach(function (k) { if (m) f.elements[k].value = m[k]; else if (k === 'id') f.elements[k].value = ''; });
+    msheet.showModal();
+  }
+
   /* ---------- Loading ---------- */
-  var loaded = {}, LOAD = { recruiting: loadRecruiting, sponsors: loadSponsors, store: loadStore };
+  var loaded = {}, LOAD = { recruiting: loadRecruiting, sponsors: loadSponsors, store: loadStore, trophies: loadStory };
   document.addEventListener('hq:show', function (e) { var n = e.detail; if (LOAD[n] && !loaded[n]) { loaded[n] = true; LOAD[n](); } });
   function reload(n) { loaded[n] = false; document.dispatchEvent(new CustomEvent('hq:show', { detail: n })); }
   var cur = $$('[data-hq-panel]').filter(function (x) { return !x.hidden; })[0];
@@ -110,6 +129,9 @@
     if ((b = t.closest('[data-pos-edit]'))) { var p = rec.positions.filter(function (x) { return String(x.id) === b.dataset.posEdit; })[0]; if (p) swapForm('[data-pos-form]', posForm(p), 'Edit position'); return; }
     if ((b = t.closest('[data-sp-edit]'))) { var s = sp.filter(function (x) { return String(x.id) === b.dataset.spEdit; })[0]; if (s) swapForm('[data-sp-form]', sponsorForm(s), 'Edit sponsor'); return; }
     if ((b = t.closest('[data-me-edit]'))) { var m = mer.filter(function (x) { return String(x.id) === b.dataset.meEdit; })[0]; if (m) swapForm('[data-me-form]', merchForm(m), 'Edit item'); return; }
+    if (t.closest('[data-ms-add]')) { editStory(null); return; }
+    if ((b = t.closest('[data-ms-edit]'))) { editStory(ms.filter(function (x) { return String(x.id) === b.dataset.msEdit; })[0]); return; }
+    if ((b = t.closest('[data-ms-toggle]'))) { H.busy(b, H.api('journey/' + b.dataset.msToggle + '/toggle/')).then(loadStory, function () {}); return; }
     if (t.closest('[data-more-cancel]')) { var host = t.closest('[data-p]'); reload(host.dataset.p); return; }
     function del(btn, what, path, panel) {
       H.ask({ title: 'Remove this ' + what + '?', text: 'It disappears from your public team page.', ok: 'Remove' }).then(function (y) {
@@ -117,6 +139,7 @@
       });
     }
     if ((b = t.closest('[data-pos-del]'))) { del(b, 'position', 'recruitment/positions/' + b.dataset.posDel + '/delete/', 'recruiting'); return; }
+    if ((b = t.closest('[data-ms-del]'))) { del(b, 'moment', 'journey/' + b.dataset.msDel + '/delete/', 'trophies'); return; }
     if ((b = t.closest('[data-req-del]'))) { del(b, 'requirement', 'recruitment/requirements/' + b.dataset.reqDel + '/delete/', 'recruiting'); return; }
     if ((b = t.closest('[data-sp-del]'))) { del(b, 'sponsor', 'sponsors/' + encodeURIComponent(b.dataset.spDel) + '/delete/', 'sponsors'); return; }
     if ((b = t.closest('[data-me-del]'))) { del(b, 'item', 'merch/' + encodeURIComponent(b.dataset.meDel) + '/delete/', 'store'); return; }
@@ -163,6 +186,7 @@
     if (k === 'position') { o.is_active = !!f.elements.is_active.checked; o.cross_post_community = !!f.elements.cross_post_community.checked; call = H.api('recruitment/positions/save/', o); panel = 'recruiting'; }
     else if (k === 'requirement') { call = H.api('recruitment/requirements/save/', o); panel = 'recruiting'; }
     else if (k === 'sponsor') { call = H.api('sponsors/save/', o); panel = 'sponsors'; }
+    else if (k === 'milestone') { var old = ms.filter(function (x) { return String(x.id) === o.id; })[0]; o.is_visible = old ? old.is_visible : true; call = H.api('journey/save/', o).then(function (d) { msheet.close(); return d; }); panel = 'trophies'; }
     else if (k === 'merch') { call = H.api('merch/save/', o); panel = 'store'; }
     else return;
     H.busy($('[type=submit]', f), call).then(function (d) { H.toast(d.message || 'Saved'); reload(panel); }, function () {});

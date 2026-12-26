@@ -515,7 +515,8 @@ def team_manage(request, team_slug, org_slug=None):
                 n_req = TeamJoinRequest.objects.filter(team=team, status__in=['PENDING', 'TRYOUT_SCHEDULED', 'TRYOUT_COMPLETED', 'OFFER_SENT']).count()
                 if n_req:
                     hq_brief.append({'key': f'req{n_req}', 'icon': 'user-plus', 'tone': 'go', 'title': f"{n_req} join request{'s' if n_req != 1 else ''}", 'text': 'Players are waiting for an answer.', 'route': 'join-requests'})
-                players = sum(1 for m in members if m.role in (MembershipRole.PLAYER, MembershipRole.OWNER, MembershipRole.MANAGER) and getattr(m, 'roster_slot', 'STARTER') == 'STARTER')
+                from apps.organizations.services.hq_context import slot_of
+                players = sum(slot_of(m) == 'STARTER' for m in members)
                 need = (roster_config.min_team_size if roster_config else 1) - players
                 if need > 0:
                     hq_brief.append({'key': f'need{need}', 'icon': 'users', 'tone': 'warn', 'title': f"Need {need} more player{'s' if need != 1 else ''}", 'text': 'Fill the lineup before you can enter events.', 'route': 'roster'})
@@ -626,6 +627,14 @@ def team_manage(request, team_slug, org_slug=None):
                 actor_flags={'is_owner': is_owner, 'is_admin': is_admin, 'can_manage_roster': context['can_manage_roster'],
                              'can_assign_managers': context['can_assign_managers']},
             )
+            context['hq_tag_max'] = Team._meta.get_field('tag').max_length
+            context['hq_links'] = [(k, label, getattr(team, k), hint) for k, label, hint in (
+                ('discord_url', 'Discord invite', 'https://discord.gg/...'), ('facebook_url', 'Facebook', 'https://facebook.com/...'),
+                ('youtube_url', 'YouTube', 'https://youtube.com/@...'), ('twitch_url', 'Twitch', 'https://twitch.tv/...'),
+                ('instagram_url', 'Instagram', 'https://instagram.com/...'), ('tiktok_url', 'TikTok', 'https://tiktok.com/@...'),
+                ('twitter_url', 'X (Twitter)', 'https://x.com/...'), ('whatsapp_url', 'WhatsApp', 'https://wa.me/...'),
+                ('messenger_url', 'Messenger', 'https://m.me/...'), ('website_url', 'Website', 'https://'),
+            )]
             # Treasury (the owner's own wallet and payout methods, never on organization teams) and suspended members.
             context['hq_treasury'] = None
             if is_owner and not team.organization_id:

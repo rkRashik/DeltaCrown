@@ -97,8 +97,8 @@ def training_overview(request, slug):
         "scrim_bookings": [_scrim_booking_payload(item, include_private=can_manage) for item in bookings],
         "tryout_applications": [_tryout_application_payload(item, include_private=can_manage) for item in tryouts],
         "tryout_sessions": [_tryout_session_payload(item, include_private=can_manage) for item in tryout_sessions],
-        "practice_sessions": [_practice_payload(item, include_private=can_manage) for item in practices],
-        "vod_reviews": [_vod_payload(item, include_private=can_manage) for item in vods],
+        "practice_sessions": [_practice_payload(item) for item in practices],
+        "vod_reviews": [_vod_payload(item) for item in vods],
         "stats": {
             "open_scrims": ScrimRequest.objects.filter(requesting_team=team, status=ScrimRequest.Status.OPEN).count(),
             "pending_tryouts": TryoutApplication.objects.filter(

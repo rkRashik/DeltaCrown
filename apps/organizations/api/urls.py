@@ -113,6 +113,9 @@ urlpatterns = [
     path('teams/<str:slug>/community/posts/', team_manage.community_create_post, name='team_community_create_post'),
     path('teams/<str:slug>/community/media/', team_manage.community_upload_media, name='team_community_upload_media'),
     path('teams/<str:slug>/community/highlights/', team_manage.community_add_highlight, name='team_community_add_highlight'),
+    path('teams/<str:slug>/community/posts/<int:item_id>/delete/', team_manage.community_delete, {'kind': 'posts'}, name='team_community_posts_delete'),
+    path('teams/<str:slug>/community/media/<int:item_id>/delete/', team_manage.community_delete, {'kind': 'media'}, name='team_community_media_delete'),
+    path('teams/<str:slug>/community/highlights/<int:item_id>/delete/', team_manage.community_delete, {'kind': 'highlights'}, name='team_community_highlights_delete'),
     
     # Join Requests — public applications (Phase B)
     path('teams/<str:slug>/apply/', team_manage.apply_to_team, name='team_apply'),
