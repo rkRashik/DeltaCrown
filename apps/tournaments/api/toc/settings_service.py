@@ -49,6 +49,7 @@ from apps.tournaments.services import passport_policy, quick_join_service
 from apps.tournaments.services.group_stage_service import GroupStageService
 from apps.tournaments.services.public_presentation import public_description
 from apps.tournaments.services.match_settings import fields_for
+from apps.tournaments.services.series_length import match_config, usual_match_format
 from apps.tournaments.services.rich_text import RICH_TEXT_FIELDS, clean_rich_text_source, render_rich_text
 from apps.tournaments.services.lobby_policy_profile import (
     apply_lobby_policy_capabilities,
@@ -644,9 +645,8 @@ class TOCSettingsService:
     def _get_play_settings(tournament: Tournament) -> dict:
         stage = GroupStage.objects.filter(tournament=tournament).order_by("-created_at").first()
         points = GroupStageService.points_system(tournament, stage.config if stage else None)
-        config = GameMatchConfig.objects.filter(tournament=tournament).first()
         return {
-            "default_match_format": config.default_match_format if config else "bo1",
+            "default_match_format": usual_match_format(tournament),
             **{f"points_{outcome}": points[outcome] for outcome in ("win", "draw", "loss")},
         }
 
@@ -1541,7 +1541,7 @@ class TOCSettingsService:
         return {
             "id": str(cfg.id) if cfg else "",
             "game_id": getattr(cfg, "game_id", None),
-            "default_match_format": getattr(cfg, "default_match_format", "bo1"),
+            "default_match_format": usual_match_format(tournament),
             "scoring_rules": TOCSettingsService._safe_json_dict(getattr(cfg, "scoring_rules", {})) if cfg else {},
             "match_settings": ms,
             "enable_veto": bool(getattr(cfg, "enable_veto", False)) if cfg else False,
@@ -1589,7 +1589,7 @@ class TOCSettingsService:
                 "game_id": data.get("game_id", getattr(existing_cfg, "game_id", None)),
                 "default_match_format": data.get(
                     "default_match_format",
-                    getattr(existing_cfg, "default_match_format", "bo1"),
+                    usual_match_format(tournament),
                 ),
                 "scoring_rules": data.get(
                     "scoring_rules",
@@ -1801,7 +1801,7 @@ class TOCSettingsService:
 
         # game-default path — first time the organizer touches this map.
         game_map = target  # GameMapPool instance
-        cfg, _ = GameMatchConfig.objects.get_or_create(tournament=tournament)
+        cfg = match_config(tournament)
         # Idempotent: if a MapPoolEntry already exists with the same code,
         # update it instead of creating a duplicate.
         existing = cfg.map_pool.filter(map_code=game_map.map_code).first()
@@ -1825,7 +1825,7 @@ class TOCSettingsService:
 
     @staticmethod
     def add_map(tournament: Tournament, data: dict) -> dict:
-        cfg, _ = GameMatchConfig.objects.get_or_create(tournament=tournament)
+        cfg = match_config(tournament)
         highest = cfg.map_pool.order_by("-order").values_list("order", flat=True).first() or 0
         entry = MapPoolEntry.objects.create(
             config=cfg,
@@ -2063,7 +2063,7 @@ class TOCSettingsService:
 
     @staticmethod
     def save_br_scoring(tournament: Tournament, data: dict) -> dict:
-        cfg, _ = GameMatchConfig.objects.get_or_create(tournament=tournament)
+        cfg = match_config(tournament)
         matrix, created = BRScoringMatrix.objects.update_or_create(
             config=cfg,
             defaults={

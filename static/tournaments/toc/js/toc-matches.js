@@ -186,7 +186,7 @@
       `<a href="/tournaments/${TOC.slug}/matches/${match.id}/" target="_blank" rel="noopener"><i data-lucide="external-link" aria-hidden="true"></i>See the match page</a>`,
       `<a href="/tournaments/${TOC.slug}/matches/${match.id}/room/?admin=1" target="_blank" rel="noopener"><i data-lucide="door-open" aria-hidden="true"></i>Open the match room</a>`,
       TOC.can('manage_brackets') && TO_PLAY.includes(match.state) && item('changeTime', 'calendar-clock', 'Change the time'),
-      canScore() && open && [1, 3, 5].filter((length) => length !== match.best_of).map((length) => item('setLength', 'list-ordered', length === 1 ? 'Make it one game' : `Make it best of ${length}`, length)).join(''),
+      canScore() && open && [1, 3, 5, 7].filter((length) => length !== match.best_of).map((length) => item('setLength', 'list-ordered', length === 1 ? 'Make it one game' : `Make it best of ${length}`, length)).join(''),
       canScore() && current.submissions.length && match.state !== 'disputed' && item('openDispute', 'scale', 'Open a dispute'),
       canScore() && known(match) && open && item('openWalkover', 'user-x', 'Someone did not play'),
       canScore() && !TO_PLAY.includes(match.state) && item('restart', 'rotate-ccw', 'Start the match again', '', 'is-danger'),

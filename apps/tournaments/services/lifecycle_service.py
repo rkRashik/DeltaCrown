@@ -230,6 +230,9 @@ def _on_enter_registration_open(t: Tournament) -> None:
 
 
 def _on_enter_registration_closed(t: Tournament) -> None:
+    if t.registration_end and t.registration_end > timezone.now():
+        t.registration_end = timezone.now()  # closed early: with the old date auto_advance would open sign-up again
+        t.save(update_fields=['registration_end'])
     try:
         from apps.tournaments.api.toc.notifications_service import TOCNotificationsService
         TOCNotificationsService.fire_auto_event(t, "registrations_closed")

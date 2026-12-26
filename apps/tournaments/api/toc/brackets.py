@@ -167,6 +167,7 @@ class BracketFormatConfigView(TOCBaseView):
     def get(self, request, slug):
         from apps.tournaments.models import Bracket, GroupStage, GroupStanding, Match, Registration, Tournament
         from apps.tournaments.services.round_naming import is_playoff_cross_group_mode
+        from apps.tournaments.services.series_length import usual_match_format
 
         t = self.tournament
         config = (t.config or {}) if isinstance(t.config, dict) else {}
@@ -189,6 +190,8 @@ class BracketFormatConfigView(TOCBaseView):
             'play_in_enabled': bool(play_in_cfg.get('enabled')),
             'format_locked': format_locked,
             'confirmed_count': confirmed_count,
+            'match_format': usual_match_format(t),
+            'sign_up_open': t.status == t.REGISTRATION_OPEN,
             'max_participants': t.max_participants,
             'game_name': getattr(game, 'name', '') if game else '',
             'game_slug': getattr(game, 'slug', 'default') if game else 'default',

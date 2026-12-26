@@ -1069,11 +1069,11 @@ class TOCService:
             'registration_closed': 'Close registration',
             'live': 'Go live',
             'completed': 'Finish the event',
-            'cancelled': 'Cancel the event',
             'archived': 'Archive',
+            'cancelled': 'Cancel the event',
         }
 
-        for target in sorted(allowed):
+        for target in sorted(allowed, key=list(labels).index):  # in the order an event runs, cancelling last
             can, reason = TournamentLifecycleService.can_transition(tournament, target)
             transitions.append({
                 'to_status': target,

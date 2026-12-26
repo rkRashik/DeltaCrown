@@ -44,6 +44,7 @@ from apps.tournaments.models import (
     GroupStanding,
     Match,
 )
+from apps.tournaments.services.series_length import usual_best_of
 
 logger = logging.getLogger(__name__)
 
@@ -937,6 +938,7 @@ class GroupStageService:
                 booked |= {i, j}
                 base_pairings.append((matchday, participants[i], participants[j]))
             days_per_cycle = matchday
+            best_of = usual_best_of(stage.tournament)
 
             match_counter = 0
             for rnd in range(1, rounds + 1):
@@ -961,6 +963,7 @@ class GroupStageService:
                         participant2_name=away_name,
                         round_number=(rnd - 1) * days_per_cycle + day,
                         match_number=match_counter,
+                        best_of=best_of,
                         state=Match.SCHEDULED,
                         lobby_info={
                             "group_id": group.id,

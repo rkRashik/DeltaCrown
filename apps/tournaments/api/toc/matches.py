@@ -424,15 +424,15 @@ class MatchSeriesStatusView(TOCBaseView):
         return Response(data)
 
     def patch(self, request, slug, pk):
-        """PATCH /series/ with {best_of: 1|3|5} to set series format."""
+        """PATCH /series/ with {best_of: 1|3|5|7} to set series format."""
         from apps.tournaments.models.match import Match
         try:
             match = Match.objects.get(pk=pk, tournament=self.tournament, is_deleted=False)
         except Match.DoesNotExist:
             return Response({'error': 'Match not found'}, status=status.HTTP_404_NOT_FOUND)
         best_of = request.data.get('best_of')
-        if best_of not in (1, 3, 5):
-            return Response({'error': 'best_of must be 1, 3, or 5'}, status=status.HTTP_400_BAD_REQUEST)
+        if best_of not in (1, 3, 5, 7):
+            return Response({'error': 'best_of must be 1, 3, 5 or 7'}, status=status.HTTP_400_BAD_REQUEST)
         if match.state in (Match.COMPLETED, Match.FORFEIT, Match.CANCELLED):
             return Response({'error': 'This match is finished, so its length cannot change.'}, status=status.HTTP_400_BAD_REQUEST)
         match.best_of = best_of

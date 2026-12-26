@@ -52,6 +52,11 @@
     const waiting = `You need at least ${least()} confirmed ${solo() ? 'players' : 'teams'} first.`;
     let steps;
     let next = null;
+    const goOn = (text, label, action) => {
+      if (!ready()) return [waiting, ''];
+      if (config.sign_up_open) return ['Sign-up is still open. Close it first: anyone who joins later gets no match.', button('Close sign-up', 'closeSignUp', undefined, 'tc-btn-primary')];
+      return [text, button(label, action, undefined, 'tc-btn-primary')];
+    };
 
     if (kind === 'group_playoff') {
       const chance = groups.play_in_stage?.enabled;
@@ -65,8 +70,8 @@
       ];
       const ties = (groups.groups || []).some((group) => group.unresolved_ties.length);
       if (!groups.exists) next = ['Choose how many groups to play.', button('Set up the groups', 'openFormat', undefined, 'tc-btn-primary')];
-      else if (!hasGroupsDrawn()) next = ready() ? [`${groups.groups.length} groups are waiting for the draw.`, button('Draw the groups', 'openDraw', undefined, 'tc-btn-primary')] : [waiting, ''];
-      else if (!total) next = ['The groups are drawn. Now make their matches.', button('Make the matches', 'makeGroupMatches', undefined, 'tc-btn-primary')];
+      else if (!hasGroupsDrawn()) next = goOn(`${groups.groups.length} groups are waiting for the draw.`, 'Draw the groups', 'openDraw');
+      else if (!total) next = [`The groups are drawn. Now make their matches. ${eachMatch()}`, button('Make the matches', 'makeGroupMatches', undefined, 'tc-btn-primary')];
       else if (made) next = publishStep();
       else if (!finished(main())) next = [`Group matches are being played: ${done} of ${total} are finished.`, '<a class="tc-btn" href="#matches">Open matches</a>'];
       else if (ties) next = ['Some players are level. Decide their order below.', ''];
@@ -78,7 +83,7 @@
       const scored = lobbies.filter((item) => item.state === 'completed').length;
       const [done, total] = royale ? [scored, lobbies.length] : played(groups.groups || []);
       steps = [step(royale ? 'Make the lobbies' : 'Make the matches', made), step(royale ? 'Enter the scores' : 'Play', total > 0 && done >= total, total ? `${done} of ${total}` : '')];
-      if (!made) next = ready() ? [royale ? 'Every team plays in every lobby.' : 'Everyone plays everyone.', button(steps[0].label, 'makeLeague', undefined, 'tc-btn-primary')] : [waiting, ''];
+      if (!made) next = goOn(royale ? 'Every team plays in every lobby.' : `Everyone plays everyone. ${eachMatch()}`, steps[0].label, 'makeLeague');
       else if (done < total) next = royale ? [`${total - done} ${total - done === 1 ? 'lobby has' : 'lobbies have'} no scores yet.`, ''] : [`${done} of ${total} matches are finished.`, '<a class="tc-btn" href="#matches">Open matches</a>'];
       else next = over(`${royale ? 'Every lobby is scored' : 'Every match is played'}. Check the table, then publish the results.`);
     } else if (kind === 'swiss') {
@@ -86,13 +91,13 @@
       const total = swiss?.total_rounds || 0;
       const open = (bracket.nodes || []).filter((node) => node.round_number === now && !node.is_bye && !node.winner_id).length;
       steps = made ? Array.from({ length: total }, (_, index) => step(`Round ${index + 1}`, index + 1 < now || (index + 1 === now && !open))) : [step('Make round 1', false)];
-      if (!made) next = ready() ? ['Round 1 pairs everyone. Later rounds pair equal records.', button('Make round 1', 'openMake', undefined, 'tc-btn-primary')] : [waiting, ''];
+      if (!made) next = goOn('Round 1 pairs everyone. Later rounds pair equal records.', 'Make round 1', 'openMake');
       else if (open) next = [`${matchesText(open)} left in round ${now}.`, '<a class="tc-btn" href="#matches">Open matches</a>'];
       else if (now < total) next = [`Round ${now} is finished.`, button(`Make round ${now + 1}`, 'nextRound', undefined, 'tc-btn-primary')];
       else next = over('The last round is finished. Check the table, then publish the results.');
     } else {
       steps = [step('Make the bracket', made), step('Publish', !!bracket.bracket?.is_finalized), step('Play', !!champion())];
-      if (!made) next = ready() ? [`${people(config.confirmed_count)} are confirmed.`, button('Make the bracket', 'openMake', undefined, 'tc-btn-primary')] : [waiting, ''];
+      if (!made) next = goOn(`${people(config.confirmed_count)} are confirmed.`, 'Make the bracket', 'openMake');
       else next = publishStep();
     }
     return { steps, next };
@@ -273,6 +278,9 @@
 
   const choice = (name, value, title, text, checked) => `<label class="toc-stage-choice"><input type="radio" name="${name}" value="${value}" ${checked ? 'checked' : ''}><span><strong>${esc(title)}</strong><small>${esc(text)}</small></span></label>`;
   const thirdPlace = '<label class="tc-option"><span><strong>Match for third place</strong><small>The two semi-final losers play once more</small></span><input type="checkbox" name="third" class="toc-switch" role="switch"></label>';
+  const LENGTHS = { bo1: 'One game', bo3: 'Best of 3', bo5: 'Best of 5', bo7: 'Best of 7' };
+  const eachMatch = () => `Each match is ${(LENGTHS[config.match_format] || LENGTHS.bo1).toLowerCase()}; you can change that in Settings.`;
+  const lengthField = () => `<div class="tc-field"><label for="make-length">Length of each match</label><select id="make-length" name="length" class="tc-input is-auto">${Object.entries(LENGTHS).map(([value, label]) => `<option value="${value}" ${value === config.match_format ? 'selected' : ''}>${label}</option>`).join('')}</select><p class="tc-hint">You can make one match longer later, for example the final.</p></div>`;
   const foot = (id, label) => `<div class="tc-row__actions"><button type="submit" form="${id}" class="tc-btn tc-btn-primary">${esc(label)}</button></div>`;
 
   function openMake() {
@@ -284,13 +292,19 @@
         ${solo() ? '' : choice('order', 'ranked', 'By team ranking', 'The strongest teams meet late. Every team needs a ranking')}
         ${choice('order', 'manual', 'By your seed numbers', 'You decide who is strongest')}</fieldset>
       <div>${button('Set seed numbers', 'openSeeds', undefined, 'is-sm')}</div>
+      ${lengthField()}
       ${config.tournament_format === 'single_elimination' ? thirdPlace : ''}
       <p class="tc-hint">Matches are made straight away from the ${people(config.confirmed_count)} confirmed now.</p></form>`, foot('bracket-make', swissRound ? 'Make round 1' : 'Make the bracket'));
   }
   async function make() {
     const data = form('bracket-make');
-    const body = { seeding_method: data.get('order'), ...(data.get('third') ? { third_place_match_enabled: true } : {}) };
+    const body = { seeding_method: data.get('order'), match_format: data.get('length'), ...(data.get('third') ? { third_place_match_enabled: true } : {}) };
     if (await act(api.post('brackets/generate/', body), 'Done. The matches are ready.')) { TOC.drawer.close(); return refresh(); }
+  }
+
+  async function closeSignUp() {
+    const sure = await TOC.ask({ title: 'Close sign-up?', message: 'Nobody can join or change their entry after this. You can open it again with a later closing date in Settings.', confirmText: 'Close sign-up', danger: false });
+    if (sure && await act(api.post('lifecycle/transition/', { to_status: 'registration_closed' }), 'Sign-up is closed.')) window.location.reload(); // the server renders the actions for the new stage
   }
 
   async function makeLeague() {
@@ -356,10 +370,10 @@
     TOC.drawer.open('Make the knockout', `<form id="bracket-knockout" class="tc-form" data-submit-action="TOC.brackets.makeKnockout">${blockers(plan.blockers)}
       <p>${people(plan.total_qualifiers)} go through. Group results are locked after this.</p>
       ${groups.playoff_cross_group ? '' : `<div><h3>First round</h3><ul class="tc-pool">${(plan.projected_round1_matchups || []).map((row) => `<li><strong>${name(row.participant1)}</strong><small>against</small><strong>${name(row.participant2)}</strong></li>`).join('')}</ul></div>`}
-      ${thirdPlace}</form>`, plan.ready ? foot('bracket-knockout', 'Make the knockout') : '');
+      ${lengthField()}${thirdPlace}</form>`, plan.ready ? foot('bracket-knockout', 'Make the knockout') : '');
   }
   async function makeKnockout() {
-    const body = { seeding_method: groups.playoff_cross_group ? 'playoff_cross_group' : 'group_standings', ...(form('bracket-knockout').get('third') ? { third_place_match_enabled: true } : {}) };
+    const body = { match_format: form('bracket-knockout').get('length'), seeding_method: groups.playoff_cross_group ? 'playoff_cross_group' : 'group_standings', ...(form('bracket-knockout').get('third') ? { third_place_match_enabled: true } : {}) };
     if (await act(api.post('brackets/generate/', body), 'The knockout is ready.')) { TOC.drawer.close(); view = 'knockout'; return refresh(); }
   }
   const blockers = (list) => (list?.length ? `<div class="tc-notice is-danger is-flush"><i data-lucide="triangle-alert" aria-hidden="true"></i><p>${list.map(esc).join('<br>')}</p></div>` : '');
@@ -554,6 +568,6 @@
   });
   document.addEventListener('change', (event) => { if (event.target.matches('[data-scan]') && event.target.files[0]) scan(event.target); });
 
-  TOC.brackets = { refresh, refreshGroups: refresh, openFormat, saveFormat, openMake, make, makeLeague, openSeeds, saveSeeds, openDraw, draw, makeGroupMatches, openSecondChance, makeSecondChance, openKnockout, makeKnockout, publish, restart, saveTie, nextRound, openScores, saveScores, openMatch };
+  TOC.brackets = { refresh, refreshGroups: refresh, openFormat, saveFormat, closeSignUp, openMake, make, makeLeague, openSeeds, saveSeeds, openDraw, draw, makeGroupMatches, openSecondChance, makeSecondChance, openKnockout, makeKnockout, publish, restart, saveTie, nextRound, openScores, saveScores, openMatch };
   TOC.screen('brackets', refresh);
 })();

@@ -82,11 +82,16 @@ def test_a_captain_of_a_big_team_leaves_players_out(client, squad_game):
     url = reverse("tournaments:register", kwargs={"slug": event.slug})
     form = {"terms_agreed": "1", "full_name": "Captain", "email": captain.email, "team_id": team.id, "game_id": "Squad 0", "phone": "01700000000", "discord": "squad"}
 
+    page = client.get(url)
+    assert page.context["fields"]["game_id"]["value"] == "Squad 0", "the captain's saved game ID is used"
     client.post(url, form)
     assert not Registration.objects.filter(tournament=event).exists()
 
     client.post(url, {**form, f"member_{members[5].id}_roster_slot": "NOT_PLAYING"})
-    lineup = Registration.objects.get(tournament=event).lineup_snapshot
+    entry = Registration.objects.get(tournament=event)
+    lineup = entry.lineup_snapshot
+    sent = client.get(reverse("tournaments:dynamic_registration_success", kwargs={"tournament_slug": event.slug, "registration_id": entry.id})).content.decode()
+    assert "Waiting for approval" in sent and "confirmed" not in sent.split("</title>")[0], "an entry the organizer has not approved"
     assert {entry["username"] for entry in lineup} == {f"squad_{number}" for number in range(5)}
 
 

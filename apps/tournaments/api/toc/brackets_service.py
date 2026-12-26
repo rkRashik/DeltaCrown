@@ -28,6 +28,7 @@ from apps.tournaments.models import (
 from apps.tournaments.services.bracket_service import BracketService
 from apps.tournaments.services.group_stage_service import GroupStageService
 from apps.tournaments.services.match_lobby_service import hydrate_match_lobby_info
+from apps.tournaments.services.series_length import BEST_OF, match_config
 
 logger = logging.getLogger(__name__)
 
@@ -490,6 +491,11 @@ class TOCBracketsService:
             config["bracket_settings"] = bracket_settings
             tournament.config = config
             tournament.save(update_fields=["config"])
+
+        if data.get("match_format") in BEST_OF:
+            config_row = match_config(tournament)
+            config_row.default_match_format = data["match_format"]
+            config_row.save(update_fields=["default_match_format"])
 
         # ── Non-bracket formats route BEFORE the Bracket existence check ────────
         # Round Robin and Battle Royale never create a Bracket object — they use

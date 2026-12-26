@@ -62,6 +62,10 @@ class RegistrationAutoFillService:
             autofill_data.update(
                 RegistrationAutoFillService._get_team_autofill(user, team, tournament)
             )
+            # The captain's own saved game ID; without it the form asks for one that already exists.
+            autofill_data.update(
+                RegistrationAutoFillService._get_game_account_data(user, tournament.game)
+            )
         
         # Payment fields
         autofill_data.update(

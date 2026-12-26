@@ -1635,6 +1635,7 @@ class SmartRegistrationSuccessView(LoginRequiredMixin, View):
             'official_discord_url': OFFICIAL_DISCORD_URL,
             'registration_code': registration_code,
             'is_waitlisted': is_waitlisted,
+            'is_confirmed': registration.status in (Registration.CONFIRMED, Registration.AUTO_APPROVED),
             'waitlist_position': waitlist_position,
             'waitlist_payment_deadline_hours': payment_deadline_hours,
             'platform_display_text': platform_display_text,

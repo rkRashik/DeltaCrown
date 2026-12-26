@@ -518,7 +518,7 @@ def _build_match_rules(match: Match, runtime: Dict[str, Any]) -> List[Dict[str, 
 
     pipeline_label = "Direct Setup" if phase_mode == "direct" else "Coin Toss -> Veto -> Lobby"
     _append_rule("Pipeline", pipeline_label)
-    _append_rule("Match Format", _format_match_format(default_match_format, best_of))
+    _append_rule("Match Format", _format_match_format("" if default_match_format.lower().startswith("bo") else default_match_format, best_of))
     _append_rule("Check-In", _build_check_in_rule_text(match, check_in_window))
     _append_rule("Result Evidence", "Required (image upload)" if evidence_required else "Optional")
 
