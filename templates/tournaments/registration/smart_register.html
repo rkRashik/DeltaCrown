@@ -524,11 +524,6 @@
             });
         }
 
-        function getCookie(name) {
-            var m = document.cookie.match(new RegExp('(?:^|; )' + name + '=([^;]+)'));
-            return m ? decodeURIComponent(m[1]) : '';
-        }
-
         function showError(msg) {
             errorEl.textContent = msg;
             errorEl.classList.remove('hidden');
@@ -664,7 +659,7 @@
                 credentials: 'same-origin',
                 headers: {
                     'Content-Type': 'application/json',
-                    'X-CSRFToken': getCookie('csrftoken'),
+                    'X-CSRFToken': '{{ csrf_token }}',
                     'X-Requested-With': 'XMLHttpRequest',
                 },
                 body: JSON.stringify({

@@ -92,7 +92,7 @@
   var cards = document.querySelectorAll('.ach-row[data-reg-id="' + regId + '"]');
   var card = cards[cards.length - 1];
   if (!card) return;
-  var csrf = (document.cookie.match(/csrftoken=([^;]+)/) || [])[1] || '';
+  var csrf = '{{ csrf_token }}';
   var isHidden   = card.getAttribute('data-is-hidden')   === 'true';
   var isFeatured = card.getAttribute('data-is-featured') === 'true';
   var gameSlug   = card.getAttribute('data-game-slug') || '';
