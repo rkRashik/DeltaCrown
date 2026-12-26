@@ -46,7 +46,9 @@
                 <summary><span>{% if block.awaiting_pairs %}Enter the pairs from the game{% else %}Pairs in the game{% endif %}</span>{% if not block.awaiting_pairs %}<span class="tc-badge is-good">{{ block.pairs|length }} saved</span>{% endif %}</summary>
                 <form method="post" class="tc-form">
                     {% csrf_token %}<input type="hidden" name="step" value="pairs"><input type="hidden" name="block" value="{{ block.key }}"><input type="hidden" name="at" value="block-{{ block.key }}"><input type="hidden" name="count" value="{{ block.slots|length }}">
-                    <label class="tc-field"><span>Screenshot to copy from (stays on this device)</span><input type="file" class="tc-input" accept="image/*" data-preview="shot-{{ block.key }}"></label>
+                    <div class="tc-shot-pick"><label class="tc-field"><span>Screenshot of the bracket in the game</span><input type="file" class="tc-input" accept="image/*" data-preview="shot-{{ block.key }}"></label>
+                        <button type="button" class="tc-btn" data-read="pairs" title="The picture is read by Google Gemini. It is not saved." disabled><i data-lucide="scan-text" aria-hidden="true"></i>Fill in the names</button></div>
+                    <p class="tc-hint" data-read-note aria-live="polite">Fill the pairs in from a screenshot, or pick them yourself.</p>
                     <div id="shot-{{ block.key }}" class="tc-shot-view"></div>
                     {% for slot in block.slots %}
                     <div class="tc-pairing"><span class="tc-rank">{{ forloop.counter }}</span>
@@ -58,6 +60,20 @@
                 </form>
             </details>
             {% elif block.key == 'FINAL' and not block.slots %}<p class="tc-pad tc-hint">Opens when every pool has a winner.</p>{% endif %}
+            {% endif %}
+            {% if block.external and block.open_matches %}
+            <details class="tc-fold is-inset">
+                <summary><span>Enter results from a screenshot<small>One picture of the bracket in the game fills in every score</small></span></summary>
+                <form method="post" enctype="multipart/form-data" class="tc-form">
+                    {% csrf_token %}<input type="hidden" name="step" value="results"><input type="hidden" name="block" value="{{ block.key }}"><input type="hidden" name="at" value="block-{{ block.key }}">
+                    <div class="tc-shot-pick"><label class="tc-field"><span>Screenshot of the bracket in the game</span><input type="file" class="tc-input" name="evidence" accept="image/*" data-preview="done-{{ block.key }}"></label>
+                        <button type="button" class="tc-btn" data-read="results" title="The picture is read by Google Gemini." disabled><i data-lucide="scan-text" aria-hidden="true"></i>Read the scores</button></div>
+                    <p class="tc-hint" data-read-note aria-live="polite">You check the scores before they are saved.</p>
+                    <div id="done-{{ block.key }}" class="tc-shot-view"></div>
+                    <div class="tc-form" data-read-rows></div>
+                    <div class="tc-form-foot" hidden><button type="submit" class="tc-btn tc-btn-primary">Save these results</button></div>
+                </form>
+            </details>
             {% endif %}
             {% for round in block.rounds %}
             <h3 class="tc-rows__title">{{ round.label }}</h3>

@@ -414,6 +414,42 @@ def record_result(tournament: Tournament, actor, match: Match, *, kind: str, sco
     return match
 
 
+def record_results(tournament: Tournament, actor, block: str, rows, evidence=None) -> int:
+    """Several results of one in-game bracket, first round first: each saved match can open the next one.
+
+    ``rows``: [(player id, player id, score, score, pens, pens)]. Matches that already have a result are left alone.
+    """
+    draw = active_draw(tournament)
+    if not draw:
+        raise CompetitionError('Make the draw first.')
+    name_of, saved = names(draw), 0
+    needs_picture = evidence is not None and get_config(tournament)['evidence'] == 'required'
+    for a, b, s1, s2, p1, p2 in rows:
+        match = next((n.match for n in block_nodes(tournament, draw, block) if n.match_id and {n.match.participant1_id, n.match.participant2_id} == {a, b}), None)
+        label = f'{name_of.get(a, "?")} v {name_of.get(b, "?")}'
+        try:
+            if match is None:
+                raise CompetitionError('these two do not meet in this bracket. Check the result before it.')
+            if match.state in (Match.COMPLETED, Match.FORFEIT):
+                continue
+            if match.participant1_id != a:
+                s1, s2, p1, p2 = s2, s1, p2, p1
+            if s1 is None or s2 is None:
+                raise CompetitionError('enter both scores.')
+            level = s1 == s2
+            if level and (p1 is None or p2 is None or p1 == p2):
+                raise CompetitionError('level score, so enter the penalty score (it cannot be level).')
+            if needs_picture:
+                evidence.seek(0)
+            record_result(tournament, actor, match, kind='score', score1=s1, score2=s2, winner_side=(1 if p1 > p2 else 2) if level else None,
+                          pens=(p1, p2) if level else None, evidence=evidence if needs_picture else None)
+        except CompetitionError as exc:
+            before = f'{saved} saved. ' if saved else ''
+            raise CompetitionError(f'{before}{label}: {exc}')
+        saved += 1
+    return saved
+
+
 def _has_evidence(match: Match) -> bool:
     from apps.tournaments.models.match_operations import MatchMedia
     return MatchMedia.objects.filter(match=match, media_type='screenshot').exists()
@@ -468,6 +504,7 @@ def board(tournament: Tournament) -> dict:
             'rounds': _rounds([matches[n.match_id] for n in nodes if n.match_id in matches], total_rounds,
                               bronze.match if bronze and block == blocks[-1] else None,
                               pool_final=int(math.log2(draw.pool_size)) if block != FINAL and len(draw.pools) > 1 else None),
+            'open_matches': any(matches[n.match_id].state not in (Match.COMPLETED, Match.FORFEIT) for n in nodes if n.match_id in matches),
             'started': any(matches[n.match_id].state != Match.SCHEDULED for n in nodes if n.match_id in matches),
         })
     return out

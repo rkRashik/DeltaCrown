@@ -14,15 +14,16 @@ from django.utils import timezone
 from django.views import View
 
 from apps.tournaments.models import Match, Tournament
-from apps.tournaments.services import competition_service as cs
+from apps.tournaments.services import bracket_screenshot, competition_service as cs
 from apps.tournaments.services import duo_service as duo
+from apps.tournaments.services.screenshot_utils import ScreenshotConfigError, ScreenshotError
 from apps.tournaments.services.staff_permission_checker import StaffPermissionChecker
 from apps.tournaments.views.quick_join import _hero_image
 from apps.tournaments.views.toc import TOCRegistrationMethodView, workspace_shell
 
 EVIDENCE_CHOICES = [('off', 'Off'), ('optional', 'Optional'), ('required', 'Required')]
 NOTES = {'duo': 'Duo setting saved.', 'pair': 'Pair made.', 'setup': 'Setup saved.', 'draw': 'Pools drawn.', 'reset': 'Draw reset.', 'room': 'Room saved.',
-         'pairs': 'Pairs saved.', 'result': 'Result saved.'}
+         'pairs': 'Pairs saved.', 'result': 'Result saved.', 'results': 'Results saved.'}
 
 
 def _int(value, default=None):
@@ -72,6 +73,8 @@ class TOCCompetitionView(TOCRegistrationMethodView):
         required_capability = 'edit_settings' if step in ('duo', 'setup') else 'manage_brackets'
         if not StaffPermissionChecker(tournament, request.user).has_permission(required_capability):
             raise Http404('Not authorized')
+        if step == 'read':
+            return self._read(request, tournament)
         anchor = re.sub(r'[^\w-]', '', request.POST.get('at', ''))[:24]
         try:
             if tournament.participation_type != tournament.SOLO:
@@ -81,6 +84,21 @@ class TOCCompetitionView(TOCRegistrationMethodView):
             return self._page(request, tournament, error=str(exc))
         url = reverse('toc:competition', kwargs={'slug': tournament.slug}) + f'?ok={step}'
         return redirect(url + (f'#{anchor}' if anchor else ''))
+
+    def _read(self, request, tournament):
+        """What a screenshot of the in-game bracket says, as JSON for the page to fill its forms with. Saves nothing."""
+        block = next((b for b in cs.board(tournament)['blocks'] if b['key'] == request.POST.get('block') and b['external']), None)
+        upload = request.FILES.get('screenshot')
+        if not block or not block['players'] or not upload:
+            return JsonResponse({'error': 'Choose a screenshot first.'}, status=400)
+        if upload.size > bracket_screenshot.MAX_BYTES or not (upload.content_type or '').startswith('image/'):
+            return JsonResponse({'error': 'Use a picture of up to 8 MB.'}, status=400)
+        try:
+            return JsonResponse(bracket_screenshot.read(tournament, {p['id']: p['name'] for p in block['players']}, upload.read(), upload.content_type))
+        except ScreenshotConfigError:
+            return JsonResponse({'error': 'Reading screenshots is not switched on. Enter it by hand.'}, status=503)
+        except ScreenshotError:
+            return JsonResponse({'error': 'The screenshot could not be read. Try a clearer one, or enter it by hand.'}, status=422)
 
     def _apply(self, request, tournament, step):
         post, user = request.POST, request.user
@@ -107,6 +125,10 @@ class TOCCompetitionView(TOCRegistrationMethodView):
             if any(None in pair for pair in pairs):
                 raise cs.CompetitionError('Pick both players for every pair.')
             cs.import_pairs(tournament, user, post.get('block', ''), pairs)
+        elif step == 'results':
+            rows = zip(*(map(_int, post.getlist(key)) for key in ('a', 'b', 's1', 's2', 'p1', 'p2')))
+            if not cs.record_results(tournament, user, post.get('block', ''), list(rows)[:8], evidence=request.FILES.get('evidence')):
+                raise cs.CompetitionError('Every match on the screenshot already has a result.')
         elif step == 'result':
             match = Match.objects.filter(pk=_int(post.get('match')), tournament=tournament).first()
             if not match:
