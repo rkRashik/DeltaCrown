@@ -37,6 +37,12 @@
     var tiers = (data.configured_placements || data.placements)
       .filter(function (tier) { return Number(tier.fiat) > 0 || Number(tier.coins) > 0; })
       .sort(function (a, b) { return a.rank - b.rank; });
+    if (data.placements_published) {
+      // After the event everyone finds their own place here, also without a prize.
+      var listed = tiers.map(function (tier) { return Number(tier.rank); });
+      tiers = tiers.concat((data.standings || []).filter(function (row) { return listed.indexOf(Number(row.rank)) < 0; }))
+        .sort(function (a, b) { return a.rank - b.rank; });
+    }
     if (!tiers.length) {
       return data.fiat_pool || data.coin_pool
         ? '<section class="ol-rewards-section"><h2>Placements</h2><p>Individual placement amounts haven’t been listed.</p></section>'
@@ -48,16 +54,16 @@
       var defaults = { 1: 'Champion', 2: 'Runner-up', 3: 'Third place' };
       var placement = defaults[rank] || tier.rank_label;
       var title = tier.title && tier.title !== tier.rank_label ? tier.title : placement;
-      var winner = data.placements_published && !tier.placement_unresolved && tier.winner && tier.winner.name;
-      var result = winner || (data.placements_published && tier.placement_unresolved ? tier.block_reason : '');
+      var winner = data.placements_published && !tier.placement_unresolved && ((tier.winner && tier.winner.name) || tier.team_name);
+      var result = winner ? title : (data.placements_published && tier.placement_unresolved ? tier.block_reason : '');
       return '<li class="ol-rewards-placement" data-rank="' + rank + '">' +
         '<span class="ol-rewards-rank" aria-hidden="true">' + String(rank) + '</span>' +
-        '<div><h3><span class="ol-rewards-sr">' + escape(tier.rank_label) + ' </span>' + escape(title) + '</h3>' +
-        (result ? '<p>' + escape(result) + '</p>' : '') + '</div>' +
+        '<div><h3><span class="ol-rewards-sr">' + escape(tier.rank_label) + ' </span>' + escape(winner || title) + '</h3>' +
+        (result && !(winner && rank > 3 && title === tier.rank_label) ? '<p>' + escape(result) + '</p>' : '') + '</div>' +
         amountMarkup(tier.fiat, tier.coins, data.currency, coinLabel) + '</li>';
     }
 
-    return '<section class="ol-rewards-section"><h2>Placements</h2><ol role="list" class="ol-rewards-podium">' +
+    return '<section class="ol-rewards-section"><h2>' + (data.placements_published ? 'Final places' : 'Placements') + '</h2><ol role="list" class="ol-rewards-podium">' +
       tiers.map(tierMarkup).join('') + '</ol></section>';
   }
 
@@ -110,7 +116,8 @@
   function viewerMarkup(data, coinLabel) {
     var prizes = data.your_prizes || [];
     var certificate = data.certificate && data.certificate.download_url;
-    if (!data.viewer || !(prizes.length || certificate)) return '';
+    var place = data.placements_published && data.your_result;
+    if (!data.viewer || !(prizes.length || certificate || place)) return '';
     var rows = prizes.map(function (prize) {
       var label = { waiting: 'Get my prize', ready: 'Change details', asked_again: 'Correct details' }[prize.hand_state];
       var button = prize.can_fill_in ? '<button type="button" class="ol-rewards-button' + (prize.hand_state === 'ready' ? ' is-quiet' : '') + '" data-prize-open="' + prize.id + '">' + label + '</button>'
@@ -119,7 +126,7 @@
         amountMarkup(prize.fiat, prize.coins, prize.currency, coinLabel) + (prize.item ? '<strong>' + escape(prize.item) + '</strong>' : '') + '</div>' +
         '<div class="ol-prize-state">' + prizeText(prize) + button + '</div></li>';
     });
-    return '<section class="ol-rewards-section"><h2 tabindex="-1">' + (prizes.length ? 'You won' : 'Your certificate') + '</h2>' +
+    return '<section class="ol-rewards-section"><h2 tabindex="-1">' + (prizes.length ? 'You won' : place ? 'You finished ' + escape(place.rank_label) : 'Your certificate') + '</h2>' +
       (rows.length ? '<ul role="list" class="ol-prizes">' + rows.join('') + '</ul>' : '') +
       (certificate ? '<div class="ol-rewards-actions"><a class="ol-rewards-button is-quiet" href="' + escape(certificate) + '">Download certificate</a></div>' : '') + '</section>';
   }

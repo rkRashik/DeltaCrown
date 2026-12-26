@@ -134,6 +134,7 @@ def _apply_identities(tournament, context):
     ids = set()
     for m in matches:
         ids.update(x for x in (m.get('team1_id'), m.get('team2_id')) if x)
+        ids.update(int(r['participant_id']) for r in m.get('br_results') or [] if r.get('participant_id'))
     for r in rows:
         pid = str(r.get('participant_id') or '')
         if pid.startswith(prefix) and pid[len(prefix):].isdigit():
@@ -160,6 +161,9 @@ def _apply_identities(tournament, context):
             if pid:
                 m[f'team{side}_name'] = name_of(pid, m.get(f'team{side}_name'))
                 m[f'team{side}_logo_url'] = image_of(pid, m.get(f'team{side}_logo_url'))
+        placed = sorted((r for r in m.get('br_results') or [] if r.get('participant_id')), key=lambda r: int(r.get('placement') or 99))
+        m['lobby_top'] = [{'name': name_of(int(r['participant_id']), 'Squad'), 'image': image_of(int(r['participant_id']), ''),
+                           'kills': int(r.get('kills') or 0)} for r in placed[:2]]
     for r in rows:
         pid = str(r.get('participant_id') or '')
         key = int(pid[len(prefix):]) if pid.startswith(prefix) and pid[len(prefix):].isdigit() else None
@@ -195,7 +199,8 @@ def _match_view(m, *, slug, fmt, kind, terms, viewer_ids, now, today, time_fmt):
         tone, icon, short, note = 'idle', 'ban', '—', 'Cancelled'
     elif mine:
         tone = 'accent'
-    show_scores = state in SCORE_STATES and m.get('score1') is not None
+    lobby = kind == 'br'  # a lobby has a finishing order, not two sides
+    show_scores = not lobby and state in SCORE_STATES and m.get('score1') is not None
     winner = 1 if m.get('team1_is_winner') else 2 if m.get('team2_is_winner') else 0
     if mine and state in OPEN_STATES | LIVE_STATES:
         section = 'you'
@@ -221,8 +226,8 @@ def _match_view(m, *, slug, fmt, kind, terms, viewer_ids, now, today, time_fmt):
         'href': reverse('tournaments:match_detail', args=[slug, match_id]) if match_id else '',
         'room': reverse('tournaments:match_room', kwargs={'slug': slug, 'match_id': match_id})
         if (match_id and mine and state in OPEN_STATES | LIVE_STATES) else '',
-        'tbd1': not m.get('team1_id') and (m.get('planned') or str(m.get('team1_name') or 'TBD').upper() == 'TBD'),
-        'tbd2': not m.get('team2_id') and (m.get('planned') or str(m.get('team2_name') or 'TBD').upper() == 'TBD'),
+        'tbd1': not lobby and not m.get('team1_id') and (m.get('planned') or str(m.get('team1_name') or 'TBD').upper() == 'TBD'),
+        'tbd2': not lobby and not m.get('team2_id') and (m.get('planned') or str(m.get('team2_name') or 'TBD').upper() == 'TBD'),
     }
 
 
@@ -596,6 +601,8 @@ def _rule_keys(tournament, matches, kind):
     check_in = getattr(tournament, 'check_in_minutes_before', None) if getattr(tournament, 'enable_check_in', False) else None
     keys = [('door-open', 'ok', f'{LOBBY_OPENS_BEFORE_MINUTES} min before', 'Your match room opens', True),
             ('timer', 'warn', f'{LOBBY_CLOSES_AFTER_MINUTES} min after', 'Late limit, then a no-show review', True)]
+    if kind == 'br':  # squads join one shared lobby with the room ID the organizer sends to the Hub
+        keys = [('door-open', 'ok', 'In your Hub', 'Room ID and password for every lobby', True)]
     if check_in:
         keys.append(('hand', 'info', f'{check_in} min before', 'Check in to hold your spot', True))
     else:
@@ -608,15 +615,18 @@ def _rule_keys(tournament, matches, kind):
             keys.append(('swords', 'accent', f'Best of {bos[0]} → {bos[-1]}', 'Series get longer in later rounds', False))
         else:
             keys.append(('swords', 'accent', f'Best of {bos[0]}', 'One game decides the match' if bos[0] == 1 else f'First to {bos[0] // 2 + 1} wins takes it', False))
+    start = KIND_TERMS[kind]['start']
     steps = [(-LOBBY_OPENS_BEFORE_MINUTES, 'door-open', 'ok', 'Room opens', 'Your private match room'),
-             (0, 'play', 'accent', 'Kick-off', 'Play your match'),
+             (0, 'play', 'accent', start, 'Play your match'),
              (LOBBY_CLOSES_AFTER_MINUTES, 'timer', 'warn', 'Late limit', 'After this, a no-show review')]
+    if kind == 'br':
+        steps = [(-1, 'door-open', 'ok', 'Room ID', 'The organizer sends it to your Hub'), (0, 'play', 'accent', start, 'Every squad plays the same lobby')]
     if check_in:
         steps.append((-check_in, 'hand', 'info', 'Check in', 'Tap to confirm you are here'))
     steps.sort(key=lambda s: s[0])
     return ([{'icon': i, 'tone': t, 'value': v, 'label': lab, 'when': w} for i, t, v, lab, w in keys],
             [{'icon': i, 'tone': t, 'title': ti, 'text': tx,
-              'at': 'Kick-off' if off == 0 else f'{abs(off)} min {"before" if off < 0 else "after"}'} for off, i, t, ti, tx in steps])
+              'at': 'Start time' if off == 0 else 'Before the start' if off == -1 else f'{abs(off)} min {"before" if off < 0 else "after"}'} for off, i, t, ti, tx in steps])
 
 
 def _step(context, matches, groups, viewer_ids, terms, slug, page_phase):

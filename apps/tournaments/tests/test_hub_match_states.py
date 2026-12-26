@@ -236,9 +236,9 @@ def test_solo_matches_api_finds_matches_stored_by_registration_id(arena, client)
 
 
 @pytest.mark.parametrize('fmt, shown, hidden', [
-    (Tournament.BATTLE_ROYALE, ['My lobbies', 'Leaderboard'], ['Bracket']),
-    (Tournament.SINGLE_ELIM, ['My matches', 'Bracket'], ['Leaderboard', 'My lobbies']),
-    (Tournament.ROUND_ROBIN, ['Fixtures', 'Standings'], ['Bracket', 'Leaderboard']),
+    (Tournament.BATTLE_ROYALE, ['My lobbies', 'Table'], ['Bracket']),
+    (Tournament.SINGLE_ELIM, ['My matches', 'Bracket'], ['Standings', 'My lobbies']),
+    (Tournament.ROUND_ROBIN, ['Fixtures', 'Standings'], ['Bracket', 'My lobbies']),
 ])
 def test_hub_navigation_uses_the_competition_format_vocabulary(arena, fmt, shown, hidden):
     from django.template.loader import render_to_string
@@ -369,7 +369,7 @@ def test_organizer_who_is_not_playing_gets_the_event_view_not_a_players_match(ar
 
     command = response.context['hub_command_center']
     assert command['state_key'] == 'operations'
-    assert command['title'] == '1 match needs a kick-off time'
+    assert command['title'] == '1 match needs a start time'
     assert command['opponent_name'] == '' and command['match_id'] is None
     assert command['cta_action'] == 'open_organizer'
     html = response.content.decode()

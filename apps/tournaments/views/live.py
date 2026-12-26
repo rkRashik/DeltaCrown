@@ -195,19 +195,14 @@ _BR_WIN_LINE = {
 
 def _br_squad_rows(match):
     """Placement table for one Battle Royale lobby from ``game_scores['br_results']``."""
-    from apps.organizations.models import Team
-    from django.contrib.auth import get_user_model
+    from apps.tournaments.services.participant_identity import ParticipantIdentityService
 
     raw = (match.game_scores or {}).get('br_results') if isinstance(match.game_scores, dict) else None
     rows = sorted((r for r in (raw or []) if isinstance(r, dict) and r.get('participant_id')),
                   key=lambda r: _safe_int(r.get('placement'), fallback=99))
     if not rows:
         return []
-    ids = {_safe_int(r['participant_id']) for r in rows}
-    names = dict(Team.objects.filter(id__in=ids).values_list('id', 'name'))
-    missing = ids - set(names)
-    if missing:
-        names.update(get_user_model().objects.filter(id__in=missing).values_list('id', 'username'))
+    names = ParticipantIdentityService.names(match.tournament, {_safe_int(r['participant_id']) for r in rows})
 
     matrix = {}
     try:
@@ -1581,10 +1576,13 @@ def _build_public_standings(tournament, result):
     that contradict the recorded winner / runner-up / third place are dropped rather than presented as an
     official result.
     """
+    from apps.tournaments.services.participant_identity import ParticipantIdentityService
+
     registrations = {reg.id: reg for reg in tournament.registrations.all()}
+    team_names = ParticipantIdentityService.names(tournament, {reg.team_id for reg in registrations.values() if reg.team_id})
 
     def _name(entry, reg):
-        label = (entry or {}).get('team_name')
+        label = (entry or {}).get('team_name') or team_names.get(reg.team_id)
         if label:
             return label
         user = getattr(reg, 'user', None)
@@ -1718,7 +1716,15 @@ class TournamentResultsView(DetailView):
             context['determination_method'] = result.get_determination_method_display()
         
         # All completed matches
-        context['completed_matches'] = tournament.matches.filter(state=Match.COMPLETED)
+        from apps.tournaments.services.participant_identity import ParticipantIdentityService
+        matches = list(tournament.matches.filter(state=Match.COMPLETED))
+        lobby_rows = {m.id: _br_squad_rows(m) for m in matches if (m.lobby_info or {}).get('br_session')}
+        names = ParticipantIdentityService.names(
+            tournament, {pid for m in matches for pid in (m.participant1_id, m.participant2_id)})
+        for m in matches:
+            m.side_a, m.side_b = ParticipantIdentityService.sides(m, names)
+            m.lobby_winner = lobby_rows[m.id][0] if lobby_rows.get(m.id) else None
+        context['completed_matches'] = matches
         
         # Final standings come from canonical placements only (TournamentResult.final_standings, or the
         # bracket-derived placements). Seed order is NOT a result, so participants without a recorded

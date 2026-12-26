@@ -411,10 +411,6 @@ class TournamentDetailView(DetailView):
             tournament.social_website, tournament.contact_email,
         ])
 
-        # Spectator page link (for live/completed tournaments)
-        if effective_status in ['live', 'completed', 'archived']:
-            context['spectator_url'] = f'/tournaments/{tournament.slug}/spectate/'
-
         # Lightweight mobile polling endpoint for real-time header/slots/match updates.
         context['mobile_state_url'] = reverse('tournaments:detail_mobile_state', kwargs={'slug': tournament.slug})
 
@@ -1449,6 +1445,7 @@ class TournamentDetailView(DetailView):
                 'participant1_logo': p1_logo,
                 'participant2_logo': p2_logo,
                 'lobby_info': lobby_info,
+                'br_results': (gs.get('br_results') if isinstance(gs, dict) else None) or [],
                 'round_number': match.round_number,
                 'winner_id': match.winner_id,
                 'map_scores': map_scores,

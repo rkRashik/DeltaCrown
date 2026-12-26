@@ -396,6 +396,11 @@ class TournamentLifecycleService:
         # Lookup transition
         key = (from_status, to_status)
         tr = _TRANSITION_MAP.get(key)
+        if tr is None and force and to_status == Tournament.COMPLETED and from_status in (
+                Tournament.REGISTRATION_OPEN, Tournament.REGISTRATION_CLOSED):
+            # Played and published before its start time, so it never went live.
+            tr = Transition(from_status, to_status, on_enter=_on_enter_completed)
+            tournament._skip_status_validation = True  # the model only knows the normal path
         if tr is None:
             raise ValidationError(
                 f"Invalid transition: '{from_status}' → '{to_status}'. "

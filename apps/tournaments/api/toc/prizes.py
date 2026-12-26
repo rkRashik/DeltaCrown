@@ -25,6 +25,7 @@ from apps.tournaments.models import Registration, TournamentResult
 from apps.organizations.models import Team
 from apps.tournaments.services import prize_delivery
 from apps.tournaments.services.bracket_service import BracketService
+from apps.tournaments.services.completion_truth import ensure_post_finalization
 from apps.tournaments.services.participant_identity import ParticipantIdentityService
 from apps.tournaments.services.placement_service import PlacementService
 from apps.tournaments.services.prize_config_service import PrizeConfigService
@@ -136,6 +137,7 @@ class PrizePublishView(TOCBaseView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        ensure_post_finalization(self.tournament, actor=request.user)  # published places end the event everywhere
         bump_toc_scopes(self.tournament.id, 'overview', 'analytics', 'standings', 'prizes')
         _invalidate_rewards_cache(self.tournament)
         payload = TournamentRewardsReadModel.toc_payload(

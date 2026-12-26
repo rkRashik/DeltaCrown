@@ -25,7 +25,7 @@
   font-variant-numeric: tabular-nums; letter-spacing: -.03em; margin: 1px 0 0;
 }
 .ol-rewards-summary dl + p { margin-top: 12px; }
-.ol-rewards-summary .ol-pool-cash + .ol-pool-coins dd { font-size: clamp(28px, 6vw, 40px); color: var(--olc-accent); }
+.ol-rewards-summary .ol-pool-cash + .ol-pool-coins dd { font-size: clamp(28px, 6vw, 40px); color: var(--olc-accent-text); }
 .ol-rewards-summary img {
   position: absolute; inset-block-end: 0; inset-inline-end: -10px;
   width: clamp(100px, 32%, 320px); height: auto; z-index: 0;
@@ -37,14 +37,14 @@
   min-height: 68px; padding: 8px 2px; border-bottom: 1px solid var(--olc-rule); min-width: 0;
 }
 .ol-rewards-placement[data-rank="1"] {
-  background: #25231e; color: var(--olc-ink); border-bottom: 0;
+  background: var(--olc-accent-soft); color: var(--olc-ink); border-bottom: 0;
   isolation: isolate; position: relative; padding: 16px; border-radius: var(--olc-radius);
   min-height: 108px; grid-template-columns: 46px minmax(0, 1fr) auto;
 }
 .ol-rewards-placement[data-rank="1"] p, .ol-rewards-placement[data-rank="1"] small { color: var(--olc-muted); }
 .ol-rewards-placement[data-rank="1"] h3 { font-size: clamp(16px, 4vw, 24px); }
 .ol-rewards-rank {
-  display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: rgb(255 255 255 / .07);
+  display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--olc-seg);
   color: var(--olc-muted); font: 700 15px/1 var(--olc-display); font-variant-numeric: tabular-nums;
 }
 .ol-rewards-placement[data-rank="1"] .ol-rewards-rank { width: 46px; height: 46px; font-size: 22px; color: #1c1406; background: linear-gradient(135deg, #f1cf86, #cfa75a); box-shadow: 0 8px 20px -8px rgb(207 167 90 / .8); }
@@ -55,7 +55,7 @@
 .ol-rewards-amounts > span { font: 600 18px/1.1 var(--olc-display); font-variant-numeric: tabular-nums; }
 .ol-rewards-amounts small { color: var(--olc-muted); font: 500 12px/1.2 var(--olc-ui); }
 .ol-rewards-placement[data-rank="1"] .ol-rewards-amounts > span { font-size: 26px; }
-.ol-rewards-placement[data-rank="1"] .ol-rewards-cash { color: var(--olc-accent); }
+.ol-rewards-placement[data-rank="1"] .ol-rewards-cash { color: var(--olc-accent-text); }
 .ol-rewards-awards ul { display: grid; gap: 0 24px; }
 .ol-rewards-award {
   display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; align-items: center;

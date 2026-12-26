@@ -36,7 +36,7 @@ from apps.tournaments.services.staff_permission_checker import StaffPermissionCh
 class TournamentRewardsReadModel:
     """Build surface-specific results/rewards payloads for one tournament."""
 
-    NO_BRONZE_REASON = 'No Third Place Match configured, 3rd place cannot be assigned.'
+    NO_BRONZE_REASON = 'No third-place match was played. The organizer decides this place.'
 
     RANK_TO_CERTIFICATE_TYPE = {
         1: Certificate.WINNER,

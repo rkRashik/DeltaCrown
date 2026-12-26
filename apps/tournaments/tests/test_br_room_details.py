@@ -50,7 +50,8 @@ def test_scored_lobbies_give_one_table_everywhere_and_greet_the_winner(client, d
     now = timezone.now()
     event = Tournament.objects.create(
         name='Table BR Cup', slug='table-br-cup', organizer=organizer, game=game, format=Tournament.BATTLE_ROYALE, participation_type='solo',
-        status='live', max_participants=16, registration_start=now, registration_end=now, tournament_start=now)
+        status='registration_closed', max_participants=16, registration_start=now, registration_end=now,
+        tournament_start=now + timezone.timedelta(days=1))
     entries = [Registration.objects.create(tournament=event, user=user, status=Registration.CONFIRMED) for user in (first, second)]
     client.force_login(organizer)
     api = f'/api/toc/{event.slug}/'
@@ -64,6 +65,8 @@ def test_scored_lobbies_give_one_table_everywhere_and_greet_the_winner(client, d
             {'participant_id': entry.user_id, 'placement': place, 'kills': 9 - place} for place, entry in enumerate(entries, 1)]}
         assert client.post(f'{api}brackets/br-score-entry/', score, content_type='application/json').status_code == 200
     assert client.post(f'{api}prizes/publish/', {}, content_type='application/json').status_code == 200
+    event.refresh_from_db()
+    assert event.status == Tournament.COMPLETED  # it never went live, but its places are published
 
     rows = TournamentDetailView()._get_standings_context(event)['standings_primary']
     client.force_login(first)
@@ -78,3 +81,18 @@ def test_scored_lobbies_give_one_table_everywhere_and_greet_the_winner(client, d
     assert 'You won' in client.get(page).content.decode()
     client.force_login(second)
     assert 'You finished second' in client.get(page).content.decode()
+
+    # A lobby is told by who won it, never as "TBD vs TBD".
+    client.logout()
+    for public in ('tournaments:detail', 'tournaments:results'):
+        html = client.get(reverse(public, args=[event.slug])).content.decode()
+        assert 'TBD' not in html and '8 kills' in html and 'tb_one' in html
+
+
+def test_the_lineup_is_final_once_the_event_is_over():
+    from types import SimpleNamespace as Row
+    from apps.tournaments.views.hub import _roster_locked
+
+    team = Row(roster_locked=False)
+    assert [_roster_locked(Row(status=s), team) for s in ('live', 'completed', 'cancelled')] == [False, True, True]
+    assert _roster_locked(Row(status='live'), Row(roster_locked=True))

@@ -136,7 +136,7 @@
   <div class="hub-lock-banner px-4 lg:px-6 py-2.5">
     <div class="hub-lock-banner-inner max-w-[1600px] mx-auto flex flex-wrap items-center gap-x-3 gap-y-2 text-xs">
       <span class="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-[#FFB800]/20 border border-[#FFB800]/40 text-[#FFD86B] font-black">
-        <i data-lucide="shield-alert" class="w-3.5 h-3.5 text-[#FFB800]"></i>
+        <i data-lucide="shield-alert" class="w-3.5 h-3.5 text-[color:var(--olc-accent-text)]"></i>
         Entry status
       </span>
       <span class="text-[#F8F4DC] font-medium">{{ hub_lock_reason }}</span>
@@ -220,9 +220,6 @@
       {% endif %}
 
       {% comment %}Tab: Results & Achievements{% endcomment %}
-      <div id="hub-tab-results-achievements" class="hub-tab-content">
-        {% include "tournaments/hub/_tab_results_achievements.html" %}
-      </div>
 
       {% comment %}Tab: Schedule{% endcomment %}
       <div id="hub-tab-schedule" class="hub-tab-content">
@@ -607,7 +604,6 @@
 <script src="{% static 'tournaments/js/ol-stats.js' %}?v={{ STATIC_VERSION }}" defer></script>
 <script src="{% static 'tournaments/js/hub-engine.js' %}?v={{ STATIC_VERSION }}"></script>
 <script src="{% static 'tournaments/js/rewards-board.js' %}?v={{ STATIC_VERSION }}" defer></script>
-<script src="{% static 'tournaments/js/results-achievements-engine.js' %}?v={{ STATIC_VERSION }}"></script>
 <script src="{% static 'tournaments/js/share-clips-uploader.js' %}?v={{ STATIC_VERSION }}"></script>
 <script nonce="{{ request.csp_nonce }}">
   document.addEventListener('DOMContentLoaded', function() {

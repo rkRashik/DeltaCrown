@@ -164,7 +164,7 @@
         {% elif hub_command_center.cta_action == 'open_matches' %}
           data-click="HubEngine.switchTab" data-click-args='["matches"]'
         {% elif hub_command_center.cta_action == 'open_results' %}
-          data-click="HubEngine.switchTab" data-click-args='["results-achievements"]'
+          data-click="HubEngine.switchTab" data-click-args='["prizes"]'
         {% elif hub_command_center.cta_action == 'open_bracket' %}
           data-click="HubEngine.switchTab" data-click-args='["bracket"]'
         {% elif hub_command_center.cta_action == 'open_standings' %}
@@ -224,7 +224,7 @@
       {% if hub_command_center.third_place_name %}<li class="is-3"><span class="hx-medal">3</span><b>{{ hub_command_center.third_place_name }}</b><small>Third place</small></li>{% endif %}
     </ol>
     <div class="hx-final__a">
-      <button type="button" data-click="HubEngine.switchTab" data-click-args='["results-achievements"]' class="hx-btn hx-btn--primary">{% if hub_has_claimable_prize %}Claim prize{% else %}Hall of champions{% endif %}</button>
+      <button type="button" data-click="HubEngine.switchTab" data-click-args='["prizes"]' class="hx-btn {% if hub_has_claimable_prize %}hx-btn--primary{% else %}hx-btn--quiet{% endif %}">{% if hub_has_claimable_prize %}Get your prize{% else %}All places{% endif %}</button>
       <button type="button" data-click="HubEngine.switchTab" data-click-args='["{% if tournament.format == "battle_royale" or tournament.format == "round_robin" %}standings{% else %}bracket{% endif %}"]' class="hx-btn hx-btn--quiet">{% if tournament.format == "battle_royale" or tournament.format == "round_robin" %}Table{% else %}Bracket{% endif %}</button>
     </div>
   </section>

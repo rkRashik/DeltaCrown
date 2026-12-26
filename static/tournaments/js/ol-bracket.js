@@ -27,7 +27,7 @@
     return `<div class="olb-r ${cls}" data-p="${esc(p.name)}"><span class="olb-sd${seed.slice(1) === '1' ? ' is-g' : ''}">${esc(seed)}</span>${avatar(p)}<span class="olb-nm" title="${esc(p.name)}">${esc(p.name)}</span>${p.me ? '<span class="olb-you">You</span>' : ''}${cls === 'is-w' ? I.check : ''}<span class="olb-sc">${score == null ? '' : esc(score)}</span></div>`;
   }
   function card(m, opts) {
-    const st = m.state === 'ft' ? `<span class="olb-ft">${esc(m.end || 'Full time')}</span>`
+    const st = m.state === 'ft' ? `<span class="olb-ft">${esc(m.end || 'Finished')}</span>`
       : m.state === 'live' ? '<span class="olb-lv">Live</span>'
         : m.state === 'review' ? '<span class="olb-rv">Awaiting result</span>' : `<span>${esc(m.when)}</span>`;
     const cls = (i) => (!m.win ? '' : m.win === i ? 'is-w' : 'is-l');
@@ -69,18 +69,19 @@
         <div class="olb-grid">${ms.map((m) => card(m, { next: true, final: r === R[last] })).join('')}</div></section>`;
     }).join('');
 
+    const unit = model.unit === 'team' ? 'team' : 'player';
     root.classList.add('olb');
     root.innerHTML = `
       ${model.lede ? `<p class="olb-lede">${esc(model.lede)}</p>` : ''}
       <div class="olb-bar">
         <div class="olb-seg" role="group" aria-label="Bracket view"><button type="button" data-v="tree">${I.tree}Tree</button><button type="button" data-v="list">${I.list}Matches</button></div>
-        <label class="olb-find">${I.find}<input type="search" placeholder="Find a player" aria-label="Find a player" autocomplete="off"></label>
+        <label class="olb-find">${I.find}<input type="search" placeholder="Find a ${unit}" aria-label="Find a ${unit}" autocomplete="off"></label>
       </div>
       <nav class="olb-steps" aria-label="Rounds">${steps}</nav>
       <div class="olb-tv"><div class="olb-ts"><div class="olb-tree"><svg class="olb-wires" aria-hidden="true"></svg>${cols}</div></div>
         <p class="olb-swipe">${I.arrow}Swipe sideways or tap a round above.</p>
         <div class="olb-key"><span><i class="olb-k"></i>Winner's path</span><span><i class="olb-k is-n"></i>Still to play</span>${R[0].items.some((it) => it.kind === 'bye') ? '<span><i class="olb-k is-d"></i>Bye</span>' : ''}</div></div>
-      <div class="olb-lv-wrap" hidden>${list}<p class="olb-none" hidden>No match with that player.</p></div>`;
+      <div class="olb-lv-wrap" hidden>${list}<p class="olb-none" hidden>No match with that ${unit}.</p></div>`;
 
     const $ = (s) => root.querySelector(s);
     const tree = $('.olb-tree'), wires = $('.olb-wires'), ts = $('.olb-ts'), tv = $('.olb-tv'), lv = $('.olb-lv-wrap');

@@ -13,6 +13,7 @@ with a single, SPA-style page driven by JSON API endpoints for real-time data.
 
 import json
 import logging
+import re
 from datetime import timedelta
 from urllib.parse import urlencode
 
@@ -593,9 +594,15 @@ def _forbidden_if_critical_locked(request, tournament, registration, *, roster_r
     return None
 
 
+def _roster_locked(tournament, team):
+    """The lineup is final when the owner locks it, and once the event is over (it is the record of who played)."""
+    return bool(getattr(team, 'roster_locked', False)) or tournament.status in (
+        Tournament.COMPLETED, Tournament.ARCHIVED, Tournament.CANCELLED)
+
+
 def _announcement_visuals_from_text(title, message, is_important=False):
     text = f"{title or ''} {message or ''}".lower()
-    if is_important or any(k in text for k in ('urgent', 'immediate', 'asap', 'critical', 'now')):
+    if is_important or re.search(r'\b(urgent|urgently|immediately|asap|critical)\b', text):
         return {'type': 'urgent', 'icon': 'siren', 'symbol': '🚨'}
     if any(k in text for k in ('draw', 'group draw', 'bracket', 'seed', 'schedule', 'time')):
         return {'type': 'warning', 'icon': 'calendar-clock', 'symbol': '📅'}
@@ -1080,7 +1087,7 @@ def _build_hub_operations_command_center(tournament, payload):
     elif waiting:
         title, tone = count(waiting, 'result waiting for confirmation', 'results waiting for confirmation'), 'warning'
     elif unscheduled:
-        title = count(unscheduled, 'match needs a kick-off time', 'matches need a kick-off time')
+        title = count(unscheduled, 'match needs a start time', 'matches need a start time')
     elif total - finished:
         title = count(total - finished, 'match still to play', 'matches still to play')
     elif total:
@@ -1525,9 +1532,9 @@ def _resolve_hub_command_center_core(
     countdown_text = '--:--' if countdown_target else 'Awaiting schedule'
     if opponent_known and not scheduled_at:  # "scheduled" is only true once there is a kick-off time
         state_key = 'awaiting_schedule'
-        subtitle = 'Your opponent is set. The organizer has not set a kick-off time yet.'
+        subtitle = 'Your opponent is set. The organizer has not set a start time yet.'
         hint = 'The time appears here as soon as the organizer sets it.'
-        countdown_label = 'Kick-off'
+        countdown_label = 'Start'
         countdown_text = 'Not set yet'
 
     if target_reschedule:
@@ -1861,14 +1868,13 @@ def _build_hub_lifecycle_pipeline(tournament, *, command_center=None, completion
 
 def _battle_royale_lobbies_payload(tournament, registration):
     """Battle Royale has no bracket: show each lobby with its persisted placements and kills (never TBD-vs-TBD cards)."""
-    from apps.organizations.models import Team
+    from apps.tournaments.services.participant_identity import ParticipantIdentityService
 
     lobbies = [m for m in Match.objects.filter(tournament=tournament, is_deleted=False).order_by('match_number', 'id')
                if (m.lobby_info or {}).get('br_session')]
     rows_by_lobby = {m.id: sorted(((m.game_scores or {}).get('br_results') or []), key=lambda r: int(r.get('placement') or 99))
                      for m in lobbies}
-    team_ids = {int(r['participant_id']) for rows in rows_by_lobby.values() for r in rows if r.get('participant_id')}
-    names = dict(Team.objects.filter(id__in=team_ids).values_list('id', 'name')) if team_ids else {}
+    names = ParticipantIdentityService.names(tournament, {r.get('participant_id') for rows in rows_by_lobby.values() for r in rows})
     my_id = getattr(registration, 'team_id', None) or getattr(registration, 'user_id', None)
     return {
         'generated': True, 'generated_mode': 'lobbies', 'format': tournament.format,
@@ -2431,7 +2437,7 @@ def _build_hub_context(request, tournament, registration, query_suffix='', is_st
             team_tag = team.tag or team.name[:3].upper()
             if hasattr(team, 'logo') and team.logo:
                 team_logo_url = _normalize_media_url(team.logo.url)
-            roster_locked = getattr(team, 'roster_locked', False)
+            roster_locked = _roster_locked(tournament, team)
             team_detail_url = f'/teams/{team.slug}/' if hasattr(team, 'slug') and team.slug else ''
         except Exception:
             pass
@@ -2951,7 +2957,7 @@ def _build_hub_participation(tournament, registration, user, *, check_in=None):
 
     if _is_tournament_post_completion(tournament):
         return state('completed', 'info', 'Finished', 'Tournament complete', 'See the results and rewards available for this event.', '',
-                     ('See results', 'results-achievements'))
+                     ('See results', 'prizes'))
     if tournament.status == Tournament.CANCELLED:
         return state('cancelled', 'warning', 'Cancelled', 'Tournament cancelled',
                      'Check organizer announcements for details.', '', ('Read announcements', 'announcements'))
@@ -3810,7 +3816,7 @@ class HubSquadAPIView(LoginRequiredMixin, View):
         # Check roster lock
         try:
             team = Team.objects.get(id=registration.team_id)
-            if getattr(team, 'roster_locked', False):
+            if _roster_locked(tournament, team):
                 return JsonResponse({'error': 'Roster is locked. Changes are not allowed.'}, status=400)
         except Team.DoesNotExist:
             return JsonResponse({'error': 'Team not found'}, status=404)
@@ -3957,7 +3963,7 @@ class HubSquadSetCaptainAPIView(LoginRequiredMixin, View):
         # Roster lock guard
         try:
             team = Team.objects.get(id=registration.team_id)
-            if getattr(team, 'roster_locked', False):
+            if _roster_locked(tournament, team):
                 return JsonResponse({'error': 'Roster is locked. Changes are not allowed.'}, status=400)
         except Team.DoesNotExist:
             return JsonResponse({'error': 'Team not found'}, status=404)
@@ -6596,7 +6602,7 @@ class HubParticipantsAPIView(LoginRequiredMixin, View):
                 logo_url = ''
                 if hasattr(team, 'logo') and team.logo:
                     logo_url = _normalize_media_url(team.logo.url)
-                user_avatar = _get_avatar_url(reg.user) if include_profile_avatars else ''
+                user_avatar = _get_avatar_url(reg.user) if include_profile_avatars and reg.user else ''
                 team_detail_url = f'/teams/{team.slug}/' if hasattr(team, 'slug') and team.slug else ''
 
                 member_avatars = prefetch.get('team_member_avatars', {}).get(reg.team_id, [])

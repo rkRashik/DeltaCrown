@@ -418,16 +418,16 @@ class PostFinalizationService:
         runner_up_label = _registration_label(result.runner_up) if result.runner_up_id else ''
         third_label = _registration_label(result.third_place) if result.third_place_id else ''
 
-        title = f'🏆 {tournament.name} — Champion: {winner_label}'
+        title = f'{winner_label} won {tournament.name}'
         lines = [
-            f'🏆 Champion: {winner_label}',
+            f'Champion: {winner_label}',
         ]
         if runner_up_label:
-            lines.append(f'🥈 Runner-up: {runner_up_label}')
+            lines.append(f'Runner-up: {runner_up_label}')
         if third_label:
-            lines.append(f'🥉 Third place: {third_label}')
+            lines.append(f'Third place: {third_label}')
         lines.append('')
-        lines.append('All matches concluded. Final standings are now available on the Hub.')
+        lines.append('All matches are played. See the final places in the Hub.')
         message = '\n'.join(lines)
 
         try:
@@ -437,7 +437,6 @@ class PostFinalizationService:
                 message=message,
                 created_by=actor,
                 is_pinned=True,
-                is_important=True,
             )
             report.announcement_id = ann.id
             config[_ANNOUNCEMENT_SENTINEL] = ann.id

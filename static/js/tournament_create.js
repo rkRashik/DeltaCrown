@@ -1368,18 +1368,21 @@
   function buildRulesText() {
     var lines = [];
 
-    lines.push("\n[Eligibility]");
-    lines.push("Min age: " + (state.minAge || "none"));
-    lines.push("Country restriction: " + (state.countryRestriction || "none"));
-    lines.push("Rank restriction: " + (state.rankRestriction || "none"));
-
-    lines.push("\n[Venue]");
-    lines.push("Mode: " + state.venueMode);
+    // Only what the organizer really set: a public rulebook should not list "none" and "n/a".
+    var who = [["Minimum age: ", state.minAge], ["Country: ", state.countryRestriction], ["Rank: ", state.rankRestriction]]
+      .filter(function (row) { return row[1]; });
+    if (who.length) {
+      lines.push("\n[Who can join]");
+      who.forEach(function (row) { lines.push(row[0] + row[1]); });
+    }
 
     if (state.venueMode === "lan" || state.venueMode === "hybrid") {
-      lines.push("Venue name: " + (elValue("venueName", "") || "n/a"));
-      lines.push("Venue city: " + (elValue("venueCity", "") || "n/a"));
-      lines.push("Venue map: " + (elValue("venueMap", "") || "n/a"));
+      var place = [["Venue: ", elValue("venueName", "")], ["City: ", elValue("venueCity", "")], ["Map: ", elValue("venueMap", "")]]
+        .filter(function (row) { return row[1]; });
+      if (place.length) {
+        lines.push("\n[Where to play]");
+        place.forEach(function (row) { lines.push(row[0] + row[1]); });
+      }
     }
 
     if (/^<[a-z]/i.test(state.rulesText)) {

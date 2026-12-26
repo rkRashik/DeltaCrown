@@ -2056,10 +2056,10 @@ class MatchRoomView(LoginRequiredMixin, DetailView):
                             opens_at_label = str(opens_at)
                         messages.info(
                             request,
-                            f"Match lobby opens at {opens_at_label} ({LOBBY_OPENS_BEFORE_MINUTES} minutes before kickoff).",
+                            f"Match lobby opens at {opens_at_label} ({LOBBY_OPENS_BEFORE_MINUTES} minutes before the start).",
                         )
                     else:
-                        messages.info(request, f"Match lobby opens {LOBBY_OPENS_BEFORE_MINUTES} minutes before kickoff.")
+                        messages.info(request, f"Match lobby opens {LOBBY_OPENS_BEFORE_MINUTES} minutes before the start.")
                 elif denied == "lobby_closed":
                     messages.warning(
                         request,
@@ -2126,7 +2126,7 @@ class MatchCheckInView(LoginRequiredMixin, View):
                         opens_at_label = str(opens_at)
                     messages.error(request, f"Match lobby opens at {opens_at_label}.")
                 else:
-                    messages.error(request, f"Match lobby opens {LOBBY_OPENS_BEFORE_MINUTES} minutes before kickoff.")
+                    messages.error(request, f"Match lobby opens {LOBBY_OPENS_BEFORE_MINUTES} minutes before the start.")
                 return redirect("tournaments:match_detail", slug=slug, match_id=match_id)
             if denied == "lobby_closed":
                 if request.headers.get("X-Requested-With") == "XMLHttpRequest":
@@ -2896,7 +2896,7 @@ class MatchRoomWorkflowView(LoginRequiredMixin, View):
             # pre-match lobby window so teams can prepare ahead of time.
             scheduled_time = getattr(match, "scheduled_time", None)
             if scheduled_time and timezone.now() < scheduled_time and not is_admin_mode:
-                raise ValueError("Match cannot start until the scheduled kickoff time.")
+                raise ValueError("Match cannot start until its start time.")
 
             workflow["phase"] = "live"
             if match.state in (Match.SCHEDULED, Match.CHECK_IN, Match.READY, Match.PENDING_RESULT):
