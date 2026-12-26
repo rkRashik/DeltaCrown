@@ -1021,7 +1021,6 @@
             {% endif %}
 
             {# ── 5. Game Passports widget (moved from overview body) ──────────── #}
-            {% if is_owner or permissions.can_view_game_passports %}
             {% with all_passports_sb=pinned_passports|add:unpinned_passports %}
             {% if all_passports_sb %}
             <div class="pp-c pp-c--ids glass-panel p-5 rounded-2xl">
@@ -1035,7 +1034,6 @@
                 </div>
                 <div class="space-y-1.5">
                     {% for passport in all_passports_sb %}
-                    {% if passport.visibility == 'PUBLIC' or is_owner %}
                     <div class="flex items-center gap-2.5 p-2 rounded-lg bg-white/5 border border-white/5 hover:border-z-purple/20 hover:bg-white/8 transition cursor-pointer"
                          data-profile-game-target="{{ passport.game.slug }}"
                          role="button" tabindex="0" aria-label="View {{ passport.game.name }} career">
@@ -1057,13 +1055,11 @@
                             {% endif %}
                         </div>
                     </div>
-                    {% endif %}
                     {% endfor %}
                 </div>
             </div>
             {% endif %}
             {% endwith %}
-            {% endif %}
 
             {# ── 6. Public visitor Follow CTA ─────────────────────────────────── #}
             {% if not relationship_ctx.is_owner and not relationship_ctx.is_following %}

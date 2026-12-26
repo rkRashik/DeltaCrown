@@ -84,3 +84,24 @@ def test_organizers_get_the_real_id_not_the_name():
     assert saved(ign='Rashik', metadata={'ign': 'Rashik', 'player_id': '51234567'}) == '51234567'
     assert saved(ign='Rashik', discriminator='BD72', metadata={'riot_id': 'Rashik#BD72'}) == 'Rashik#BD72'
     assert saved(ign='Rashik FC', metadata={'konami_id': 'private-login', 'username': 'Rashik FC'}) == 'Rashik FC'
+
+
+def test_visitors_see_public_games_only_and_no_sign_in_id(player, client):
+    from importlib import import_module
+    from django.apps import apps
+    from django.core.cache import cache
+    from django.test import Client
+    for slug, visibility in (('gidopen', 'PUBLIC'), ('gidfriends', 'PROTECTED'), ('gidhidden', 'PRIVATE')):
+        GameProfile.objects.create(
+            user=player.user, game=_game(slug), ign=f'login-{slug}', in_game_name=f'login-{slug}', visibility=visibility,
+            identity_key=slug, metadata={'konami_id': f'login-{slug}', 'username': f'Name-{slug}'})
+    import_module('apps.user_profile.migrations.0050_efootball_public_name').apply(apps, None)
+    member = Client()
+    member.force_login(get_user_model().objects.create_user('gidmember', 'gidmember@example.com'))
+    seen = {}
+    for who, viewer in (('visitor', Client()), ('member', member), ('owner', player)):
+        cache.clear()
+        page = viewer.get('/@gid/').content.decode()
+        assert 'login-gid' not in page
+        seen[who] = [slug for slug in ('gidopen', 'gidfriends', 'gidhidden') if f'Name-{slug}' in page]
+    assert seen == {'visitor': ['gidopen'], 'member': ['gidopen', 'gidfriends'], 'owner': ['gidopen', 'gidfriends', 'gidhidden']}

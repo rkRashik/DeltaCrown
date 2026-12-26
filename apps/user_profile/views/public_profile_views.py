@@ -539,7 +539,9 @@ def public_profile_view(request: HttpRequest, username: str) -> HttpResponse:
     try:
         # Reuse profile_user and user_profile from earlier in function (lines 70-72)
         # DO NOT re-query - causes UnboundLocalError
-        all_passports = GamePassportService.get_all_passports(user=profile_user)
+        from apps.user_profile.services.passport_visibility import visible_passport_visibilities
+        allowed = visible_passport_visibilities(None if _spectator_mode else request.user, profile_user) if permissions['can_view_game_passports'] else ()
+        all_passports = [p for p in GamePassportService.get_all_passports(user=profile_user) if p.visibility in allowed]
         
         # UP-UI-REBIRTH-02: Add profile_user to context for template access
         context['profile_user'] = profile_user

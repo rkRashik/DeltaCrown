@@ -351,6 +351,7 @@ def run(*, collect_static=False):
         "apps/tournaments/migrations/0075_clip_trim_window.py",  # nullable playback start/end seconds, file untouched
         "apps/tournaments/migrations/0076_media_editor_role.py",  # data only: adds the "Media editor" staff role if missing
         "apps/games/migrations/0016_real_mobile_id_lengths.py",  # data only: mobile game ID length rules
+        "apps/user_profile/migrations/0050_efootball_public_name.py",  # TUI-59: data only, public name instead of the eFootball sign-in ID
         "apps/tournaments/migrations/0077_prize_money_and_awards.py",  # prize money and item columns; money-only prizes move out of the coins column
         "apps/tournaments/migrations/0072_clip_is_published.py",  # Public match clips: additive ClipSubmission.is_published flag, default False
         "apps/games/migrations/0015_efootball_casual_identity_defaults.py",  # OL-15: data only, eFootball identity field defaults
