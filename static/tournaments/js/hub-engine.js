@@ -3647,7 +3647,7 @@ const HubEngine = (() => {
       }
 
       const tone = String(backendCommand.badge_tone || 'info').toLowerCase();
-      card.dataset.tone = ['danger', 'success', 'warning', 'info'].includes(tone) ? tone : 'info';
+      card.dataset.tone = ['danger', 'success', 'warning', 'info', 'gold'].includes(tone) ? tone : 'info';
       _setOverviewBadgeTone(badge, tone, backendCommand.badge_label || 'Standby');
 
       const outcomeState = String(backendCommand.outcome_state || backendCommand.outcome_experience?.state || '').toLowerCase();
@@ -5167,19 +5167,22 @@ const HubEngine = (() => {
     const hasResults = group.standings.some(row => row.matches_played);
     const isPlayIn = group.stage_role === 'play_in';
     const isPoCg = !isPlayIn && !!(group.playoff_cross_group || _standingsCache?.playoff_cross_group);
-    const isFull = _standingsMode === 'full';
-    const advCount = Number(group.advancement_count || (isPlayIn ? 4 : 2));
+    const { kind = 'sport', diff_label: diffLabel = 'GD', entrant = 'Player', effective_status: status } = _standingsCache || {};
+    const lobbies = kind === 'br';
+    const isFull = _standingsMode === 'full' && !lobbies;
+    const advCount = Number(group.advancement_count ?? (isPlayIn ? 4 : 2));
+    const over = ['completed', 'archived'].includes(status);
     const hint = isPlayIn
       ? (settled ? `Final · Top ${advCount} go through` : `Stage 2 · Top ${advCount} go through`)
-      : (settled ? 'Final' : hasResults ? 'In progress' : 'Not started');
+      : ((advCount ? settled : over) ? 'Final' : hasResults ? 'In progress' : 'Not started');
     const rows = group.standings.map((row, idx) => {
       const pos = idx + 1;
       const zone = isPoCg
         ? (pos === 1 ? 'direct' : (pos <= 3 ? 'play_in' : 'out'))
-        : (pos <= advCount ? 'direct' : (!isPlayIn && pos === advCount + 1 ? 'play_in' : 'out'));
-      const gd = Number(row.goal_difference || 0);
-      const gf = Number(row.goals_for ?? row.points_for ?? 0);
-      const ga = Number(row.goals_against ?? row.points_against ?? 0);
+        : (!advCount ? '' : pos <= advCount ? 'direct' : (!isPlayIn && pos === advCount + 1 ? 'play_in' : 'out'));
+      const gd = Number(row.diff ?? row.goal_difference ?? 0);
+      const gf = Number(row.goals_for || 0);
+      const ga = Number(row.goals_against || 0);
       const fullCols = isFull
         ? `<td>${num0(row.won ?? row.wins)}</td><td>${num0(row.drawn ?? row.draws)}</td><td>${num0(row.lost ?? row.losses)}</td><td class="ol-gfga">${_esc(`${gf}-${ga}`)}</td>`
         : '';
@@ -5192,25 +5195,25 @@ const HubEngine = (() => {
         </div></th>
         <td>${num0(row.matches_played)}</td>
         ${fullCols}
-        <td>${_esc((gd > 0 ? '+' : '') + String(gd))}</td>
+        ${lobbies ? `<td>${num0(row.won)}</td>` : ''}<td>${_esc((gd > 0 && !lobbies ? '+' : '') + String(gd))}</td>
         <td>${_esc(row.points ?? 0)}</td>
       </tr>`;
     }).join('');
-    const badge = isPlayIn ? '<span class="ol-grp-tag">Stage 2</span>' : (isMine ? '<span class="ol-grp-tag">Your group</span>' : '');
+    const badge = isPlayIn ? '<span class="ol-grp-tag">Stage 2</span>' : (isMine && advCount ? '<span class="ol-grp-tag">Your group</span>' : '');
     const legend = isPlayIn
       ? `<span><i class="is-dir"></i>Top ${advCount} go through</span>`
       : (isPoCg
           ? '<span><i class="is-dir"></i>1st: straight to quarter-finals</span><span><i class="is-pi"></i>2nd–3rd: playoff</span>'
-          : `<span><i class="is-dir"></i>Top ${advCount} go through</span><span><i class="is-pi"></i>#${advCount + 1} second chance</span>`);
+          : !advCount ? '' : `<span><i class="is-dir"></i>Top ${advCount} go through</span><span><i class="is-pi"></i>#${advCount + 1} second chance</span>`);
     const headCols = isFull
-      ? '<th scope="col" aria-label="Position">#</th><th scope="col">Player</th><th scope="col" aria-label="Played">P</th><th scope="col">W</th><th scope="col">D</th><th scope="col">L</th><th scope="col" aria-label="Goals for and against">GF-GA</th><th scope="col" aria-label="Goal difference">GD</th><th scope="col">Pts</th>'
-      : '<th scope="col" aria-label="Position">#</th><th scope="col">Player</th><th scope="col" aria-label="Played">P</th><th scope="col" aria-label="Goal difference">GD</th><th scope="col">Pts</th>';
+      ? `<th scope="col" aria-label="Position">#</th><th scope="col">${entrant}</th><th scope="col" aria-label="Played">P</th><th scope="col">W</th><th scope="col">D</th><th scope="col">L</th><th scope="col" aria-label="For and against">${kind === 'sport' ? 'GF-GA' : 'For-Ag.'}</th><th scope="col">${_esc(diffLabel)}</th><th scope="col">Pts</th>`
+      : `<th scope="col" aria-label="Position">#</th><th scope="col">${entrant}</th><th scope="col" aria-label="Played">P</th>${lobbies ? '<th scope="col">Wins</th>' : ''}<th scope="col">${_esc(diffLabel)}</th><th scope="col">Pts</th>`;
     const colGroup = isFull
       ? '<colgroup><col class="ol-rank"><col><col class="ol-stat-xs"><col class="ol-stat-xs"><col class="ol-stat-xs"><col class="ol-stat-xs"><col class="ol-stat-w"><col class="ol-stat"><col class="ol-stat"></colgroup>'
-      : '<colgroup><col class="ol-rank"><col><col class="ol-stat"><col class="ol-stat"><col class="ol-stat"></colgroup>';
+      : `<colgroup><col class="ol-rank"><col>${'<col class="ol-stat">'.repeat(lobbies ? 4 : 3)}</colgroup>`;
     return `<section class="ol-group-table-block" style="--gcol:${_groupAccentColor(group.name, isPlayIn)}"${isPlayIn ? ' data-stage="play_in"' : ''}>
       <header class="ol-grp-head">
-        <span class="ol-grp-crest" aria-hidden="true">${_esc(_groupLetter(group.name, isPlayIn))}</span>
+        ${advCount ? `<span class="ol-grp-crest" aria-hidden="true">${_esc(_groupLetter(group.name, isPlayIn))}</span>` : ''}
         <div class="ol-grp-title-wrap">
           <div class="ol-grp-title-row"><h3>${_esc(group.name)}</h3>${badge}</div>
           <p>${hint}</p>
@@ -5223,7 +5226,7 @@ const HubEngine = (() => {
           <tbody>${rows}</tbody>
         </table>
       </div>
-      <div class="ol-zone-legend">${legend}</div>
+      ${legend ? `<div class="ol-zone-legend">${legend}</div>` : ''}
     </section>`;
   }
 
@@ -5322,7 +5325,7 @@ const HubEngine = (() => {
     // Stage 2 (Second Chance) sits apart from Stage 1; the player's own group comes first.
     else if (Array.isArray(data.groups) && data.groups.length) {
       const full = _standingsMode === 'full';
-      html += `<div class="hx-seg hx-seg--sm" style="--n:2;--i:${full ? 1 : 0}" role="group" aria-label="Table detail">
+      if (data.kind !== 'br') html += `<div class="hx-seg hx-seg--sm" style="--n:2;--i:${full ? 1 : 0}" role="group" aria-label="Table detail">
         <button type="button" class="${full ? '' : 'is-on'}" data-click="HubEngine.setStandingsMode" data-click-args='["short"]'>Simple</button>
         <button type="button" class="${full ? 'is-on' : ''}" data-click="HubEngine.setStandingsMode" data-click-args='["full"]'>Full</button>
       </div>`;
@@ -5635,8 +5638,9 @@ const HubEngine = (() => {
     _hide('matches-empty');
     const badge = (lobby) => lobby.completed
       ? ['Completed', 'bg-white/5 text-gray-300 border-white/15']
-      : (String(lobby.state).toLowerCase() === 'live' ? ['Live', 'bg-[#7fd3a0]/10 text-[#7fd3a0] border-[#7fd3a0]/30'] : ['Upcoming', 'bg-[#FFB800]/10 text-[#FFB800] border-[#FFB800]/30']);
-    el.innerHTML = lobbies.map((lobby) => {
+      : (String(lobby.state).toLowerCase() === 'live' || lobby.room_code ? [lobby.room_code ? 'Room open' : 'Live', 'bg-[#7fd3a0]/10 text-[#7fd3a0] border-[#7fd3a0]/30'] : ['Upcoming', 'bg-[#FFB800]/10 text-[#FFB800] border-[#FFB800]/30']);
+    const kills = (n) => `${n} ${Number(n) === 1 ? 'kill' : 'kills'}`;
+    const card = (lobby) => {
       const [label, cls] = badge(lobby);
       const when = lobby.scheduled_at
         ? _formatDateTime(lobby.scheduled_at, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
@@ -5645,15 +5649,16 @@ const HubEngine = (() => {
       const standings = (lobby.results || []).slice(0, 3).map((r) => `
         <li class="flex items-center justify-between gap-3 py-1.5 ${r.is_mine ? 'text-[color:var(--ol-saffron)] font-bold' : 'text-gray-300'}">
           <span class="flex min-w-0 items-center gap-2"><span class="w-5 text-xs tabular-nums text-gray-500">${r.placement}</span><span class="truncate">${_esc(r.name)}${r.is_mine ? ' (you)' : ''}</span></span>
-          <span class="shrink-0 text-xs tabular-nums text-gray-400">${r.kills} kills</span>
+          <span class="shrink-0 text-xs tabular-nums text-gray-400">${kills(r.kills)}</span>
         </li>`).join('');
       let status;
       if (lobby.completed && mine) {
-        status = `<p class="text-sm text-white"><span class="text-2xl font-black text-[color:var(--ol-saffron)]">#${mine.placement}</span> <span class="ml-1 text-gray-400">${mine.kills} kills</span></p>`;
+        status = `<p class="text-sm text-white"><span class="text-2xl font-black text-[color:var(--ol-saffron)]">#${mine.placement}</span> <span class="ml-1 text-gray-400">${kills(mine.kills)}</span></p>`;
       } else if (lobby.completed) {
         status = '<p class="text-sm text-gray-400">Your squad has no result in this lobby.</p>';
       } else if (lobby.room_code) {
-        status = `<p class="text-sm text-white">Room code <span class="font-black text-[color:var(--ol-saffron)]">${_esc(lobby.room_code)}</span></p>`;
+        const value = (name, text) => `<button type="button" class="hub-room-code" data-room-copy="${_esc(text)}" aria-label="Copy the ${name.toLowerCase()}"><small>${name}</small><strong>${_esc(text)}</strong><i data-lucide="copy" aria-hidden="true"></i></button>`;
+        status = `<div class="hub-room-codes">${value('Room ID', lobby.room_code)}${lobby.room_password ? value('Password', lobby.room_password) : ''}</div>`;
       } else {
         status = '<p class="text-sm text-gray-400">Room details appear here when the organizer opens the lobby. Results are posted after it ends.</p>';
       }
@@ -5666,8 +5671,20 @@ const HubEngine = (() => {
           <div class="mt-3">${status}</div>
           ${standings ? `<ul class="mt-3 divide-y divide-white/5 border-t border-white/5 pt-2 text-sm">${standings}</ul>` : ''}
         </article>`;
-    }).join('');
+    };
+    // Lobbies still to play come first; finished ones go under Played.
+    const next = lobbies.filter((lobby) => !lobby.completed);
+    const played = lobbies.filter((lobby) => lobby.completed);
+    el.innerHTML = next.map(card).join('') || '<div class="hx-empty"><p>Every lobby has been played.</p></div>';
+    const history = document.getElementById('hub-match-history');
+    if (history) history.innerHTML = played.map(card).join('') || '<div class="hx-empty"><p>No finished lobbies yet.</p></div>';
     el.classList.remove('hidden');
+    el.onclick = async (event) => {
+      const code = event.target.closest('[data-room-copy]');
+      if (!code) return;
+      try { await navigator.clipboard.writeText(code.dataset.roomCopy); _showWsToast('Copied.', 'success'); } catch (e) { /* the code stays readable */ }
+    };
+    if (window.lucide) lucide.createIcons();
   }
 
   // ── My matches: season ribbon, one next-up card, then upcoming rows grouped by day ──
@@ -5928,6 +5945,9 @@ const HubEngine = (() => {
     } else if (status === 'live' || status === 'in_progress') {
       title = placement ? 'No lobby to play right now' : 'Nothing to play right now';
       message = `Your next ${placement ? 'lobby' : 'match'} appears here once it is drawn or scheduled. Finished ${noun} are listed below.`;
+    } else if (status === 'completed' || status === 'archived') {
+      title = 'The event is over';
+      message = `The ${noun} you played are listed below.`;
     }
 
     emptyEl.innerHTML = `

@@ -962,7 +962,7 @@ def _is_tournament_post_completion(tournament):
 
 
 def _build_hub_completed_command_center(
-    tournament, registration, participant_ids, *, is_staff_view=False,
+    tournament, registration, *, is_staff_view=False,
 ):
     """
     Build the Command Center payload for a COMPLETED tournament.
@@ -981,56 +981,41 @@ def _build_hub_completed_command_center(
     third = snapshot.get('third_place') or {}
 
     winner_name = (winner.get('team_name') or '').strip()
-    winner_reg_id = winner.get('registration_id')
 
-    is_my_win = bool(
-        winner_reg_id and participant_ids and winner_reg_id in participant_ids
-    )
-    is_runner_up = bool(
-        runner_up.get('registration_id')
-        and participant_ids
-        and runner_up.get('registration_id') in participant_ids
-    )
-    is_third = bool(
-        third.get('registration_id')
-        and participant_ids
-        and third.get('registration_id') in participant_ids
-    )
+    # Results store registration ids. Match ids (team or user) are another number range and can collide.
+    mine = registration.pk if registration else None
+    is_my_win, is_runner_up, is_third = (
+        bool(mine) and place.get('registration_id') == mine for place in (winner, runner_up, third))
 
     if is_my_win:
         badge_label = 'Champion'
-        badge_tone = 'success'
-        title = 'Tournament champion'
-        subtitle = f'You won {tournament.name}. Final standings are now available.'
+        badge_tone = 'gold'
+        title = 'You won'
+        subtitle = f'Champion of {tournament.name}. Congratulations!'
         outcome_state = 'champion'
     elif is_runner_up:
         badge_label = 'Runner-Up'
         badge_tone = 'success'
-        title = 'Runner-up finish'
-        subtitle = f'Top-2 finish in {tournament.name}. Strong run — review the final standings below.'
+        title = 'You finished second'
+        subtitle = f'Runner-up of {tournament.name}. Well played.'
         outcome_state = 'runner_up'
     elif is_third:
         badge_label = 'Third Place'
         badge_tone = 'success'
-        title = 'Third-place finish'
-        subtitle = f'Bronze medal in {tournament.name}. Review your placement and prizes below.'
+        title = 'You finished third'
+        subtitle = f'Third in {tournament.name}. Well played.'
         outcome_state = 'third_place'
     elif finalized and winner_name:
-        badge_label = 'Completed'
-        badge_tone = 'info'
-        title = f'Champion: {winner_name}'
-        subtitle = (
-            f'{tournament.name} is over. Final standings, prizes, and achievements '
-            f'are now available on the Hub.'
-        )
+        badge_label = 'Finished'
+        badge_tone = 'gold'
+        title = f'{winner_name} won'
+        subtitle = f'{tournament.name} is over. The final places and prizes are ready.'
         outcome_state = 'completed'
     else:
-        badge_label = 'Completed'
-        badge_tone = 'info'
-        title = 'Tournament complete'
-        subtitle = (
-            f'{tournament.name} has concluded. Final standings and rewards are being finalized.'
-        )
+        badge_label = 'Finished'
+        badge_tone = 'gold'
+        title = 'All matches are played'
+        subtitle = f'The organizer is checking the final places of {tournament.name}.'
         outcome_state = 'completed'
 
     standings_url = reverse(
@@ -1046,8 +1031,8 @@ def _build_hub_completed_command_center(
         'countdown_label': 'Status',
         'countdown_target': '',
         'countdown_mode': 'static',
-        'countdown_text': 'COMPLETED',
-        'hint': 'View final standings and prizes for this tournament.',
+        'countdown_text': 'Done',
+        'hint': 'See the final places and what each one wins.',
         'cta_label': 'View results',
         'cta_action': 'open_results',
         'cta_url': standings_url,
@@ -1066,7 +1051,7 @@ def _build_hub_completed_command_center(
         'outcome_experience': {},
         'within_priority_window': False,
         'champion_name': winner_name,
-        'champion_registration_id': winner_reg_id,
+        'champion_registration_id': winner.get('registration_id'),
         'runner_up_name': (runner_up.get('team_name') or '').strip() if runner_up else '',
         'third_place_name': (third.get('team_name') or '').strip() if third else '',
         'finalized': finalized,
@@ -1172,7 +1157,6 @@ def _resolve_hub_command_center_core(
         return _build_hub_completed_command_center(
             tournament,
             registration,
-            participant_ids,
             is_staff_view=is_staff_view,
         )
 
@@ -5131,6 +5115,11 @@ class HubStandingsAPIView(LoginRequiredMixin, View):
             play_in_active = is_play_in_enabled(tournament)
             play_in_cfg = get_play_in_config(tournament)
 
+            from apps.tournaments.services.placement_service import PlacementService
+            from apps.tournaments.views.detail_page import KIND_TERMS, tournament_kind
+            kind = tournament_kind(tournament)
+            last_stage = tournament.format in PlacementService.TABLE_FORMATS  # nobody goes through to anything
+
             groups_data = []
             for group in groups:
                 g_is_play_in = is_play_in_group(group)
@@ -5252,8 +5241,9 @@ class HubStandingsAPIView(LoginRequiredMixin, View):
                         'lost': s.matches_lost,
                         'points': pts_str,
                         'goal_difference': s.goal_difference,
-                        'rounds_won': s.rounds_won,
-                        'rounds_lost': s.rounds_lost,
+                        'diff': s.total_kills if kind == 'br' else s.goal_difference or s.round_difference,
+                        'goals_for': s.goals_for or s.rounds_won,
+                        'goals_against': s.goals_against or s.rounds_lost,
                         'form': form,
                     })
 
@@ -5263,7 +5253,7 @@ class HubStandingsAPIView(LoginRequiredMixin, View):
                 groups_data.append({
                     'name': group.name,
                     'stage_role': 'play_in' if g_is_play_in else 'primary',
-                    'advancement_count': group.advancement_count,
+                    'advancement_count': 0 if last_stage else group.advancement_count,
                     'play_in_source_rank': play_in_cfg['source_rank'] if (play_in_active and not g_is_play_in) else None,
                     'standings': rows,
                 })
@@ -5276,6 +5266,9 @@ class HubStandingsAPIView(LoginRequiredMixin, View):
             return _json_response({
                 'has_standings': True,
                 'standings_type': 'groups',
+                'kind': kind,
+                'diff_label': KIND_TERMS[kind]['diff'],
+                'entrant': 'Team' if is_team else 'Player',
                 'groups': groups_data,
                 'playoff_cross_group': playoff_cg_active,
                 'play_in_enabled': play_in_active,
@@ -5521,10 +5514,12 @@ class HubMatchesAPIView(LoginRequiredMixin, View):
         if tournament.format == Tournament.BATTLE_ROYALE:
             # Every squad plays every lobby session: these are placement lobbies, not two-sided matches.
             lobbies = _battle_royale_lobbies_payload(tournament, registration)['lobbies']
-            codes = {m.id: ((m.lobby_info or {}).get('lobby_code') or '') for m in Match.objects.filter(
-                id__in=[l['id'] for l in lobbies])} if registration else {}
+            confirmed = registration and registration.status in (Registration.CONFIRMED, Registration.AUTO_APPROVED)
+            rooms = {m.id: public_lobby_info(m.lobby_info) for m in Match.objects.filter(
+                id__in=[l['id'] for l in lobbies])} if confirmed or is_staff_view else {}
             for lobby in lobbies:
-                lobby['room_code'] = codes.get(lobby['id'], '')
+                room = rooms.get(lobby['id'], {})
+                lobby['room_code'], lobby['room_password'] = room.get('lobby_code') or '', room.get('password') or ''
                 lobby['my_result'] = next((r for r in lobby['results'] if r['is_mine']), None)
                 lobby['room_url'] = reverse('tournaments:match_room', kwargs={'slug': tournament.slug, 'match_id': lobby['id']}) if registration or is_staff_view else ''
             return _json_response({

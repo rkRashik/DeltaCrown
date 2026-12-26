@@ -343,6 +343,35 @@ class BracketFormatConfigView(TOCBaseView):
         })
 
 
+class BracketBRRoomView(TOCBaseView):
+    """POST {match_id, lobby_code, password, map_name}: the in-game room of one battle royale lobby.
+
+    Confirmed teams see it in the Hub at once. They get a notification when the room is new or changed.
+    """
+
+    def post(self, request, slug):
+        from apps.tournaments.models.match import Match
+        from .announcements_service import TOCAnnouncementsService
+
+        match = Match.objects.filter(
+            id=request.data.get("match_id"), tournament=self.tournament, is_deleted=False, lobby_info__br_session=True,
+        ).first()
+        if not match:
+            return Response({"error": "This lobby was not found."}, status=status.HTTP_404_NOT_FOUND)
+        room = {key: str(request.data.get(key) or "").strip()[:60] for key in ("lobby_code", "password", "map_name")}
+        before = match.lobby_info
+        match.lobby_info = {**before, **room, "code": room["lobby_code"], "auto_created": False}
+        match.save(update_fields=["lobby_info", "updated_at"])
+
+        told = 0
+        if room["lobby_code"] and any(room[key] != (before.get(key) or "") for key in ("lobby_code", "password")):
+            told = TOCAnnouncementsService.notify(
+                self.tournament, "registered", f"Lobby {before.get('session_number')} is open",
+                "The room ID and password are in the Hub, under Matches.", url=f"/tournaments/{self.tournament.slug}/hub/?tab=matches")
+        bump_toc_scopes(self.tournament.id, "brackets", "matches", "overview")
+        return Response({"notified": told})
+
+
 class BracketBRScoreEntryView(TOCBaseView):
     """
     POST /api/toc/<slug>/brackets/br-score-entry/

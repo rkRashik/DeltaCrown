@@ -113,7 +113,11 @@ class TOCAnnouncementsService:
         result = {} if target == "staff" else cls.create_announcement(tournament, data, user=user)
         if not target:
             return result
+        return {**result, "notified": cls.notify(tournament, target, title, str(data.get("message") or ""))}
 
+    @classmethod
+    def notify(cls, tournament: Tournament, target: str, title: str, message: str, url: str = "") -> int:
+        """Send a notification without a public post. Returns how many people got it."""
         from apps.notifications.models import Notification
 
         recipients = cls._recipients(tournament, target)
@@ -121,13 +125,13 @@ class TOCAnnouncementsService:
             Notification(
                 recipient_id=uid,
                 title=f"[{tournament.name}] {title}"[:140],
-                body=" ".join(filter(None, [line, str(data.get("message") or "")]))[:300],
+                body=" ".join(filter(None, [line, message]))[:300],
                 category=Notification.NotificationCategory.TOURNAMENT,  # bulk_create skips the spelling fix in save()
-                url=link or (f"/toc/{tournament.slug}/" if target == "staff" else f"/tournaments/{tournament.slug}/"),
+                url=link or url or (f"/toc/{tournament.slug}/" if target == "staff" else f"/tournaments/{tournament.slug}/"),
             )
             for uid, (line, link) in recipients.items()
         ], ignore_conflicts=True)
-        return {**result, "notified": len(recipients)}
+        return len(recipients)
 
     @classmethod
     def _recipients(cls, tournament: Tournament, target: str) -> dict:

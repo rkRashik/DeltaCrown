@@ -127,6 +127,8 @@ class PrizePublishView(TOCBaseView):
             )
         try:
             PlacementService.persist_standings(self.tournament, actor=request.user)
+        except ValidationError as e:
+            return Response({'error': ' '.join(e.messages), 'status': 'failed'}, status=status.HTTP_400_BAD_REQUEST)
         except Exception as e:
             logger.exception('Prize publish failed for %s', slug)
             return Response(

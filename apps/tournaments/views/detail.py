@@ -1649,8 +1649,9 @@ class TournamentDetailView(DetailView):
             if cached is not None:
                 return cached
 
+        from apps.tournaments.api.toc.standings_service import TOCStandingsService
         from apps.tournaments.models.group import Group, GroupStanding
-        from django.db.models import Q
+        from apps.tournaments.services.placement_service import PlacementService
 
         context = {
             'standings_primary': [],
@@ -1798,11 +1799,26 @@ class TournamentDetailView(DetailView):
             context['standings_source'] = 'group_stage'
             context['group_standings_summary'] = group_summaries
 
+        elif tournament.format in PlacementService.TABLE_FORMATS and (tables := TOCStandingsService.get_standings(tournament)['groups']):
+            # League, Swiss and battle royale: the organizer's table, so every page shows the same numbers.
+            lobbies = tournament.format == Tournament.BATTLE_ROYALE
+            context['standings_source'] = 'table'
+            context['standings_primary'] = [{
+                'rank': row['rank'], 'global_rank': row['rank'], 'rank_is_visible': any(r['matches_played'] for r in table['standings']),
+                'name': row['name'], 'logo_url': row['image'],
+                'participant_id': f"team-{row['team_id']}" if row['team_id'] else f"user-{row['user_id']}",
+                'group_name': table['group_name'] if len(tables) > 1 else None,
+                'matches_played': row['matches_played'], 'wins': row['wins'], 'draws': row['draws'], 'losses': row['losses'],
+                'points': int(row['points']), 'is_advancing': bool(table['qualify_count'] and row['is_advancing']),
+                'goal_difference': None if lobbies else row['goal_difference'] or None,
+                'round_difference': None if lobbies else row['round_difference'] or None,
+                'kill_difference': row['kills'] if lobbies else None,
+            } for table in tables for row in table['standings']]
+
         else:
             from apps.tournaments.models import Registration, Match
             from apps.organizations.models import Team
             from apps.tournaments.models.prize import PrizeTransaction
-            from apps.tournaments.services.swiss_service import SwissService
 
             registrations = Registration.objects.filter(
                 tournament=tournament,
@@ -1831,7 +1847,6 @@ class TournamentDetailView(DetailView):
                         reg_prize_map[pid] = prize_lookup[reg.id]
 
             standings_rows = []
-            swiss = SwissService.table(tournament)
 
             # Batch-load all completed matches once (not per participant)
             all_matches = list(Match.objects.filter(
@@ -1866,10 +1881,6 @@ class TournamentDetailView(DetailView):
                 wins = len(winner_matches)
                 losses = matches_played - wins
                 points = wins * 3
-                place = swiss.get(pid)
-                if place:  # a round of rest counts as a win, and a win is one point
-                    wins, losses, points = place['wins'], place['losses'], place['wins']
-                    matches_played = wins + losses
 
                 # Compute map differential from game_scores
                 maps_won = 0
@@ -1889,7 +1900,7 @@ class TournamentDetailView(DetailView):
                 prize_amount = reg_prize_map.get(pid)
 
                 standings_rows.append({
-                    'rank': place['rank'] if place else 0,
+                    'rank': 0,
                     'global_rank': None,
                     'name': participant_name,
                     'participant_id': participant_id,
@@ -1909,7 +1920,7 @@ class TournamentDetailView(DetailView):
                     'game_specific_label': None
                 })
 
-            standings_rows.sort(key=lambda x: (x['rank'], -x['points'], -x['wins']))
+            standings_rows.sort(key=lambda x: (-x['points'], -x['wins']))
 
             for idx, row in enumerate(standings_rows, start=1):
                 row['rank'] = idx

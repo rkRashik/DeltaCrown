@@ -26,6 +26,7 @@ from __future__ import annotations
 import logging
 from typing import Any, Dict, List, Optional, Tuple
 
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Max, Q
 
@@ -626,6 +627,9 @@ class PlacementService:
             # Solo bracket slots hold user ids; WinnerDeterminationService assumes Registration ids,
             # so it fails (or, on an id collision, could pick another player's registration).
             result = cls._backfill_result_from_completed_final(tournament, actor=actor)
+        if not result and tournament.format in cls.TABLE_FORMATS:
+            from apps.tournaments.services.lifecycle_service import _guard_complete
+            raise ValidationError(f"{_guard_complete(tournament) or 'There are no results yet'}. Publish when every match is finished.")
         if not result:
             try:
                 service = WinnerDeterminationService(tournament, created_by=actor)

@@ -323,8 +323,8 @@ class TestHubCommandCenterCompletedState:
 
         assert payload['show'] is True
         assert payload['outcome_state'] == 'champion'
-        assert payload['countdown_text'] == 'COMPLETED'
-        assert 'champion' in payload['title'].lower()
+        assert payload['countdown_text'] == 'Done'
+        assert payload['title'] == 'You won'
         # No opponent assignment
         assert payload['opponent_name'] == ''
 

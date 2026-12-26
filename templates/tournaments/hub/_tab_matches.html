@@ -15,7 +15,7 @@
   <section id="hub-mm-ribbon" class="hx-rib" aria-label="Your results so far" hidden></section>
 
   {% comment %}── Check-in ─{% endcomment %}
-  {% if check_in_status == 'open' or check_in_status == 'not_open' %}
+  {% if check_in_status == 'open' or check_in_status == 'not_open' and not is_post_completion %}
   <section class="hx-card hx-banner">
     <span class="hx-glyph" data-tone="{% if is_checked_in %}success{% elif check_in_status == 'open' %}warning{% else %}info{% endif %}"><i data-lucide="{% if is_checked_in %}circle-check-big{% elif check_in_status == 'open' %}hand{% else %}clock-3{% endif %}" aria-hidden="true"></i></span>
     <p><b>{% if is_checked_in %}You're checked in{% elif check_in_status == 'open' %}Check in now{% else %}Check-in opens soon{% endif %}</b></p>

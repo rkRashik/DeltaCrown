@@ -227,10 +227,28 @@
     return `<section class="tc-panel"><div class="tc-panel__head"><h2>Lobbies</h2><a class="tc-link" href="#standings">Leader board</a></div><div class="tc-rows tc-panel__list">${lobbies.map((lobby) => {
       const done = lobby.state === 'completed';
       return `<div class="tc-row"><span class="tc-row__icon ${done ? 'is-good' : ''}"><i data-lucide="${done ? 'check' : 'crosshair'}" aria-hidden="true"></i></span>
-        <span class="tc-row__main"><strong>Lobby ${esc(lobby.lobby_info.session_number)}</strong><small>${esc(lobby.lobby_info.map_name || (lobby.scheduled_time ? TOC.when(lobby.scheduled_time) : 'No map set'))}</small></span>
-        ${done ? '' : '<span class="tc-row__badges"><span class="tc-badge">No scores yet</span></span>'}
-        <span class="tc-row__actions">${button(done ? 'Change scores' : 'Enter scores', 'openScores', lobby.id, 'is-sm')}</span></div>`;
+        <span class="tc-row__main"><strong>Lobby ${esc(lobby.lobby_info.session_number)}</strong><small>${esc([lobby.scheduled_time && TOC.when(lobby.scheduled_time), lobby.lobby_info.map_name, !done && lobby.lobby_info.lobby_code && `Room ${lobby.lobby_info.lobby_code}`].filter(Boolean).join(', ') || 'No time set')}</small></span>
+        ${done ? '' : `<span class="tc-row__badges"><span class="tc-badge ${lobby.lobby_info.lobby_code ? 'is-good' : ''}">${lobby.lobby_info.lobby_code ? 'Room open' : 'No scores yet'}</span></span>`}
+        <span class="tc-row__actions">${done ? '' : button('Room details', 'openRoom', lobby.id, 'is-sm')}${button(done ? 'Change scores' : 'Enter scores', 'openScores', lobby.id, 'is-sm')}</span></div>`;
     }).join('')}</div></section>`;
+  }
+
+  function openRoom(id) {
+    const { lobby_info: info } = lobbies.find((item) => item.id === id);
+    const field = (name, label, value, hint = '') => `<div class="tc-field"><label for="room-${name}">${label}</label><input id="room-${name}" name="${name}" class="tc-input" maxlength="60" autocomplete="off" value="${esc(value || '')}">${hint}</div>`;
+    TOC.drawer.open(`Lobby ${info.session_number} room`, `<form id="lobby-room" class="tc-form" data-submit-action="TOC.brackets.saveRoom" data-submit-args="[${id}]">
+      <p class="tc-hint">Make the room in the game first. Confirmed ${solo() ? 'players' : 'teams'} see these details in their Hub and get a notification.</p>
+      ${field('lobby_code', 'Room ID', info.lobby_code)}${field('password', 'Password', info.password)}${field('map_name', 'Map (optional)', info.map_name)}
+      <p class="tc-hint">To hide the room again, empty the room ID and save.</p></form>`,
+    `<div class="tc-row__actions"><button type="submit" form="lobby-room" class="tc-btn tc-btn-primary">Save and tell the ${solo() ? 'players' : 'teams'}</button></div>`);
+  }
+
+  async function saveRoom(id) {
+    const data = Object.fromEntries(form('lobby-room'));
+    if (!(await act(api.post('brackets/br-room/', { match_id: id, ...data }), (result) => (result.notified ? `Saved. ${result.notified} people were told.` : 'Saved.')))) return;
+    TOC.drawer.close();
+    document.activeElement?.blur();
+    return refresh();
   }
 
   const scoreCell = (row, key, label, min, before) => `<td><input type="number" class="tc-input" name="${key}-${row.id}" min="${min}" max="100" inputmode="numeric" aria-label="${label} of ${esc(row.name)}" value="${before[row.id]?.[key] ?? ''}"></td>`;
@@ -568,6 +586,6 @@
   });
   document.addEventListener('change', (event) => { if (event.target.matches('[data-scan]') && event.target.files[0]) scan(event.target); });
 
-  TOC.brackets = { refresh, refreshGroups: refresh, openFormat, saveFormat, closeSignUp, openMake, make, makeLeague, openSeeds, saveSeeds, openDraw, draw, makeGroupMatches, openSecondChance, makeSecondChance, openKnockout, makeKnockout, publish, restart, saveTie, nextRound, openScores, saveScores, openMatch };
+  TOC.brackets = { refresh, refreshGroups: refresh, openFormat, saveFormat, closeSignUp, openMake, make, makeLeague, openSeeds, saveSeeds, openDraw, draw, makeGroupMatches, openSecondChance, makeSecondChance, openKnockout, makeKnockout, publish, restart, saveTie, nextRound, openRoom, saveRoom, openScores, saveScores, openMatch };
   TOC.screen('brackets', refresh);
 })();

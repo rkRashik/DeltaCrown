@@ -75,9 +75,9 @@
   </button>
   {% endif %}
   {% if tournament.format == 'battle_royale' and not mobile_menu %}
-  <a href="{% url 'tournaments:leaderboard' slug=tournament.slug %}" class="hub-nav-btn">
-    <span class="hx-nav__g" data-g="ok"><i data-lucide="list-ordered" aria-hidden="true"></i></span><span class="hub-nav-label">Leaderboard</span>
-  </a>
+  <button type="button" class="hub-nav-btn" data-hub-tab="standings" data-click="HubEngine.switchTab" data-click-args='["standings"]'>
+    <span class="hx-nav__g" data-g="ok"><i data-lucide="list-ordered" aria-hidden="true"></i></span><span class="hub-nav-label">Table</span>
+  </button>
   {% endif %}
   {% if effective_status == 'completed' or effective_status == 'archived' %}
   <button type="button" class="hub-nav-btn" data-hub-tab="results-achievements" data-click="HubEngine.switchTab" data-click-args='["results-achievements"]'>

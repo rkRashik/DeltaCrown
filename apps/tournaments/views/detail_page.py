@@ -108,7 +108,7 @@ def _round_short(label):
 
 def _stage_short(m, fmt, kind):
     if kind == 'br':
-        session = (m.get('lobby_info') or {}).get('br_session') or m.get('round_number')
+        session = (m.get('lobby_info') or {}).get('session_number') or m.get('round_number')
         return f'Lobby {session}' if session else 'Lobby'
     group = str(m.get('group_name') or '').strip()
     if group:
@@ -937,7 +937,7 @@ def build(tournament, context, user):
         'stars': stars, 'show': show, 'stats': stats, 'stats_share': stats_share,
         'started': bool(tournament.tournament_start and tournament.tournament_start <= timezone.now()),
         'matches': matches, 'days': days, 'default_day': default_day, 'groups': groups,
-        'has_groups': len(groups) > 1, 'has_table': has_table, 'bracket': bracket, 'bracket_vm': bracket_vm,
+        'has_groups': len(groups) > 1, 'any_advance': any(g['advance'] for g in groups), 'has_table': has_table, 'bracket': bracket, 'bracket_vm': bracket_vm,
         'group_keys': sorted({m['dx']['group'] for m in matches if m['dx']['group']}),
         'feed_title': feed_title, 'feed': feed, 'feed_count': len(todays) if todays else len(matches),
         'feature': feature, 'feature_title': feature_title, 'live_count': len(live),
