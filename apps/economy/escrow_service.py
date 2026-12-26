@@ -95,6 +95,7 @@ def _make_transaction(
     key_suffix: str,
     note: str,
     actor=None,
+    balance_after: Optional[int] = None,
 ) -> DeltaCrownTransaction:
     """
     Create a single ledger row with a deterministic idempotency key.
@@ -104,7 +105,8 @@ def _make_transaction(
     idem_key = f"escrow_{key_suffix}_{reference_id}"
     if len(idem_key) > 64:  # the column's limit; Dropzone references carry a full UUID
         idem_key = f"escrow_{key_suffix}_{sha256(reference_id.encode()).hexdigest()[:40]}"
-    balance_after = wallet.cached_balance
+    if balance_after is None:
+        balance_after = wallet.cached_balance
 
     try:
         txn = DeltaCrownTransaction.objects.create(
@@ -179,13 +181,11 @@ def lock_funds(
                 f"Current balance: {w.cached_balance} DC."
             )
 
-        # Debit the wallet
-        w.cached_balance -= amount
-        w.save(update_fields=["cached_balance", "updated_at"])
-
+        # The ledger row checks the balance and debits the wallet itself; debiting here as well counted it twice.
         txn = _make_transaction(
             wallet=w,
             amount=-amount,
+            balance_after=w.cached_balance - amount,
             reason=DeltaCrownTransaction.Reason.ESCROW_LOCK,
             reference_id=reference_id,
             key_suffix="lock",

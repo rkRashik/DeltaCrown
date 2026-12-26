@@ -121,30 +121,14 @@ class TestPayoutAPIPermissions:
         response = client.post(f'/api/tournaments/{tournament.id}/payouts/', {})
         assert response.status_code == 403
     
-    def test_organizer_gets_200(self, setup_data):
-        """Test that tournament organizer gets 200."""
-        tournament = setup_data['tournament']
-        organizer = setup_data['organizer']
-        
-        # Create result
-        reg = Registration.objects.create(tournament=tournament, user=organizer, status='confirmed')
-        TournamentResult.objects.create(
-            tournament=tournament,
-            winner=reg,
-            created_by=organizer,
-            rules_applied={'method': 'test'}
-        )
-        
+    def test_organizer_can_check_but_not_send_payouts(self, setup_data):
+        """The organizer may validate (dry run); only a super admin sends the coins."""
         client = APIClient()
-        client.force_authenticate(user=organizer)
-        
-        with patch('apps.tournaments.services.payout_service.award') as mock_award:
-            mock_tx = Mock()
-            mock_tx.id = 123
-            mock_award.return_value = mock_tx
-            
-            response = client.post(f'/api/tournaments/{tournament.id}/payouts/', {})
-            assert response.status_code == 200
+        client.force_authenticate(user=setup_data['organizer'])
+        url = f"/api/tournaments/{setup_data['tournament'].id}/payouts/"
+
+        assert client.post(url, {}).status_code == 403
+        assert client.post(url, {'dry_run': True}).status_code != 403
     
     def test_admin_gets_200(self, setup_data):
         """Test that admin user gets 200."""
@@ -602,6 +586,8 @@ class TestPayoutAPIErrorCases:
         organizer = in_progress_tournament['organizer']
         
         client = APIClient()
+        User.objects.filter(pk=organizer.pk).update(is_superuser=True)
+        organizer.refresh_from_db()
         client.force_authenticate(user=organizer)
         
         response = client.post(f'/api/tournaments/{tournament.id}/payouts/', {})
@@ -673,6 +659,8 @@ class TestPayoutAPIErrorCases:
         )
         
         client = APIClient()
+        User.objects.filter(pk=organizer.pk).update(is_superuser=True)
+        organizer.refresh_from_db()
         client.force_authenticate(user=organizer)
         
         response = client.post(f'/api/tournaments/{tournament.id}/payouts/', {})

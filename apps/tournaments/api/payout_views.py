@@ -43,7 +43,7 @@ def process_payouts(request, tournament_id):
     
     POST /api/tournaments/{tournament_id}/payouts/
     
-    Permissions: Organizer or Admin only
+    Permissions: a check (dry_run) for the organizer or an admin; the payout itself for OwnLobby super admins
     
     Request Body:
         {
@@ -82,6 +82,12 @@ def process_payouts(request, tournament_id):
             status=status.HTTP_403_FORBIDDEN
         )
     
+    if not dry_run and not request.user.is_superuser:
+        return Response(
+            {"detail": "Only an OwnLobby super admin can send these payouts."},
+            status=status.HTTP_403_FORBIDDEN
+        )
+
     # Dry run mode (validation only)
     if dry_run:
         try:
