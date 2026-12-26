@@ -29,10 +29,10 @@
                         <select id="schedule-remind" class="tc-input"><option value="30">30 minutes</option><option value="60">1 hour</option><option value="120">2 hours</option><option value="240">4 hours</option></select></div>
                     <div><button type="submit" class="tc-btn"><i data-lucide="bell" aria-hidden="true"></i>Send reminder</button></div>
                 </form>
-                <form id="schedule-requests" class="tc-card tc-form" data-cap-require="manage_brackets" data-submit-action="TOC.schedule.saveRequests">
+                <form id="schedule-requests" class="tc-card tc-form" data-lock data-cap-require="manage_brackets" data-submit-action="TOC.schedule.saveRequests">
                     <label class="tc-option"><span><strong>Players can ask for a new time</strong><small>The opponent has to agree first</small></span><input type="checkbox" name="allow" class="toc-switch" role="switch"></label>
                     <div class="tc-field"><label for="schedule-hours">Until how many hours before the match</label><input id="schedule-hours" name="hours" type="number" class="tc-input" min="0.25" max="168" step="0.25" required></div>
-                    <div><button type="submit" class="tc-btn">Save</button></div>
+                    <div class="tc-form-foot"><button type="submit" class="tc-btn tc-btn-primary">Save</button></div>
                 </form>
                 <a class="tc-btn" href="/api/toc/{{ tournament.slug }}/schedule/export.ics" download><i data-lucide="calendar-plus" aria-hidden="true"></i>Download for your calendar</a>
             </aside>

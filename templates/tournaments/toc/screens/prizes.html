@@ -3,7 +3,7 @@
         <div><h1>{{ tab.label }}</h1><p>{{ tab.hint }}</p></div>
         <div class="tc-head__actions"><button type="button" class="tc-btn" data-click="TOC.navigate" data-click-args='["results-achievements"]'><i data-lucide="award" aria-hidden="true"></i>Results and awards</button></div>
     </header>
-    <form id="prizes-form" class="tc-split" data-submit-action="TOC.prizes.save">
+    <form id="prizes-form" class="tc-split" data-lock data-submit-action="TOC.prizes.save">
         <div class="tc-stack">
             <section class="tc-card tc-form">
                 <div><h2>Prize money</h2><p class="tc-hint">The full amount for all places together. Leave both at 0 when there is no prize.</p></div>

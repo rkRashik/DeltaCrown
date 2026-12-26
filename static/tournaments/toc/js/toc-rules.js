@@ -68,6 +68,7 @@
     if (!result) return;
     data = result;
     render();
+    TOC.lock(form);
   }
 
   /* ── PDFs ─────────────────────────────────────────────────── */
@@ -104,7 +105,7 @@
   async function saveMatch() {
     const input = $('rules-match').elements;
     const next = Object.fromEntries(game.match_fields.map(({ key, type }) => [key, type === 'checkbox' ? input[key].checked : type === 'number' && input[key].value ? Number(input[key].value) : input[key].value.trim()]));
-    if (await act(api.put('settings/game-config/', { match_settings: { values: next } }), 'Saved. Match rooms show it now.')) game.match_settings.values = next;
+    if (await act(api.put('settings/game-config/', { match_settings: { values: next } }), 'Saved. Match rooms show it now.')) { game.match_settings.values = next; TOC.lock($('rules-match')); }
   }
 
   /* ── Load ─────────────────────────────────────────────────── */
@@ -116,6 +117,8 @@
       editor ||= window.TournamentRichText.mount($('rules-text'), $('rules-editor'), $('rules-toolbar'), 'Event rules');
       render();
       renderMatch();
+      TOC.lock(form, !data.rules_text && !data.terms_and_conditions);
+      TOC.lock($('rules-match'), !Object.keys(game.match_settings.values).length);
     } catch (e) {
       if (!data) TOC.failed($('rules-files'), e);
     }

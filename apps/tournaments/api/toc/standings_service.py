@@ -133,6 +133,8 @@ class TOCStandingsService:
 
         # Batch resolve names (1-2 queries)
         name_map = TOCStandingsService._build_name_map(all_team_ids, all_user_ids, tournament)
+        from apps.tournaments.services.participant_identity import ParticipantIdentityService
+        faces = ParticipantIdentityService.for_match_participants(tournament, all_participant_ids)
         from apps.tournaments.services.play_in_stage_service import (
             get_play_in_config,
             is_play_in_enabled,
@@ -210,6 +212,7 @@ class TOCStandingsService:
                     "team_id": s["team_id"],
                     "user_id": s["user_id"],
                     "name": name,
+                    "image": (faces.get(pid) or {}).get("image_url") or "",
                     "matches_played": s["matches_played"],
                     "wins": s["matches_won"],
                     "draws": s["matches_drawn"],
@@ -236,7 +239,7 @@ class TOCStandingsService:
                     "form": form,
                 })
 
-            qualify_count = 0 if tournament.format == Tournament.ROUND_ROBIN else g.advancement_count or 0  # a league has no next stage
+            qualify_count = 0 if tournament.format in (Tournament.ROUND_ROBIN, Tournament.BATTLE_ROYALE) else g.advancement_count or 0  # no next stage
             config = g.config or {}
 
             rows = TOCStandingsService._sorted_group_rows(rows)
@@ -294,7 +297,7 @@ class TOCStandingsService:
             Tournament.GROUP_PLAYOFF,
         }
         if tournament.format in _bracket_formats:
-            bracket_standings = TOCStandingsService._get_bracket_standings(tournament)
+            bracket_standings = TOCStandingsService._get_bracket_standings(tournament, group_standings)
         else:
             bracket_standings = None
 
@@ -337,6 +340,8 @@ class TOCStandingsService:
         solo = tournament.participation_type == "solo"
         ids = {r.get("id") for r in rows_in if r.get("id")}
         name_map = TOCStandingsService._build_name_map(set() if solo else ids, ids if solo else set(), tournament)
+        from apps.tournaments.services.participant_identity import ParticipantIdentityService
+        faces = ParticipantIdentityService.for_match_participants(tournament, ids)
         rows = []
         for rank, r in enumerate(rows_in, start=1):
             pid, wins, losses = r.get("id"), r.get("wins", 0), r.get("losses", 0)
@@ -344,6 +349,7 @@ class TOCStandingsService:
             rows.append({
                 "id": pid, "rank": rank, "team_id": None if solo else pid, "user_id": pid if solo else None,
                 "name": name_map.get(("user" if solo else "team", pid), r.get("name") or f"#{pid}"),
+                "image": (faces.get(pid) or {}).get("image_url") or "",
                 "matches_played": played, "wins": wins, "draws": 0, "losses": losses, "points": wins,
                 "goals_for": 0, "goals_against": 0, "goal_difference": 0, "rounds_won": 0, "rounds_lost": 0,
                 "round_difference": 0, "kills": 0, "deaths": 0, "assists": 0, "kda": 0, "placement_points": 0,
@@ -361,7 +367,7 @@ class TOCStandingsService:
         }
 
     @staticmethod
-    def _get_bracket_standings(tournament: Tournament) -> Optional[dict]:
+    def _get_bracket_standings(tournament: Tournament, groups=()) -> Optional[dict]:
         """Knockout standings. Single elimination and Group + Playoff use the shared bracket model
         (same codes, names and seeds as Detail and Hub); byes are listed as players waiting in the
         next round, not as pending matches."""
@@ -371,9 +377,12 @@ class TOCStandingsService:
         except Exception:
             logger.exception("standings: bracket model failed for tournament %s", tournament.pk)
             vm = None
-        if vm:
-            return TOCStandingsService._bracket_standings_from_model(tournament, vm)
-        return TOCStandingsService._legacy_bracket_standings(tournament)
+        data = (TOCStandingsService._bracket_standings_from_model(tournament, vm) if vm
+                else TOCStandingsService._legacy_bracket_standings(tournament))
+        if data:
+            from apps.tournaments.services import knockout_places
+            data.update(knockout_places.build(tournament, groups, vm) or {})
+        return data
 
     @staticmethod
     def _bracket_standings_from_model(tournament: Tournament, vm: dict) -> dict:

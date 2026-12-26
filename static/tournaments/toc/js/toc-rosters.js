@@ -38,7 +38,7 @@
     }).join('') || (query ? TOC.empty('search', 'No team matches') : filter === 'fix' ? TOC.empty('circle-check', 'Every lineup is complete') : TOC.empty('shield', 'No teams yet', 'Teams show up here once they are confirmed.'));
 
     const rules = $('rosters-rules');
-    if (!rules.contains(document.activeElement)) {
+    if (!rules.hasAttribute('data-editing')) {
       ['min_roster_size', 'max_roster_size', 'max_subs'].forEach((key) => { rules.elements[key].value = data.config[key] ?? ''; });
       rules.elements.allow_subs.checked = data.config.allow_subs !== false;
     }
@@ -112,7 +112,7 @@
     const [min, max] = [Number(fields.min_roster_size.value), Number(fields.max_roster_size.value)];
     if (min > max) return TOC.toast('The most players cannot be lower than the fewest.', 'warning');
     openTeam = null;
-    await change(api.post('rosters/config/', { min_roster_size: min, max_roster_size: max, max_subs: Number(fields.max_subs.value), allow_subs: fields.allow_subs.checked }), 'Lineup rules saved.');
+    if (await change(api.post('rosters/config/', { min_roster_size: min, max_roster_size: max, max_subs: Number(fields.max_subs.value), allow_subs: fields.allow_subs.checked }), 'Lineup rules saved.')) TOC.lock($('rosters-rules'));
   }
 
   $('rosters-find').addEventListener('input', () => data && render());

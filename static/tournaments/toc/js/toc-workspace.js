@@ -164,3 +164,65 @@ document.querySelector('[data-toc-payment-note]')?.addEventListener('submit', as
     });
     switcher.addEventListener('toggle', () => { if (switcher.open) search.focus(); });
 })();
+
+// A saved form stays closed until Edit is pressed, so nothing changes by accident.
+// A screen calls TOC.lock(form) after it saved, or TOC.lock(form, true) when there is nothing saved yet.
+// Screens that draw their own fields put them back on "toc:cancel".
+(() => {
+    const TOC = window.TOC ||= {};
+    const saveOf = (form) => form.querySelector(':is(.tc-form-foot, .tc-savebar) > button[type="submit"]');
+
+    TOC.lock = (form, open = false) => {
+        const save = saveOf(form);
+        const hadFocus = save.parentElement.contains(document.activeElement);
+        form.toggleAttribute('data-editing', open);
+        form.querySelectorAll('.tc-lock').forEach((part) => { part.disabled = !open; });
+        form.querySelectorAll('.tournament-editor-body').forEach((editor) => { editor.contentEditable = open; });
+        form.querySelectorAll('input[type="datetime-local"]').forEach((input) => { input.toggleAttribute('data-empty', !input.value); });
+        const [edit, cancel] = save.parentElement.querySelectorAll('[data-lock-button]');
+        edit.hidden = open;
+        cancel.hidden = save.hidden = !open;
+        if (hadFocus) (open ? cancel : edit).focus({ preventScroll: true });
+    };
+
+    document.querySelectorAll('form[data-lock]').forEach((form) => {
+        const save = saveOf(form);
+        // Everything but the save line goes into fieldsets the browser can switch off.
+        if (!form.querySelector('.tc-lock')) {
+            for (let node = save.parentElement; node !== form; node = node.parentElement) {
+                const before = [];
+                const after = [];
+                let side = before;
+                [...node.parentElement.childNodes].forEach((item) => { if (item === node) side = after; else side.push(item); });
+                [before, after].filter((items) => items.some((item) => item.nodeType === 1)).forEach((items) => {
+                    const part = Object.assign(document.createElement('fieldset'), { className: 'tc-lock' });
+                    items[0].before(part);
+                    part.append(...items);
+                });
+            }
+        }
+        form.querySelectorAll('input, textarea').forEach((input) => { input.placeholder ||= ' '; });  // lets the styles find an empty field
+
+        let kept = [];
+        const button = (label, icon) => {
+            const node = Object.assign(document.createElement('button'), { type: 'button', className: 'tc-btn', innerHTML: `${icon ? `<i data-lucide="${icon}" aria-hidden="true"></i>` : ''}${label}` });
+            node.dataset.lockButton = '';
+            if (save.dataset.capRequire) node.dataset.capRequire = save.dataset.capRequire;
+            save.before(node);
+            return node;
+        };
+        button('Edit', 'pencil').addEventListener('click', () => {
+            kept = [...[...form.elements].map((input) => [input, input.type === 'checkbox' || input.type === 'radio' ? 'checked' : 'value']),
+                ...[...form.querySelectorAll('.tournament-editor-body')].map((editor) => [editor, 'innerHTML'])].map(([item, key]) => [item, key, item[key]]);
+            TOC.lock(form, true);
+        });
+        button('Cancel').addEventListener('click', () => {
+            kept.forEach(([item, key, value]) => { if (item[key] !== value) item[key] = value; });
+            form.dispatchEvent(new Event('toc:cancel'));
+            form.dispatchEvent(new Event('input', { bubbles: true }));
+            TOC.lock(form);
+        });
+        TOC.lock(form, form.dataset.lock === 'open');
+    });
+    window.lucide?.createIcons();
+})();

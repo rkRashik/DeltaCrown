@@ -129,6 +129,8 @@
     changed();
   });
 
+  form.addEventListener('toc:cancel', () => use(JSON.parse(saved)));
+
   function addPlace() {
     const rank = config.placements.length + 1;
     config.placements.push({ rank, title: TITLES[rank - 1] || `${ordinal(rank)} place`, percent: 0, fiat: 0, coins: 0 });
@@ -151,6 +153,7 @@
     const result = await act(api.post('prizes/save/', payload()), 'Prizes saved. The event page shows them now.');
     if (!result) return;
     use(result.config);
+    TOC.lock(form);
   }
 
   function use(next) {
@@ -163,6 +166,7 @@
     if (config && JSON.stringify(payload()) !== saved) return;
     try {
       use((await api.get('prizes/')).config);
+      TOC.lock(form, !config.fiat_pool && !config.coin_pool && !config.special_awards.length);
     } catch (e) {
       if (!config) TOC.failed($('prizes-preview'), e);
     }

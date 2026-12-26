@@ -68,3 +68,27 @@ def test_deleting_all_battle_royale_matches_deletes_the_lobbies():
     assert not lobbies.exists()
     get_strategy('battle_royale').generate_fixtures(t, {})  # and they can be made again
     assert lobbies.count() == 4
+
+
+@pytest.mark.django_db
+def test_double_elimination_places_say_who_is_in_out_and_first():
+    t = _event('double_elimination', 'fmt-de-places')
+
+    def places():
+        return {p['title']: [who['name'] for who in p['people']] for p in TOCStandingsService.get_standings(t)['bracket_standings']['places']}
+
+    assert list(places()) == ['Still in'] and len(places()['Still in']) == 8  # one loss is not the end
+    for _ in range(20):
+        match = Match.objects.filter(tournament=t, is_deleted=False, winner_id__isnull=True, participant1_id__isnull=False,
+                                     participant2_id__isnull=False).order_by('id').first()
+        if match is None:
+            break
+        match.participant1_score, match.participant2_score = 2, 0
+        match.winner_id, match.loser_id = match.participant1_id, match.participant2_id
+        match.state, match.completed_at = Match.COMPLETED, timezone.now()
+        match.save()
+        BracketService.update_bracket_after_match(match)
+    done = places()
+    assert list(done)[:4] == ['Champion', 'Runner-up', 'Third place', 'Fourth place'] and 'Still in' not in done
+    names = [name for rows in done.values() for name in rows]
+    assert len(names) == 8 == len(set(names))

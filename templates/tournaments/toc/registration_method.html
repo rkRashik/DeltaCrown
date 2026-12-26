@@ -1,14 +1,14 @@
 {% extends "tournaments/toc/tool.html" %}
 {% block actions %}<a class="tc-btn" href="{% url 'toc:form_configuration' tournament.slug %}"><i data-lucide="clipboard-list" aria-hidden="true"></i>Edit the questions</a>{% endblock %}
 {% block tool %}
-<form method="post" id="ways-form" class="tc-split">
+<form method="post" id="ways-form" class="tc-split" data-lock{% if not method.quick and not method.form and not method.google_form %}="open"{% endif %}>
     {% csrf_token %}
     <div class="tc-stack">
         <section class="tc-card tc-form">
-            <label class="tc-option"><span><strong>Quick Join</strong><small>{% if needs_full_form %}Players sign in fast, then fill in the registration form{% else %}Players sign in, confirm their game ID and are in{% endif %}</small></span><input type="checkbox" name="quick" class="toc-switch" role="switch" {% if method.quick %}checked{% endif %}></label>
+            <fieldset class="tc-lock"><label class="tc-option"><span><strong>Quick Join</strong><small>{% if needs_full_form %}Players sign in fast, then fill in the registration form{% else %}Players sign in, confirm their game ID and are in{% endif %}</small></span><input type="checkbox" name="quick" class="toc-switch" role="switch" {% if method.quick %}checked{% endif %}></label></fieldset>
             {% if method.quick and quick_url %}
             <div class="tc-field"><label for="way-quick">Quick Join link</label><div class="tc-copy"><input id="way-quick" class="tc-input" value="{{ quick_url }}" readonly><button type="button" class="tc-btn" data-copy="{{ quick_url }}"><span>Copy</span></button></div></div>
-            <div><button type="button" class="tc-link" popovertarget="replace-link">Replace this link</button></div>
+            <fieldset class="tc-lock"><button type="button" class="tc-link" popovertarget="replace-link">Replace this link</button></fieldset>
             <dialog id="replace-link" class="tc-dialog" popover aria-labelledby="replace-title">
                 <h2 id="replace-title">Replace the Quick Join link?</h2>
                 <p>The old link stops working at once. Players who already joined keep their place.</p>
@@ -17,23 +17,24 @@
             {% elif method.quick %}<p class="tc-hint">Save to create the link.</p>{% endif %}
         </section>
         <section class="tc-card tc-form">
-            <label class="tc-option"><span><strong>Registration form</strong><small>Players answer the questions you choose</small></span><input type="checkbox" name="form" class="toc-switch" role="switch" {% if method.form %}checked{% endif %}></label>
+            <fieldset class="tc-lock"><label class="tc-option"><span><strong>Registration form</strong><small>Players answer the questions you choose</small></span><input type="checkbox" name="form" class="toc-switch" role="switch" {% if method.form %}checked{% endif %}></label></fieldset>
             {% if method.form %}<div class="tc-field"><label for="way-form">Form link</label><div class="tc-copy"><input id="way-form" class="tc-input" value="{{ form_url }}" readonly><button type="button" class="tc-btn" data-copy="{{ form_url }}"><span>Copy</span></button></div></div>{% endif %}
         </section>
         <section class="tc-card tc-form">
-            <label class="tc-option"><span><strong>Google Form</strong><small>Collect answers in your own form, then import them here</small></span><input type="checkbox" name="google_form" class="toc-switch" role="switch" {% if method.google_form %}checked{% endif %}></label>
-            <div class="tc-field"><label for="way-google">Google Form link</label><div class="tc-copy"><input id="way-google" class="tc-input" name="google_form_url" type="url" inputmode="url" placeholder="https://forms.gle/…" value="{{ method.google_form_url }}">{% if method.google_form and method.google_form_url %}<button type="button" class="tc-btn" data-copy="{{ method.google_form_url }}"><span>Copy</span></button>{% endif %}</div></div>
+            <fieldset class="tc-lock"><label class="tc-option"><span><strong>Google Form</strong><small>Collect answers in your own form, then import them here</small></span><input type="checkbox" name="google_form" class="toc-switch" role="switch" {% if method.google_form %}checked{% endif %}></label></fieldset>
+            <fieldset class="tc-lock"><div class="tc-field"><label for="way-google">Google Form link</label><div class="tc-copy"><input id="way-google" class="tc-input" name="google_form_url" type="url" inputmode="url" placeholder="https://forms.gle/…" value="{{ method.google_form_url }}">{% if method.google_form and method.google_form_url %}<button type="button" class="tc-btn" data-copy="{{ method.google_form_url }}"><span>Copy</span></button>{% endif %}</div></div></fieldset>
+
             <div><a class="tc-link" href="{% url 'toc:response_import' tournament.slug %}"><i data-lucide="file-up" aria-hidden="true"></i>Import answers</a></div>
         </section>
     </div>
     <aside class="tc-stack">
         <section class="tc-card tc-form" role="radiogroup" aria-labelledby="ways-default">
             <div><h2 id="ways-default">Register button</h2><p class="tc-hint">Where the button on the event page takes players.</p></div>
-            <div class="tc-pick is-list">
+            <fieldset class="tc-lock"><div class="tc-pick is-list">
                 <label><input type="radio" name="default" value="quick" {% if method.default == 'quick' %}checked{% endif %}><span>Quick Join</span></label>
                 <label><input type="radio" name="default" value="form" {% if method.default == 'form' %}checked{% endif %}><span>Registration form</span></label>
                 <label><input type="radio" name="default" value="google_form" {% if method.default == 'google_form' %}checked{% endif %}><span>Google Form</span></label>
-            </div>
+            </div></fieldset>
             <p id="ways-none" class="tc-error" hidden>Turn on at least one way to join.</p>
         </section>
         <section class="tc-card tc-form">

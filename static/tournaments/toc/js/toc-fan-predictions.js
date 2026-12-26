@@ -97,7 +97,9 @@
     if (!result) return;
     Object.assign(widgets, result.detail_widgets);
     use(widgets.poll);
+    TOC.lock(form);
   }
+  form.addEventListener('toc:cancel', () => use(widgets.poll));
 
   /* ── The vote on match pages ──────────────────────────────── */
 
@@ -123,6 +125,7 @@
     if (!result) return;
     match = result;
     renderMatch();
+    TOC.lock($('votes-match'));
   }
   function saveMatch() {
     const box = $('votes-match').elements;
@@ -147,6 +150,7 @@
   }
 
   use(widgets.poll);
+  TOC.lock(form, !questions.length);
   TOC.votes = { refresh, save, add, remove, addOption, removeOption, saveMatch, removeSpecial };
   TOC.screen('fan-predictions', refresh, 0);
 })();

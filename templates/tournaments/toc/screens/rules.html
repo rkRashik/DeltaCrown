@@ -5,7 +5,7 @@
     </header>
     <div id="rules-old" class="tc-notice" hidden></div>
     <div class="tc-split">
-        <form id="rules-form" class="tc-stack" data-submit-action="TOC.rules.save">
+        <form id="rules-form" class="tc-stack" data-lock data-submit-action="TOC.rules.save">
             <section class="tc-card tc-form">
                 <div class="tc-form-head"><div><h2>Event rules</h2><p class="tc-hint">Shown on the event page, in the player hub and before players sign up.</p></div>
                     <button type="button" id="rules-starter" class="tc-btn is-sm" data-click="TOC.rules.useStarter" hidden><i data-lucide="file-plus-2" aria-hidden="true"></i>Start from an example</button></div>
@@ -24,10 +24,10 @@
                 <div><h2>PDF files</h2><p class="tc-hint">Optional. The player hub shows the rules PDF instead of your text when there is one.</p></div>
                 <div id="rules-files" class="tc-stack"></div>
             </section>
-            <form id="rules-match" class="tc-card tc-form" data-submit-action="TOC.rules.saveMatch" hidden>
+            <form id="rules-match" class="tc-card tc-form" data-lock data-submit-action="TOC.rules.saveMatch" hidden>
                 <div><h2>Settings inside the game</h2><p class="tc-hint">What to choose when players open the match. They see this in their match room. Leave a field empty to hide it.</p></div>
                 <div id="rules-match-fields" class="tc-form"></div>
-                <div><button type="submit" class="tc-btn">Save game settings</button></div>
+                <div class="tc-form-foot"><button type="submit" class="tc-btn tc-btn-primary">Save game settings</button></div>
             </form>
         </aside>
     </div>
