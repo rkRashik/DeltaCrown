@@ -148,7 +148,7 @@ class TestOL004GroupStandings:
     def test_unconfigured_groups_redirect_not_500(self, client, organizer, game):
         t = _group_tournament(organizer, game, 'it-st-none')
         r = client.get(reverse('tournaments:group_standings', kwargs={'slug': t.slug}))
-        assert r.status_code == 302 and r['Location'] == reverse('tournaments:detail', kwargs={'slug': t.slug})
+        assert r.status_code == 302 and r['Location'] == reverse('tournaments:detail', kwargs={'slug': t.slug}) + '#standings'
 
     def test_drawn_groups_open_the_detail_table(self, client, organizer, game):
         t = self._configured(organizer, game, 'it-st-drawn')

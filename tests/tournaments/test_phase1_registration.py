@@ -93,6 +93,7 @@ class TestCommandCenterAlerts(TestCase):
         mock = MagicMock()
         mock.registration_end = kwargs.get('registration_end', timezone.now() + timedelta(days=7))
         mock.tournament_start = kwargs.get('tournament_start', timezone.now() + timedelta(days=14))
+        mock.REGISTRATION_OPEN = 'registration_open'
         mock.status = kwargs.get('status', 'registration_open')
         mock.enable_check_in = kwargs.get('enable_check_in', False)
         mock.check_in_minutes_before = kwargs.get('check_in_minutes_before', 30)
