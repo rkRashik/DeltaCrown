@@ -44,6 +44,7 @@ from apps.tournaments.models import (
     HubSupportTicket,
     RescheduleRequest,
 )
+from apps.siteui.templatetags.dc_avatar import initials_avatar
 from apps.tournaments.models.staffing import TournamentStaffAssignment
 from apps.notifications.models import Notification
 from apps.tournaments.models.bracket import Bracket, BracketNode
@@ -3187,15 +3188,14 @@ def _get_avatar_url(user):
     placeholder when the user is missing.
     """
     if not user:
-        return "https://ui-avatars.com/api/?name=%3F%3F&background=0A0A0E&color=fff&size=64"
+        return initials_avatar('?')
     try:
         avatar = user.profile.get_avatar_url()
         if avatar:
             return _normalize_media_url(avatar)
     except Exception:
         pass
-    initials = (getattr(user, 'username', '') or '??')[:2]
-    return f"https://ui-avatars.com/api/?name={initials}&background=0A0A0E&color=fff&size=64"
+    return initials_avatar(user.username)
 
 
 def _build_participant_media_map(tournament, participant_ids):

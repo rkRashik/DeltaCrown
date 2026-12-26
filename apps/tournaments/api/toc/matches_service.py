@@ -1587,8 +1587,7 @@ class TOCMatchesService:
                 return TOCMatchesService._normalize_media_url(avatar)
         except Exception:
             pass
-        username = str(getattr(user, 'username', '') or '').strip() or 'User'
-        return f"https://ui-avatars.com/api/?name={username[:2]}&background=0A0A0E&color=fff&size=64"
+        return ''  # the page draws the initials
 
     @classmethod
     def _build_participant_media_map(

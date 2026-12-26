@@ -1456,7 +1456,7 @@
 
         // Build avatar
         const avatarImg = cardEl.querySelector('img');
-        const avatarSrc = avatarImg ? avatarImg.src : `https://ui-avatars.com/api/?name=${encodeURIComponent(username)}&background=111&color=fff&size=96`;
+        const avatarSrc = avatarImg ? avatarImg.src : '';
 
         // Role options
         const roles = runtimeConfig.rosterRoles || [];
@@ -1534,7 +1534,7 @@
             {# ── Header Card ── #}
             <div class="flex items-center gap-4 pb-4 border-b border-white/10">
                 <div class="w-16 h-16 rounded-full overflow-hidden border-2 ${isCaptain ? 'border-dc-gold' : 'border-white/10'} shadow-xl shrink-0 relative">
-                    <img src="${avatarSrc}" class="w-full h-full object-cover" alt="${displayName}">
+                    ${avatarSrc ? `<img src="${avatarSrc}" class="w-full h-full object-cover" alt="${displayName}">` : `<span class="grid h-full w-full place-items-center font-bold">${displayName.charAt(0).toUpperCase()}</span>`}
                     ${isCaptain ? '<div class="absolute -top-0.5 -right-0.5 w-5 h-5 bg-dc-gold rounded-full flex items-center justify-center shadow"><i data-lucide="crown" class="w-3 h-3 text-black"></i></div>' : ''}
                 </div>
                 <div class="flex-1 min-w-0">

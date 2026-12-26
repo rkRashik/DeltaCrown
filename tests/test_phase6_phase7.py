@@ -263,8 +263,8 @@ class TestDashboardModuleSplit:
     def test_avatar_fallback_generates_url(self):
         from apps.dashboard.helpers import _avatar_fallback
         url = _avatar_fallback("Test User")
-        assert 'ui-avatars.com' in url
-        assert 'Test' in url
+        assert url.startswith('data:image/svg+xml')
+        assert '%3ETU%3C' in url
 
 
 class TestMatchRoomMapPoolFallback:

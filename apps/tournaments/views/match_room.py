@@ -34,6 +34,7 @@ from django.views import View
 from django.views.decorators.csrf import csrf_protect
 from django.views.generic import DetailView
 
+from apps.siteui.templatetags.dc_avatar import initials_avatar
 from apps.common.media import origin
 from apps.tournaments.services import map_veto, match_settings as match_settings_fields
 from apps.tournaments.models import Match, MatchResultSubmission
@@ -1569,11 +1570,6 @@ def _resolve_match_room_access(
     }
 
 
-def _fallback_avatar_url(seed: str) -> str:
-    token = str(seed or "?").strip()[:2] or "??"
-    return f"https://ui-avatars.com/api/?name={token}&background=0A0A0E&color=fff&size=64"
-
-
 def _normalize_media_url(value: Any) -> str:
     raw = str(value or "").strip()
     if not raw:
@@ -1621,7 +1617,7 @@ def _participant_media_map(match: Match) -> Dict[int, str]:
                 avatar_url = _normalize_media_url(profile.get_avatar_url() or "")
         except Exception:
             avatar_url = ""
-        media_map[user.id] = avatar_url or _fallback_avatar_url(getattr(user, "username", ""))
+        media_map[user.id] = avatar_url or initials_avatar(user.username)
 
     return media_map
 

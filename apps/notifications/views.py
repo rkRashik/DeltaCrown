@@ -1,8 +1,6 @@
 
-from deltacrown.branding import brand_copy
 import logging
 import json
-from urllib.parse import quote
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import render, redirect, get_object_or_404
 from django.core.paginator import Paginator
@@ -12,6 +10,7 @@ from django.contrib import messages
 from django.http import JsonResponse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
+from apps.siteui.templatetags.dc_avatar import initials_avatar
 from .decorators import require_auth_json
 from .selectors import get_feed_page, get_preview_payload
 from .services import NotificationActionError, NotificationActionService
@@ -35,12 +34,6 @@ def _safe_media_url(obj, field='avatar'):
         return media.url if media else ''
     except Exception:
         return ''
-
-
-def _avatar_fallback(name: str, bg: str = '1f2937') -> str:
-    """Stable fallback avatar URL for users/teams without uploaded images."""
-    label = quote((name or brand_copy('[[brand]]'))[:40])
-    return f'https://ui-avatars.com/api/?name={label}&background={bg}&color=fff&size=96&bold=true'
 
 
 def _attach_notification_ui(items):
@@ -84,7 +77,7 @@ def _attach_notification_ui(items):
                 requester_name = getattr(req.requester, 'display_name', '') or req.requester.user.username
                 follow_meta[req.id] = {
                     'name': requester_name,
-                    'avatar': _safe_media_url(req.requester, 'avatar') or _avatar_fallback(requester_name, '0f3460'),
+                    'avatar': _safe_media_url(req.requester, 'avatar') or initials_avatar(requester_name),
                     'is_pending': req.status == FollowRequest.STATUS_PENDING,
                 }
         except Exception as e:
@@ -98,7 +91,7 @@ def _attach_notification_ui(items):
                 team_name = inv.team.name if inv.team else 'Team'
                 invite_meta[inv.id] = {
                     'team_name': team_name,
-                    'team_logo': _safe_media_url(inv.team, 'logo') or _avatar_fallback(team_name, '1e293b'),
+                    'team_logo': _safe_media_url(inv.team, 'logo') or initials_avatar(team_name),
                     'role': inv.role,
                     'inviter_name': inv.inviter.username if inv.inviter else '',
                     'is_pending': inv.status == 'PENDING' and (not inv.expires_at or inv.expires_at > timezone.now()),
@@ -161,7 +154,7 @@ def _build_invite_details(items):
             details[inv.id] = {
                 "team_name": team_name,
                 "team_slug": inv.team.slug if inv.team else "",
-                "team_logo": _safe_media_url(inv.team, "logo") or _avatar_fallback(team_name, '1e293b'),
+                "team_logo": _safe_media_url(inv.team, "logo") or initials_avatar(team_name),
                 "team_tag": getattr(inv.team, "tag", "") if inv.team else "",
                 "game_name": game_map.get(getattr(inv.team, "game_id", None), "") if inv.team else "",
                 "role": inv.role,
