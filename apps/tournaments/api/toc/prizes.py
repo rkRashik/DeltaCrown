@@ -305,8 +305,11 @@ class PrizePlacementAssignView(TOCBaseView):
                 status=status.HTTP_403_FORBIDDEN,
             )
 
-        rank = int((request.data or {}).get('rank') or 0)
-        recipient_id = int((request.data or {}).get('recipient_id') or 0)
+        try:
+            rank = int(request.data.get('rank') or 0)
+            recipient_id = int(request.data.get('recipient_id') or 0)
+        except (TypeError, ValueError):
+            return Response({'error': 'Choose a place and a player from the list.'}, status=status.HTTP_400_BAD_REQUEST)
         if rank not in {1, 2, 3, 4}:
             return Response({'error': 'Rank must be 1, 2, 3, or 4.'}, status=status.HTTP_400_BAD_REQUEST)
         recipient = (

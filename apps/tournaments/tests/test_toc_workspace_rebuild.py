@@ -243,6 +243,25 @@ def test_match_staff_can_open_the_match_room(event, organizer):
     assert access["rebuild_ref"]["is_staff"] and not access["rebuild_look"]["allowed"]
 
 
+def test_adding_a_paused_helper_again_switches_them_back_on(api, event, organizer):
+    _helper(event, organizer, "rebuild_paused")
+    helper = TournamentStaffAssignment.objects.get(tournament=event, user__username="rebuild_paused")
+    TournamentStaffAssignment.objects.filter(pk=helper.pk).update(is_active=False)
+    assert api.post(f"{URL}staff/", {"user_id": helper.user_id, "role_id": helper.role_id}, format="json").status_code in (200, 201)
+    helper.refresh_from_db()
+    assert helper.is_active
+
+
+def test_bad_numbers_get_a_clear_message(api, event):
+    for body in ({"min_roster_size": 5, "max_roster_size": 2}, {"max_roster_size": "many"}, {"max_subs": -1}):
+        response = api.post(f"{URL}rosters/config/", body, format="json")
+        assert response.status_code == 400 and response.json()["error"]
+    event.refresh_from_db()
+    assert "rosters" not in (event.config or {})
+    assert api.post(f"{URL}rosters/config/", {"min_roster_size": 5, "max_roster_size": 7, "max_subs": 2}, format="json").status_code == 200
+    assert api.post(f"{URL}prizes/placements/assign/", {"rank": "first", "recipient_id": 1}, format="json").status_code == 400
+
+
 # ── Names, streams and pages ────────────────────────────────────────────
 
 

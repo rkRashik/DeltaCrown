@@ -473,9 +473,16 @@ class TOCRostersService:
         config = tournament.config or {}
         roster_config = config.get("rosters", {})
 
-        for key in ("min_roster_size", "max_roster_size", "allow_subs", "max_subs", "lock_deadline"):
-            if key in data:
-                roster_config[key] = data[key]
+        try:
+            sizes = {key: int(data[key]) for key in ("min_roster_size", "max_roster_size", "max_subs") if key in data}
+        except (TypeError, ValueError):
+            raise ValidationError({"error": "Lineup sizes must be whole numbers."})
+        roster_config.update(sizes)
+        if "allow_subs" in data:
+            roster_config["allow_subs"] = data["allow_subs"] in (True, "true", "1", 1)
+        fewest, most = roster_config.get("min_roster_size", 1), roster_config.get("max_roster_size", 10)
+        if not 1 <= int(fewest) <= int(most) <= 50 or not 0 <= int(roster_config.get("max_subs", 2)) <= 50:
+            raise ValidationError({"error": "Use at least 1 player, no more than 50, and a highest number that is not below the lowest."})
 
         config["rosters"] = roster_config
         tournament.config = config

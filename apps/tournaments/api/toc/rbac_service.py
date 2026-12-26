@@ -58,9 +58,9 @@ class TOCRBACService:
             user_id=user_id,
             defaults={"role_id": role_id},
         )
-        if not created and obj.role_id != role_id:
-            obj.role_id = role_id
-            obj.save(update_fields=["role_id"])
+        if not created and (obj.role_id != role_id or not obj.is_active):
+            obj.role_id, obj.is_active = role_id, True
+            obj.save(update_fields=["role_id", "is_active"])
         return {"id": obj.pk, "user_id": user_id, "role_id": role_id, "created": created}
 
     def remove_staff(self, assignment_id):
