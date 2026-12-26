@@ -19,6 +19,7 @@ from rest_framework.exceptions import ValidationError
 
 from apps.tournaments.models.tournament import Tournament
 from apps.tournaments.models.registration import Registration
+from apps.tournaments.services.lineup_limits import lineup_limits, lineup_problem
 
 logger = logging.getLogger("toc.rosters")
 User = get_user_model()
@@ -65,8 +66,7 @@ class TOCRostersService:
 
         locked = roster_config.get("locked", False)
         lock_deadline = roster_config.get("lock_deadline", None)
-        min_roster = roster_config.get("min_roster_size", 1)
-        max_roster = roster_config.get("max_roster_size", 10)
+        limits = lineup_limits(tournament)
 
         # ── Game metadata ──
         game_meta = {}
@@ -313,7 +313,7 @@ class TOCRostersService:
             t["size"] = total
             t["starter_count"] = starters
             t["sub_count"] = subs
-            t["roster_valid"] = min_roster <= starters <= max_roster
+            t["roster_valid"] = not lineup_problem(tournament, starters, subs)
             t["has_game_ids"] = all(p["game_id"] for p in t["players"] if p["roster_slot"] == "STARTER")
             if t["roster_valid"]:
                 valid_count += 1
@@ -336,10 +336,10 @@ class TOCRostersService:
             "config": {
                 "locked": locked,
                 "lock_deadline": lock_deadline,
-                "min_roster_size": min_roster,
-                "max_roster_size": max_roster,
+                "min_roster_size": limits["min_players"],
+                "max_roster_size": limits["max_roster_size"],
                 "allow_subs": roster_config.get("allow_subs", True),
-                "max_subs": roster_config.get("max_subs", 2),
+                "max_subs": roster_config.get("max_subs", limits["max_substitutes"]),
             },
             "game_meta": game_meta,
             "form_config": form_config_data,
@@ -454,7 +454,7 @@ class TOCRostersService:
         slot = "SUBSTITUTE" if data.get("roster_slot") == "SUBSTITUTE" else "STARTER"
 
         def change(lineup, active, roster_config):
-            if len(lineup) >= roster_config.get("max_roster_size", 10):
+            if len(lineup) >= lineup_limits(tournament)["max_roster_size"]:
                 raise ValidationError({"error": "This lineup is full."})
             taken = {entry.get("user_id") for row in active.values_list("lineup_snapshot", flat=True) for entry in row or []}
             if user.pk in taken:

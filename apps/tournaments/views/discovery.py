@@ -47,7 +47,7 @@ def spotlight_events(now=None, limit=3):
         status__in=['registration_open', 'registration_closed', 'published'],
         tournament_start__gte=now,
     )
-    base = Tournament.objects.select_related('game').filter(eligible).annotate(
+    base = Tournament.objects.select_related('game__roster_config').filter(eligible).annotate(
         registration_count=Count(
             'registrations',
             filter=Q(
@@ -94,7 +94,7 @@ class TournamentListView(ListView):
         """
         from apps.tournaments.models import Registration
 
-        queryset = Tournament.objects.select_related('game', 'organizer').filter(
+        queryset = Tournament.objects.select_related('game__roster_config', 'organizer').filter(
             status__in=['published', 'registration_open', 'registration_closed', 'live', 'completed']
         ).annotate(
             registration_count=Count(

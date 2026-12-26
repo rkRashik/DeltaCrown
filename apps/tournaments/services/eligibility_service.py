@@ -17,6 +17,7 @@ from django.contrib.auth.models import User
 from django.db.models import Count
 from django.utils import timezone
 from apps.tournaments.models import Tournament, Registration
+from apps.tournaments.services.lineup_limits import lineup_limits
 from apps.organizations.models import Team, TeamMembership
 from apps.user_profile.models import UserProfile
 
@@ -655,7 +656,7 @@ class RegistrationEligibilityService:
                 'action_label': 'View Teams',
             }
 
-        min_team_size = getattr(getattr(tournament, 'game', None), 'min_team_size', 5) or 5
+        min_team_size = lineup_limits(tournament)['min_players']
         active_count = team_active_members.get(team_with_permission.id, 0)
         if active_count < min_team_size:
             return {
@@ -857,7 +858,7 @@ class RegistrationEligibilityService:
                 else:
                     active_count = team_with_permission.memberships.filter(status='ACTIVE').count()
 
-                min_team_size = getattr(tournament.game, 'min_team_size', 5)
+                min_team_size = lineup_limits(tournament)['min_players']
                 if active_count < min_team_size:
                     return {
                         'eligible': False,

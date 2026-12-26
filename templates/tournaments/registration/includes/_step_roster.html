@@ -17,7 +17,7 @@
         <div class="p-3 rounded-xl border border-white/5 bg-white/[0.02] text-center">
             <div class="text-lg font-black text-white" id="count-subs">0</div>
             <div class="text-[10px] font-bold uppercase tracking-widest text-blue-400 mt-0.5">Substitutes</div>
-            <div class="text-[10px] text-gray-500 mt-0.5">/ {{ roster_config.max_substitutes|default:2 }} max</div>
+            <div class="text-[10px] text-gray-500 mt-0.5">/ {{ roster_config.max_substitutes }} max</div>
         </div>
         {% if roster_config.allow_coaches %}
         <div class="p-3 rounded-xl border border-white/5 bg-white/[0.02] text-center">
@@ -85,7 +85,8 @@
         <i data-lucide="info" class="w-4 h-4 shrink-0 mt-0.5" style="color: var(--accent);"></i>
         <span>
             This tournament requires <strong class="text-white">{{ roster_config.min_team_size|default:5 }}</strong> starters ({{ roster_config.team_size_display|default:"5v5" }}).
-            Click any player to edit their position, in-game role, and view their game passport details. Use the quick buttons to move players between starters and substitutes.
+            {% if roster_config.min_roster_size < roster_config.max_roster_size %}A team brings {{ roster_config.min_roster_size }} to {{ roster_config.max_roster_size }} players.{% endif %}
+            Click a player to change their position. Set anyone who is staying out of this event to "Not playing".
         </span>
     </div>
 
@@ -152,7 +153,10 @@
     </div>
     {% endif %}
 
-    <input type="hidden" name="roster_member_ids" value="{% for m in roster_members %}{{ m.id }}{% if not forloop.last %},{% endif %}{% endfor %}">
+    <div class="mb-6 hidden" id="section-out">
+        <h3 class="mb-3 text-sm font-bold text-gray-400">Not playing in this event</h3>
+        <div class="grid gap-2 opacity-60" id="roster-out"></div>
+    </div>
 
     {% else %}
     {# Empty roster fallback #}

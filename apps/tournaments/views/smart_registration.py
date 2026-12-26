@@ -34,6 +34,7 @@ from apps.tournaments.models.smart_registration import (
     RegistrationQuestion, RegistrationAnswer, RegistrationDraft,
 )
 from apps.tournaments.models.form_configuration import TournamentFormConfiguration
+from apps.tournaments.services.lineup_limits import lineup_limits, lineup_problem
 from apps.tournaments.services.registration_service import RegistrationService
 from apps.tournaments.services.payment_service import PaymentService
 from apps.tournaments.services.registration_autofill import RegistrationAutoFillService
@@ -318,13 +319,13 @@ class SmartRegistrationView(LoginRequiredMixin, View):
         # ── Game Roster Config (game-specific limits) ──
         roster_config = {}
         try:
-            rl = game_service.get_roster_limits(tournament.game)
+            rl = lineup_limits(tournament)
             roster_config = {
                 'min_team_size': rl.get('min_team_size', 1),
                 'max_team_size': rl.get('max_team_size', 5),
                 'min_substitutes': rl.get('min_substitutes', 0),
                 'max_substitutes': rl.get('max_substitutes', 2),
-                'min_roster_size': rl.get('min_roster_size', 1),
+                'min_roster_size': rl['min_players'],
                 'max_roster_size': rl.get('max_roster_size', 10),
                 'allow_coaches': rl.get('allow_coaches', True),
                 'max_coaches': rl.get('max_coaches', 1),
@@ -1167,40 +1168,6 @@ class SmartRegistrationView(LoginRequiredMixin, View):
                     status=TeamMembership.Status.ACTIVE,
                 ).select_related('user__profile')
 
-                # Get roster limits for validation
-                try:
-                    rl = game_service.get_roster_limits(tournament.game)
-                    min_roster = rl.get('min_team_size', 1)
-                    max_roster = rl.get('max_roster_size', 20)
-                    min_starters = rl.get('min_team_size', 1)
-                    max_starters = rl.get('max_team_size', min_starters)
-                except Exception:
-                    min_roster = 1
-                    max_roster = 20
-                    min_starters = 1
-                    max_starters = 10
-
-                active_count = roster_qs.count()
-                if active_count < min_roster:
-                    raise ValidationError(
-                        f"Your team needs at least {min_roster} active members "
-                        f"but only has {active_count}."
-                    )
-                if active_count > max_roster:
-                    raise ValidationError(
-                        f"Your team roster ({active_count}) exceeds the maximum "
-                        f"of {max_roster} members."
-                    )
-
-                # Collect per-member form overrides (roster_slot, player_role)
-                # roster_member_ids may be comma-separated string or multiple values
-                raw_member_ids = form_data.getlist('roster_member_ids')
-                submitted_member_ids = set()
-                for raw_val in raw_member_ids:
-                    for part in str(raw_val).split(','):
-                        part = part.strip()
-                        if part.isdigit():
-                            submitted_member_ids.add(int(part))
                 igl_member_id = form_data.get('igl_member_id', '').strip()
 
                 # Batch-load game passports for roster members (for game_id fallback + missing flag)
@@ -1226,7 +1193,7 @@ class SmartRegistrationView(LoginRequiredMixin, View):
                     # ── Determine roster_slot ──
                     # Priority: form field > member model field > role-based default
                     roster_slot = form_data.get(f'member_{mid}_roster_slot', '').strip()
-                    if not roster_slot:
+                    if roster_slot not in ('STARTER', 'SUBSTITUTE', 'COACH', 'ANALYST', 'NOT_PLAYING'):
                         # Use TeamMembership data as fallback
                         if member.role in ('HEAD_COACH', 'COACH'):
                             roster_slot = 'COACH'
@@ -1234,6 +1201,8 @@ class SmartRegistrationView(LoginRequiredMixin, View):
                             roster_slot = member.roster_slot or 'SUBSTITUTE'
                         else:
                             roster_slot = member.roster_slot or 'STARTER'
+                    if roster_slot == 'NOT_PLAYING':
+                        continue
 
                     # ── Determine player_role ──
                     player_role = form_data.get(f'member_{mid}_player_role', '').strip()
@@ -1280,20 +1249,11 @@ class SmartRegistrationView(LoginRequiredMixin, View):
 
                     snapshot.append(member_entry)
 
-                # ── Validate starter count (excludes coaching staff) ──
-                starter_count = sum(1 for e in snapshot if e.get('roster_slot') == 'STARTER')
-                if starter_count < min_starters:
-                    raise ValidationError(
-                        f"This tournament requires at least {min_starters} "
-                        f"starter{'s' if min_starters != 1 else ''}. "
-                        f"Currently {starter_count} assigned."
-                    )
-                if starter_count > max_starters:
-                    raise ValidationError(
-                        f"This tournament allows at most {max_starters} "
-                        f"starter{'s' if max_starters != 1 else ''}. "
-                        f"Currently {starter_count} assigned."
-                    )
+                # Coaching staff are listed but do not count as players.
+                slots = [entry['roster_slot'] for entry in snapshot]
+                problem = lineup_problem(tournament, slots.count('STARTER'), slots.count('SUBSTITUTE'))
+                if problem:
+                    raise ValidationError(problem)
 
                 registration.lineup_snapshot = snapshot
                 registration.save(update_fields=['lineup_snapshot'])

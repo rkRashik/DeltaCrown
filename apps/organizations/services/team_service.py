@@ -351,11 +351,11 @@ class TeamService:
         except Team.DoesNotExist:
             raise NotFoundError("team", team_id)
 
-        tournament_game_id = None
+        tournament = tournament_game_id = None
         if tournament_id:
             from apps.tournaments.models import Tournament
 
-            tournament = Tournament.objects.only('id', 'game_id').filter(id=tournament_id).first()
+            tournament = Tournament.objects.only('id', 'game_id', 'config').filter(id=tournament_id).first()
             if not tournament:
                 raise NotFoundError("tournament", tournament_id)
             tournament_game_id = tournament.game_id
@@ -395,7 +395,7 @@ class TeamService:
             role = member.get('role')
             slot = member.get('roster_slot')
 
-            if slot == RosterSlot.STARTER or (not slot and role == MembershipRole.PLAYER):
+            if slot == RosterSlot.STARTER or (not slot and role in (MembershipRole.OWNER, MembershipRole.PLAYER)):
                 starters += 1
             elif slot == RosterSlot.SUBSTITUTE or (not slot and role == MembershipRole.SUBSTITUTE):
                 substitutes += 1
@@ -442,7 +442,14 @@ class TeamService:
         })
 
         size_valid, size_error = roster_config.validate_roster_size(starters, substitutes)
-        if not size_valid:
+        if tournament:
+            # The captain picks who starts and who sits out on the sign-up form, so only too few players stops a team here.
+            from apps.tournaments.services.lineup_limits import lineup_limits
+
+            fewest = lineup_limits(tournament)['min_players']
+            if playing_total < fewest:
+                errors.append(f"Roster size ({playing_total}) below minimum ({fewest})")
+        elif not size_valid:
             if playing_total < roster_config.min_roster_size:
                 errors.append(
                     f"Roster size ({playing_total}) below minimum "

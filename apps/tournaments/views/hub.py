@@ -48,6 +48,7 @@ from apps.notifications.models import Notification
 from apps.tournaments.models.bracket import Bracket, BracketNode
 from apps.tournaments.models.group import Group, GroupStanding
 from apps.tournaments.models.match import Match
+from apps.tournaments.services.lineup_limits import lineup_limits
 from apps.tournaments.services.lobby_service import LobbyService
 from apps.tournaments.views.detail import participant_checkin
 from apps.tournaments.services.rich_text import render_rich_text
@@ -341,10 +342,7 @@ def _resolve_team_ready_state(tournament, registration):
         return False
 
     try:
-        from apps.games.services import game_service
-
-        rl = game_service.get_roster_limits(tournament.game)
-        min_roster = rl.get('min_team_size', 1)
+        min_roster = lineup_limits(tournament)['min_team_size']
     except Exception:
         min_roster = 1
 
@@ -2191,9 +2189,9 @@ def _build_hub_context(request, tournament, registration, query_suffix='', is_st
 
     # ── Roster limits ────────────────────────────────────
     try:
-        rl = game_service.get_roster_limits(tournament.game)
-        min_roster = rl.get('min_team_size', 1)
-        max_roster = rl.get('max_roster_size', 20)
+        rl = lineup_limits(tournament)
+        min_roster = rl['min_team_size']
+        max_roster = rl['max_roster_size']
     except Exception:
         min_roster = 1
         max_roster = 20

@@ -24,6 +24,7 @@ from apps.tournaments.models.tournament import Tournament
 from apps.games.models.game import Game
 from apps.tournaments.services.tournament_service import TournamentService
 from apps.tournaments.services.format_advisor import validate_format_participants
+from apps.tournaments.services.match_settings import fields_for
 from apps.tournaments.services.public_presentation import public_description
 
 
@@ -254,6 +255,11 @@ class TournamentCreateSerializer(serializers.Serializer):
     )
     min_participants = serializers.IntegerField(min_value=2, required=False, default=2)
     tournament_end = serializers.DateTimeField(required=False, allow_null=True)
+    # Team events: stored where the TOC lineup and match settings read them.
+    roster_min = serializers.IntegerField(min_value=1, max_value=50, required=False)
+    roster_max = serializers.IntegerField(min_value=1, max_value=50, required=False)
+    roster_subs = serializers.IntegerField(min_value=0, max_value=50, required=False)
+    server_region = serializers.CharField(max_length=80, required=False, allow_blank=True)
     
     # Prize fields
     prize_pool = serializers.DecimalField(max_digits=10, decimal_places=2, required=False, default=Decimal('0.00'))
@@ -435,6 +441,19 @@ class TournamentCreateSerializer(serializers.Serializer):
             raise serializers.ValidationError({
                 'game_id': f"Game with ID {attrs['game_id']} not found or is inactive"
             })
+
+        sizes = {
+            key: attrs.pop(field) for field, key in
+            (('roster_min', 'min_roster_size'), ('roster_max', 'max_roster_size'), ('roster_subs', 'max_subs'))
+            if field in attrs
+        }
+        if sizes.get('min_roster_size', 1) > sizes.get('max_roster_size', 50):
+            raise serializers.ValidationError({'roster_max': 'The most players cannot be below the fewest.'})
+        if sizes and attrs.get('participation_type') == Tournament.TEAM:
+            attrs['config'] = {'rosters': sizes}
+        server = attrs.pop('server_region', '').strip()
+        if server and any(field[0] == 'server_region' for field in fields_for(game.slug)):
+            attrs['match_settings'] = {'values': {'server_region': server}}
 
         # Format-aware participant sanity (hard errors block; warnings are
         # exposed via context for the view layer to surface in responses).

@@ -392,7 +392,7 @@
             "minTeamSize": {{ roster_config.min_team_size|default:5 }},
             "maxTeamSize": {{ roster_config.max_team_size|default:5 }},
             "minSubs": {{ roster_config.min_substitutes|default:0 }},
-            "maxSubs": {{ roster_config.max_substitutes|default:2 }},
+            "maxSubs": {{ roster_config.max_substitutes }},
             "minRoster": {{ roster_config.min_roster_size|default:5 }},
             "maxRoster": {{ roster_config.max_roster_size|default:10 }},
             "allowCoaches": {% if roster_config.allow_coaches %}true{% else %}false{% endif %},

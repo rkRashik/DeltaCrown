@@ -250,7 +250,6 @@
 
     format: "single_elimination",
     maxParticipants: 16,
-    minParticipants: 2,
     participationUi: "team",
     platform: platformChoices.length ? platformChoices[0].value : "pc",
     rosterMin: 5,
@@ -1067,8 +1066,6 @@
   function updateArchitectureSummary() {
     syncArchitectureState();
 
-    state.minParticipants = state.participationUi === "solo" ? 2 : Math.max(2, Math.min(state.maxParticipants, state.rosterMin));
-
     setText("capacityLabel", String(state.maxParticipants));
 
     var slider = byId("capacitySlider");
@@ -1443,7 +1440,10 @@
       game_id: selectedGame ? selectedGame.id : null,
       format: state.format,
       max_participants: state.maxParticipants,
-      min_participants: state.minParticipants,
+      roster_min: state.rosterMin,
+      roster_max: state.rosterMax,
+      roster_subs: state.rosterSubs,
+      server_region: state.serverRegion === "Global" ? "" : state.serverRegion,
       registration_start: toIso(state.registrationStart),
       registration_end: toIso(state.registrationEnd),
       tournament_start: toIso(state.tournamentStart),
