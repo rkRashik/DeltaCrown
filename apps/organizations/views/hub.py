@@ -539,7 +539,7 @@ def vnext_hub(request):
         logger.warning(f"Could not fetch open challenges: {e}")
 
     # Recruiting teams (for Scouting Grounds section)
-    recruiting_teams = []
+    recruiting_teams, recruiting_count = [], 0
     try:
         from apps.organizations.models import Team as VNextTeam
         from apps.organizations.choices import TeamStatus
@@ -554,8 +554,9 @@ def vnext_hub(request):
             is_recruiting=True,
         ).select_related('organization').prefetch_related(
             active_recruitment_positions_prefetch()
-        ).order_by('-updated_at')[:6]
-        recruiting_teams = attach_recruitment_summaries(list(recruiting_qs))
+        ).order_by('-updated_at')
+        recruiting_teams = attach_recruitment_summaries(list(recruiting_qs[:6]))
+        recruiting_count = recruiting_qs.count() if len(recruiting_teams) == 6 else len(recruiting_teams)
     except Exception as e:
         logger.warning(f"Could not fetch recruiting teams: {e}")
 
@@ -673,6 +674,7 @@ def vnext_hub(request):
         'upcoming_tournament': upcoming_tournament,
         'open_challenges': open_challenges,
         'recruiting_teams': recruiting_teams,
+        'recruiting_count': recruiting_count,
         'user_teams': user_teams,
         'user_game_ids': user_game_ids,
         'user_profile_primary_team': user_profile_primary_team,

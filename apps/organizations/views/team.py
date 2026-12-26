@@ -371,7 +371,6 @@ def team_manage(request, team_slug, org_slug=None):
                 'logo_url': org.logo.url if org.logo else '',
                 'badge_url': org.badge.url if org.badge else '',
                 'url': org.get_absolute_url(),
-                'hub_url': org.get_hub_url(),
                 'control_plane_url': org_control_plane_url,
                 'is_verified': org.is_verified,
                 'enforce_brand': org.enforce_brand,

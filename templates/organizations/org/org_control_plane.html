@@ -183,7 +183,7 @@
             <h2 id="h-teams">Teams</h2>
             <p>Every team your organization owns. You and your managers can run each one from its Team HQ.</p>
           </div>
-          <a class="ocs-btn ocs-btn--primary" href="{% url 'organizations:team_create' %}">New team</a>
+          <a class="ocs-btn ocs-btn--primary" href="{% url 'organizations:team_create' %}?org={{ organization.slug }}">New team</a>
         </div>
         {% if squads %}
         <ul class="ocs-list">

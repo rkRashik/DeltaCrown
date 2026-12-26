@@ -3319,6 +3319,10 @@ def discovery_lft_profile_save(request):
     except UserProfile.DoesNotExist:
         return JsonResponse({'success': False, 'error': 'User profile not found'}, status=404)
 
+    if data.get("listed") is False:
+        CareerProfile.objects.filter(user_profile=profile).update(lft_enabled=False)
+        return JsonResponse({'success': True, 'message': 'You are no longer listed.'})
+
     allowed_statuses = {"LOOKING", "FREE_AGENT"}
     career_status = (data.get("career_status") or "LOOKING").strip().upper()
     if career_status not in allowed_statuses:
@@ -3342,7 +3346,7 @@ def discovery_lft_profile_save(request):
         career.full_clean()
         career.save()
     except ValidationError as exc:
-        return JsonResponse({'success': False, 'error': exc.message_dict if hasattr(exc, "message_dict") else exc.messages}, status=400)
+        return JsonResponse({'success': False, 'error': ' '.join(exc.messages)}, status=400)
 
     passport_payload = None
     passport_id = data.get("passport_id")
@@ -3377,7 +3381,7 @@ def discovery_lft_profile_save(request):
 
     return JsonResponse({
         'success': True,
-        'message': 'Looking For Team profile published.',
+        'message': 'You are listed. Teams can now find and invite you.',
         'career': {
             'career_status': career.career_status,
             'lft_enabled': career.lft_enabled,

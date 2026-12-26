@@ -5,7 +5,7 @@ Handles business logic for the global organization rankings view.
 """
 
 from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
-from django.db.models import Q, Count, Prefetch
+from django.db.models import Count, F, Q
 
 from apps.organizations.models import Organization
 
@@ -24,7 +24,7 @@ def get_directory_context(*, q: str = "", region: str = "", page: int = 1, page_
     
     Returns:
         dict: {
-            "top_three_orgs": QuerySet of top 3 orgs (by empire_score or updated_at),
+            "top_three_orgs": QuerySet of top 3 orgs (by score, then number of teams),
             "rows": QuerySet of remaining orgs (excludes top 3),
             "total_count": int - total matching orgs,
             "page": int - current page number,
@@ -59,12 +59,8 @@ def get_directory_context(*, q: str = "", region: str = "", page: int = 1, page_
     if region:
         qs = qs.filter(profile__region_code__iexact=region)
     
-    # Ordering: prefer empire_score desc, fallback to updated_at desc
-    # Use conditional ordering to handle orgs without ranking
-    qs = qs.order_by(
-        '-ranking__empire_score',  # Primary: highest empire score first
-        '-updated_at'              # Fallback: most recently updated
-    )
+    # An organization with no score yet goes last, then the one with more teams.
+    qs = qs.order_by(F('ranking__empire_score').desc(nulls_last=True), '-squads_count', 'name')
     
     # Get total count before pagination
     total_count = qs.count()
@@ -95,6 +91,7 @@ def get_directory_context(*, q: str = "", region: str = "", page: int = 1, page_
         "page": rows_page.number,
         "page_size": page_size,
         "page_count": paginator.num_pages,
+        "page_numbers": list(paginator.get_elided_page_range(rows_page.number, on_each_side=1, on_ends=1)),
         "q": q,
         "region": region,
         "has_previous": rows_page.has_previous(),

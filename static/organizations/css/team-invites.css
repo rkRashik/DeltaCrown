@@ -3,7 +3,7 @@
 .tiv *, .tiv *::before { box-sizing: border-box; }
 .tiv :where(h1, h2, p, ul) { margin: 0; padding: 0; }
 .tiv ul { list-style: none; }
-.tiv a { color: inherit; text-decoration: none; }
+.tiv :where(a) { color: inherit; text-decoration: none; }
 .tiv-wrap { max-width: 760px; margin: 0 auto; padding: 0 20px; display: grid; gap: 28px; }
 .tiv h1 { font-size: clamp(28px, 4vw, 38px); font-weight: 800; letter-spacing: -.025em; line-height: 1.1; }
 .tiv-lead { margin-top: 8px; font-size: 16px; line-height: 1.5; color: var(--olc-ink-2); }

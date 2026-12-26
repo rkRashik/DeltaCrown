@@ -133,14 +133,6 @@ class TestOrgDetailModelHelpers:
         url = org.get_absolute_url()
         
         assert url == '/orgs/syntax-org/'
-    
-    def test_get_hub_url_points_to_hub(self, org_factory):
-        """Test get_hub_url() returns hub page URL."""
-        org = org_factory(slug='protocol-org')
-        
-        url = org.get_hub_url()
-        
-        assert url == '/orgs/protocol-org/hub/'
 
 
 @pytest.mark.django_db
@@ -167,9 +159,7 @@ class TestOrgDetailLinking:
         response = client.get(f'/orgs/{org.slug}/')
         content = response.content.decode()
         
-        # Should have link to hub
-        assert org.get_hub_url() in content
-        assert 'Open Hub' in content or 'Manage Org' in content
+        assert f'/orgs/{org.slug}/control-plane/' in content
     
     def test_streams_tab_exists(self, client, org_factory):
         """Test Media/Streams tab exists in template."""
@@ -249,9 +239,9 @@ class TestOrgDetailIntegration:
         # 2. Can manage org
         assert response.context['can_manage_org'] is True
         
-        # 3. Has access to hub
-        content = response.content.decode()
-        assert org.get_hub_url() in content
+        # 3. The old hub address leads back to this page
+        hub = client.get(f'/orgs/{org.slug}/hub/')
+        assert hub.status_code == 302 and hub.url == f'/orgs/{org.slug}/'
 
 
 @pytest.mark.contract

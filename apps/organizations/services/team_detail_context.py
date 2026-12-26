@@ -296,7 +296,6 @@ def _build_organization_context(team: Team) -> Optional[Dict[str, Any]]:
                 'logo_url': _safe_image_url(getattr(org, 'logo', None), org_logo_fallback),
                 'badge_url': _safe_image_url(getattr(org, 'badge', None), ''),
                 'url': f'/orgs/{getattr(org, "slug", "")}/' if getattr(org, 'slug', '') else '',
-                'hub_url': f'/orgs/{getattr(org, "slug", "")}/hub/' if getattr(org, 'slug', '') else '',
                 'control_plane_url': f'/orgs/{getattr(org, "slug", "")}/control-plane/' if getattr(org, 'slug', '') else '',
                 'type': getattr(org, 'type', 'esports'),
                 'is_verified': getattr(org, 'is_verified', False),

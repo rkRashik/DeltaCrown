@@ -260,11 +260,11 @@ def create_organization(request: Request) -> Response:
                 name=validated_data['name'],
                 ceo_user_id=request.user.id,
                 slug=validated_data.get('slug'),
-                logo=branding.get('logo_url'),
+                logo=request.FILES.get('logo'),
                 description=validated_data.get('description') or branding.get('description', ''),
                 website=branding.get('website_url'),
                 # Identity fields
-                badge=validated_data.get('badge'),
+                tag=validated_data.get('tag', ''),
                 # Profile fields (Step 2: Operations)
                 founded_year=validated_data.get('founded_year'),
                 organization_type=validated_data.get('organization_type', 'club'),
@@ -317,6 +317,7 @@ def create_organization(request: Request) -> Response:
                 'error_code': e.error_code,
                 'message': str(e),
                 'safe_message': e.safe_message,
+                'details': getattr(e, 'details', None) or {},
             },
             status=status.HTTP_403_FORBIDDEN
         )
@@ -330,6 +331,7 @@ def create_organization(request: Request) -> Response:
                 'error_code': e.error_code,
                 'message': str(e),
                 'safe_message': e.safe_message,
+                'details': getattr(e, 'details', None) or {},
             },
             status=status_code
         )
@@ -341,6 +343,7 @@ def create_organization(request: Request) -> Response:
                 'error_code': e.error_code,
                 'message': str(e),
                 'safe_message': e.safe_message,
+                'details': getattr(e, 'details', None) or {},
             },
             status=status.HTTP_404_NOT_FOUND
         )
@@ -3205,65 +3208,6 @@ def validate_organization_name(request: Request) -> Response:
 
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
-def validate_organization_badge(request: Request) -> Response:
-    """
-    Validate organization badge/ticker uniqueness.
-    
-    GET /api/vnext/organizations/validate-badge/?badge=<badge>
-    
-    Note: Organization.badge field is actually a ticker/tag, not an image.
-    
-    Response (200 - available):
-        {
-            "ok": true,
-            "available": true
-        }
-    
-    Response (200 - unavailable):
-        {
-            "ok": false,
-            "available": false,
-            "field_errors": {
-                "badge": "This ticker is already taken."
-            }
-        }
-    """
-    badge = request.query_params.get('badge', '').strip().upper()
-    
-    # Validate required param
-    if not badge:
-        return Response({
-            'ok': False,
-            'field_errors': {'badge': 'Organization ticker is required.'}
-        })
-    
-    # Check badge length (2-5 characters)
-    if len(badge) < 2:
-        return Response({
-            'ok': False,
-            'available': False,
-            'field_errors': {'badge': 'Ticker must be at least 2 characters.'}
-        })
-    
-    if len(badge) > 5:
-        return Response({
-            'ok': False,
-            'available': False,
-            'field_errors': {'badge': 'Ticker must be 5 characters or less.'}
-        })
-    
-    # Note: Organization model may store badge as image field
-    # For now, check against existing organization names as ticker proxy
-    # TODO: Add dedicated ticker field to Organization model if needed
-    
-    return Response({
-        'ok': True,
-        'available': True
-    })
-
-
-@api_view(['GET'])
-@permission_classes([IsAuthenticated])
 def validate_organization_slug(request: Request) -> Response:
     """
     Validate organization slug uniqueness.
@@ -3294,220 +3238,21 @@ def validate_organization_slug(request: Request) -> Response:
             'field_errors': {'slug': 'URL slug is required.'}
         })
     
-    # Check slug length (minimum 3 characters)
-    if len(slug) < 3:
+    try:
+        slug = OrganizationService._clean_slug(slug)
+    except ValidationError as e:
+        return Response({'ok': False, 'available': False, 'field_errors': {'slug': e.safe_message}})
+    if OrganizationService._slug_taken(slug):
         return Response({
             'ok': False,
             'available': False,
-            'field_errors': {'slug': 'URL slug must be at least 3 characters.'}
-        })
-    
-    # Check uniqueness
-    if Organization.objects.filter(slug=slug).exists():
-        return Response({
-            'ok': False,
-            'available': False,
-            'field_errors': {'slug': 'This URL slug is already taken.'}
+            'field_errors': {'slug': 'That address is taken. Try another one.'}
         })
     
     return Response({
         'ok': True,
         'available': True
     })
-
-
-@api_view(['POST'])
-@permission_classes([IsAuthenticated])
-def create_organization_multipart_legacy(request: Request) -> Response:
-    """
-    Legacy: Create a new organization (multipart/form-data).
-    
-    NOTE: This view is legacy and is not wired in vNext URLs.
-    Prefer the JSON-based `create_organization` view above.
-    
-    Request Body (multipart/form-data):
-        - name (required): Organization name
-        - slug (optional): URL slug (auto-generated if not provided)
-        - badge (optional): Ticker/tag (stored as text for now)
-        - description (optional): Manifesto/mission
-        - website (optional): Official website URL
-        - twitter (optional): Twitter handle
-        - logo (optional): Logo image file
-        - banner (optional): Banner image file
-        
-        # Profile fields:
-        - founded_year (optional): Year founded
-        - organization_type (optional): club/pro/guild
-        - hq_city (optional): City location
-        - hq_address (optional): Full address (for Pro orgs)
-        - business_email (optional): Business email (for Pro orgs)
-        - trade_license (optional): Trade license number
-        - discord_link (optional): Discord invite URL
-        - instagram (optional): Instagram handle
-        - facebook (optional): Facebook URL
-        - youtube (optional): YouTube URL
-        - region_code (optional): Country code (default: BD)
-        - currency (optional): Currency code (default: BDT)
-        - payout_method (optional): mobile/bank (default: mobile)
-        - brand_color (optional): Hex color code
-    
-    Response (200 - success):
-        {
-            "ok": true,
-            "data": {
-                "organization_id": 123,
-                "organization_slug": "my-org",
-                "organization_url": "/orgs/my-org/"
-            }
-        }
-    
-    Response (400 - validation error):
-        {
-            "ok": false,
-            "error_code": "VALIDATION_ERROR",
-            "safe_message": "Please fix the errors below.",
-            "field_errors": {
-                "name": "Organization name is required.",
-                ...
-            }
-        }
-    """
-    from apps.organizations.models import OrganizationProfile
-    from django.utils.text import slugify
-    
-    # Extract data from request
-    name = request.data.get('name', '').strip()
-    slug = request.data.get('slug', '').strip()
-    badge = request.data.get('badge', '').strip()
-    description = request.data.get('description', '').strip()
-    website = request.data.get('website', '').strip()
-    twitter = request.data.get('twitter', '').strip()
-    
-    # Profile data
-    founded_year = request.data.get('founded_year')
-    organization_type = request.data.get('organization_type', 'club')
-    hq_city = request.data.get('hq_city', '').strip()
-    hq_address = request.data.get('hq_address', '').strip()
-    business_email = request.data.get('business_email', '').strip()
-    trade_license = request.data.get('trade_license', '').strip()
-    discord_link = request.data.get('discord_link', '').strip()
-    instagram = request.data.get('instagram', '').strip()
-    facebook = request.data.get('facebook', '').strip()
-    youtube = request.data.get('youtube', '').strip()
-    region_code = request.data.get('region_code', 'BD')
-    currency = request.data.get('currency', 'BDT')
-    payout_method = request.data.get('payout_method', 'mobile')
-    brand_color = request.data.get('brand_color', '').strip()
-    
-    # Files
-    logo = request.FILES.get('logo')
-    banner = request.FILES.get('banner')
-    
-    # Validation
-    field_errors = {}
-    
-    if not name:
-        field_errors['name'] = 'Organization name is required.'
-    elif len(name) < 3:
-        field_errors['name'] = 'Organization name must be at least 3 characters.'
-    elif Organization.objects.filter(name__iexact=name).exists():
-        field_errors['name'] = 'An organization with this name already exists.'
-    
-    if not slug:
-        slug = slugify(name)
-    
-    if slug and Organization.objects.filter(slug=slug).exists():
-        field_errors['slug'] = 'This URL slug is already taken.'
-    
-    if founded_year:
-        try:
-            founded_year = int(founded_year)
-            if founded_year < 2000 or founded_year > 2030:
-                field_errors['founded_year'] = 'Invalid year.'
-        except ValueError:
-            field_errors['founded_year'] = 'Invalid year format.'
-    
-    if field_errors:
-        return Response({
-            'ok': False,
-            'error_code': 'VALIDATION_ERROR',
-            'safe_message': 'Please fix the errors below.',
-            'field_errors': field_errors
-        }, status=status.HTTP_400_BAD_REQUEST)
-    
-    # Create organization
-    try:
-        with transaction.atomic():
-            org = Organization.objects.create(
-                name=name,
-                slug=slug,
-                description=description,
-                website=website,
-                twitter=twitter,
-                ceo=request.user,
-                logo=logo,
-                banner=banner,
-            )
-            
-            # Create profile
-            OrganizationProfile.objects.create(
-                organization=org,
-                founded_year=founded_year,
-                organization_type=organization_type,
-                hq_city=hq_city,
-                hq_address=hq_address,
-                business_email=business_email,
-                trade_license=trade_license,
-                discord_link=discord_link,
-                instagram=instagram,
-                facebook=facebook,
-                youtube=youtube,
-                region_code=region_code,
-                currency=currency,
-                payout_method=payout_method,
-                brand_color=brand_color,
-            )
-            
-            # Create CEO membership
-            OrganizationMembership.objects.create(
-                organization=org,
-                user=request.user,
-                role='CEO'
-            )
-            
-            logger.info(
-                f"Organization created: {org.name}",
-                extra={
-                    'event_type': 'org_created',
-                    'org_id': org.id,
-                    'org_slug': org.slug,
-                    'ceo_id': request.user.id,
-                }
-            )
-            
-            return Response({
-                'ok': True,
-                'data': {
-                    'organization_id': org.id,
-                    'organization_slug': org.slug,
-                    'organization_url': org.get_absolute_url(),
-                }
-            })
-    
-    except Exception as e:
-        logger.exception(
-            f"Error creating organization",
-            extra={
-                'event_type': 'org_creation_error',
-                'user_id': request.user.id,
-                'exception_type': type(e).__name__,
-            }
-        )
-        return Response({
-            'ok': False,
-            'error_code': 'INTERNAL_ERROR',
-            'safe_message': 'Failed to create organization. Please try again.',
-        }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
 def _org_action(request, org_slug, run, ok_message):

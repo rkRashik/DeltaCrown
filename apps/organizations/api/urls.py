@@ -34,7 +34,6 @@ app_name = 'organizations_api'
 urlpatterns = [
     # Organization creation (P3-T7)
     path('organizations/validate-name/', views.validate_organization_name, name='validate_organization_name'),
-    path('organizations/validate-badge/', views.validate_organization_badge, name='validate_organization_badge'),
     path('organizations/validate-slug/', views.validate_organization_slug, name='validate_organization_slug'),
     path('organizations/create/', views.create_organization, name='create_organization'),
     

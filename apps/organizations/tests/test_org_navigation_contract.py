@@ -70,15 +70,6 @@ class TestOrganizationModelURLHelpers(TestCase):
         # Verify it matches reverse
         expected = reverse('organizations:organization_detail', kwargs={'org_slug': self.org.slug})
         self.assertEqual(url, expected)
-    
-    def test_get_hub_url_returns_hub_page(self):
-        """get_hub_url() must return hub page URL."""
-        url = self.org.get_hub_url()
-        self.assertEqual(url, '/orgs/test-org/hub/')
-        
-        # Verify it matches reverse
-        expected = reverse('organizations:org_hub', kwargs={'org_slug': self.org.slug})
-        self.assertEqual(url, expected)
 
 
 class TestOrganizationDirectoryTemplateLinks(TestCase):
@@ -270,10 +261,9 @@ class TestNavigationIntegrationFlow:
         assert response.status_code == 200
         assert b'Manage organization' in response.content
         
-        # Step 6: GET hub page
+        # Step 6: the old hub address leads back to the organization page
         response = client.get('/orgs/flow-test/hub/')
-        assert response.status_code == 200
-        # Hub page should load (exact content depends on hub implementation)
+        assert response.status_code == 302 and response.url == '/orgs/flow-test/'
 
 
 class TestURLPatternOrdering(TestCase):

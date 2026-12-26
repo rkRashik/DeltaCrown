@@ -1,7 +1,7 @@
 /* Public team page (/teams/<slug>/). Built on the shared competition tokens, so dark and light follow the platform theme. */
 .td { max-width: 1240px; margin: 0 auto; padding: 0 16px 56px; color: var(--olc-ink); font-family: var(--olc-ui); }
 .td * { box-sizing: border-box; }
-.td a { color: inherit; text-decoration: none; }
+.td :where(a) { color: inherit; text-decoration: none; }
 .td h1, .td h2, .td h3, .td p, .td dl, .td dd, .td ul, .td ol { margin: 0; padding: 0; }
 .td ul, .td ol { list-style: none; }
 .td .hm-i { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }

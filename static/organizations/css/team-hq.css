@@ -5,7 +5,7 @@
 html[data-ol-theme="light"] :is(.hq, .hq-sheets) { --g: 125 85 24; }
 .hq { --hq-top: 64px; --hq-side: 252px; width: 100%; color: var(--olc-ink); font-family: var(--olc-ui); position: relative; font-variant-numeric: tabular-nums; }
 .hq * { box-sizing: border-box; }
-.hq a { color: inherit; text-decoration: none; }
+.hq :where(a) { color: inherit; text-decoration: none; }
 .hq :is(h1, h2, h3, p, ul, ol, table, figure) { margin: 0; padding: 0; }
 .hq ul { list-style: none; }
 .hq [hidden], .hq-page [hidden] { display: none !important; }

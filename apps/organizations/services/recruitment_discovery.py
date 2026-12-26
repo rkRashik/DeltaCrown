@@ -38,7 +38,7 @@ def active_recruitment_positions_prefetch():
 def build_recruitment_summary(team):
     positions = list(getattr(team, ACTIVE_RECRUITMENT_POSITIONS_ATTR, []) or [])
     position = positions[0] if positions else None
-    fallback = team.description or "Looking for skilled players to join the roster."
+    fallback = team.description or ""
 
     if not position:
         return {
@@ -102,7 +102,7 @@ def _passport_summary(passport):
         "rank_tier": passport.rank_tier,
         "peak_rank": passport.peak_rank or "",
         "main_role": passport.main_role or "",
-        "platform": passport.platform or "",
+        "platform": passport.platform.upper() if len(passport.platform or "") < 4 else passport.platform,
         "region": passport.region or "",
         "is_lft": bool(passport.is_lft),
     }
@@ -125,6 +125,8 @@ def get_available_player_summaries(
     region="",
     platform="",
     search_query="",
+    role="",
+    rank="",
     sort_by="newest",
 ):
     """Return public-safe Looking For Team player summaries for discovery."""
@@ -158,6 +160,19 @@ def get_available_player_summaries(
             Q(preferred_region__icontains=region) |
             Q(user_profile__user_id__in=region_user_ids)
         )
+
+    if role:
+        careers_qs = careers_qs.filter(
+            Q(primary_roles__icontains=role) |
+            Q(secondary_roles__icontains=role) |
+            Q(user_profile__user_id__in=public_passports.filter(main_role__icontains=role).values("user_id"))
+        )
+
+    if rank:
+        ranked = public_passports.filter(rank_name__icontains=rank)
+        if game_slug:
+            ranked = ranked.filter(game__slug=game_slug)
+        careers_qs = careers_qs.filter(user_profile__user_id__in=ranked.values("user_id"))
 
     if search_query:
         matching_passport_user_ids = public_passports.filter(
@@ -234,9 +249,12 @@ def get_available_player_summaries(
         player_passports = passports_by_user.get(user.id, [])
         players.append({
             "display_name": profile.display_name or user.get_full_name() or username,
+            "user_id": user.id,
+            "avatar": profile.avatar,
             "username": username,
             "profile_url": _public_profile_url(username),
-            "roles": _safe_roles(career.primary_roles, career.secondary_roles),
+            "roles": _safe_roles(
+                [player_passports[0]["main_role"]] if player_passports else [], career.primary_roles, career.secondary_roles),
             "preferred_region": career.preferred_region,
             "region": career.preferred_region,
             "availability": career.get_availability_display() if career.availability else "",

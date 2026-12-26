@@ -9,7 +9,7 @@ html[data-ol-theme="light"] body:has(.tcx) { background: #f2f1ee; }
 :where(.tcx) :where(h1, h2, h3, h4, p, dl, dd, ol, ul, fieldset) { margin: 0; padding: 0; }
 :where(.tcx) :where(ol, ul) { list-style: none; }
 :where(.tcx) fieldset { border: 0; min-width: 0; }
-.tcx a { color: inherit; }
+.tcx :where(a) { color: inherit; }
 .tcx .hidden, .tcx-modal.hidden { display: none !important; }
 .tcx-modal.flex { display: flex; }
 .tcx .sr-only, .tcx-game__name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
