@@ -2,6 +2,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 
 from apps.economy.escrow_service import lock_funds, payout_winner, refund_funds
+from apps.economy.exceptions import InsufficientFunds
 from apps.economy.models import DeltaCrownTransaction, DeltaCrownWallet
 from apps.economy.services import get_master_treasury
 from apps.user_profile.models import UserProfile
@@ -40,6 +41,20 @@ class EscrowCachedBalanceAfterTests(TestCase):
         wallet.refresh_from_db()
         self.assertEqual(txn.cached_balance_after, 400)
         self.assertEqual(wallet.cached_balance, 400)
+
+    def test_a_player_can_stake_most_or_all_of_their_coins(self):
+        actor, wallet = self._wallet("allin", 100)
+
+        lock_funds(wallet, 80, reference_id="stake-most", actor=actor)
+        wallet.refresh_from_db()
+        self.assertEqual(wallet.cached_balance, 20)
+
+        with self.assertRaises(InsufficientFunds):
+            lock_funds(wallet, 21, reference_id="stake-too-much", actor=actor)
+
+        lock_funds(wallet, 20, reference_id="stake-the-rest", actor=actor)
+        wallet.refresh_from_db()
+        self.assertEqual(wallet.cached_balance, 0)
 
     def test_refund_funds_sets_cached_balance_after_to_post_refund_balance(self):
         actor, wallet = self._wallet("refunded", 400)

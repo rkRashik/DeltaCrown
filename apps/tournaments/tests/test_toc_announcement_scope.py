@@ -65,3 +65,14 @@ def test_unknown_announcement_is_404_not_500(setup):
     a, _, _ = setup
     with pytest.raises(Http404):
         TOCAnnouncementsService.update_announcement(999999, {'title': 'x'}, tournament=a)
+
+
+def test_broadcast_reaches_the_players(setup):
+    from apps.notifications.models import Notification
+    from apps.tournaments.models import Registration
+
+    a, _, _ = setup
+    player = User.objects.create_user(username='ann_player', email='ann_player@test.test', password='x')
+    Registration.objects.create(tournament=a, user=player, status=Registration.CONFIRMED)
+    assert TOCAnnouncementsService.broadcast(a, {'title': 'T' * 200, 'message': 'Hi'}, user=a.organizer)['notified'] == 1
+    assert Notification.objects.filter(recipient=player).count() == 1

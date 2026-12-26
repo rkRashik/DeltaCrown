@@ -136,9 +136,9 @@ class TOCAnnouncementsService:
             notifications = [
                 Notification(
                     recipient_id=uid,
-                    title=f"[{tournament.name}] {ann.title}",
+                    title=f"[{tournament.name}] {ann.title}"[:140],
                     body=ann.message[:300],
-                    category="tournament",
+                    category=Notification.NotificationCategory.TOURNAMENT,  # bulk_create skips the spelling fix in save()
                     url=f"/tournaments/{tournament.slug}/",
                 )
                 for uid in recipient_ids

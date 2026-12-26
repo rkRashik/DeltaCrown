@@ -149,11 +149,6 @@
   const finished = {{ match_core.is_finished|yesno:'true,false' }};
   const viewerLoginUrl = '{{ viewer_login_url|escapejs }}';
 
-  function csrf() {
-    const hit = String(document.cookie || '').split(';').map(s => s.trim()).find(s => s.indexOf('csrftoken=') === 0);
-    return hit ? decodeURIComponent(hit.slice(10)) : '';
-  }
-
   const share = document.getElementById('mcp-share');
   if (share) share.addEventListener('click', async () => {
     const data = { title: document.title, url: window.location.href };
@@ -208,7 +203,7 @@
     try {
       const resp = await fetch(voteUrl, {
         method: 'POST', credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRFToken': csrf(), 'X-Requested-With': 'XMLHttpRequest' },
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRFToken': '{{ csrf_token }}', 'X-Requested-With': 'XMLHttpRequest' },
         body: JSON.stringify({ option_id: optionId }),
       });
       const payload = await resp.json().catch(() => ({}));
