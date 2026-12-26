@@ -37,13 +37,17 @@
   function strip(cells) {
     return '<div class="hq-strip">' + cells.map(function (c) { return '<div class="hq-cell"><p class="hq-kpi__l">' + esc(c[0]) + '</p><p class="hq-kpi__v">' + esc(c[1]) + '</p>' + (c[2] ? '<p class="hq-kpi__s">' + esc(c[2]) + '</p>' : '') + '</div>'; }).join('') + '</div>';
   }
+  function small(label, attrs, bad) { return '<button type="button" class="hq-btn hq-btn--sm' + (bad ? ' is-bad' : '') + '" ' + attrs + '>' + label + '</button>'; }
+  function room(u) { return u ? '<a class="hq-btn hq-btn--sm" href="' + esc(u) + '">Match room</a>' : ''; }
   function card(head, inner, act) { return '<article class="hq-card"><h2>' + head + (act || '') + '</h2>' + inner + '</article>'; }
   /* Two short lines read better than one long line of dots: the time first, the details under it. */
   function meta(first, rest) { rest = rest.filter(Boolean); return '<small>' + esc(first || '') + '</small>' + (rest.length ? '<small>' + esc(rest.join(' · ')) + '</small>' : ''); }
   function rows(items, one) { return items.length ? '<ul class="hq-feed">' + items.map(one).join('') + '</ul>' : ''; }
 
+  function acts() { var a = Array.prototype.filter.call(arguments, Boolean).join(''); return a && '<span class="hq-rowact">' + a + '</span>'; }
+
   /* ---------- Training (also feeds Tryouts and "This week") ---------- */
-  var tdata = null;
+  var tdata = null, LIVE = ['OPEN', 'ACCEPTED'];
   function training(force) { if (!tdata || force) tdata = H.get('training/'); return tdata; }
   function refreshTraining() {
     tdata = null;
@@ -58,7 +62,7 @@
     var mine = d.scrims || [], open = d.open_scrims || [];
     var scrim = rows(mine, function (s) {
       return '<li><span class="hq-dot is-' + (s.status === 'OPEN' ? 'go' : 'off') + '"></span><span class="hq-feed__t"><b>' + esc(s.title || 'Scrim') + '</b>' +
-        meta(when(s.scheduled_at), [s.format, s.server_region, s.accepted_team_name ? 'vs ' + s.accepted_team_name : '']) + '</span>' + status(s.status) + '</li>';
+        meta(when(s.scheduled_at), [s.format, s.server_region, s.accepted_team_name ? 'vs ' + s.accepted_team_name : '']) + '</span>' + status(s.status) + acts(room(s.match_room_url), mg && LIVE.indexOf(s.status) > -1 && small('Cancel', 'data-cancel="scrims/' + s.id + '"', true)) + '</li>';
     });
     var openList = rows(open, function (s) {
       return '<li><span class="hq-dot is-go"></span><span class="hq-feed__t"><b>' + esc(s.requesting_team_name) + '</b>' + meta(when(s.scheduled_at), [s.format, s.server_region]) + '</span>' +
@@ -66,11 +70,11 @@
     });
     var practice = rows(d.practice_sessions || [], function (p) {
       return '<li><span class="hq-dot is-' + (p.attendance_status === 'upcoming' ? 'go' : 'off') + '"></span><span class="hq-feed__t"><b>' + esc(p.title) + '</b>' +
-        meta(when(p.scheduled_at), [p.duration_minutes ? p.duration_minutes + ' min' : '', p.focus]) + '</span>' + status(p.attendance_status) + '</li>';
+        meta(when(p.scheduled_at), [p.duration_minutes ? p.duration_minutes + ' min' : '', p.focus]) + (p.goals ? '<small>' + esc(p.goals) + '</small>' : '') + '</span>' + status(p.status === 'CANCELLED' ? p.status : p.attendance_status) + acts(mg && p.attendance_status === 'upcoming' && p.status === 'SCHEDULED' && small('Cancel', 'data-cancel="practice/' + p.id + '"', true)) + '</li>';
     });
     var vods = rows(d.vod_reviews || [], function (v) {
       return '<li><span class="hq-dot is-' + (v.status === 'OPEN' ? 'go' : 'off') + '"></span><span class="hq-feed__t"><b><a href="' + esc(url(v.url)) + '" target="_blank" rel="noopener noreferrer">' + esc(v.title) + '</a></b><small>' +
-        esc([title(v.category), v.reviewer ? 'by ' + v.reviewer : ''].filter(Boolean).join(' · ')) + '</small></span>' + status(v.status) + '</li>';
+        esc([title(v.category), v.reviewer ? 'by ' + v.reviewer : ''].filter(Boolean).join(' · ')) + '</small>' + (v.notes ? '<small>' + esc(v.notes) + '</small>' : '') + '</span>' + status(v.status) + acts(mg && v.status === 'OPEN' && small('Mark reviewed', 'data-cancel="vods/' + v.id + '"')) + '</li>';
     });
     el.innerHTML = strip([['Open scrims', st.open_scrims || 0, 'posted by your team'], ['Upcoming practice', st.upcoming_practice || 0, 'scheduled'], ['VODs to review', st.open_vods || 0], mg ? ['Tryouts waiting', st.pending_tryouts || 0, 'applications'] : null].filter(Boolean)) +
       '<div class="hq-cols3">' +
@@ -89,7 +93,7 @@
         var closed = a.status === 'ACCEPTED' || a.status === 'REJECTED';
         var btns = '';
         if (!closed) btns += '<button type="button" class="hq-btn hq-btn--sm" data-tryout="' + a.id + '" data-act="schedule">Schedule</button><button type="button" class="hq-btn hq-btn--sm" data-tryout="' + a.id + '" data-act="OBSERVE">Observe</button><button type="button" class="hq-btn hq-btn--sm hq-btn--go" data-tryout="' + a.id + '" data-act="ACCEPT">Accept</button><button type="button" class="hq-btn hq-btn--sm is-bad" data-tryout="' + a.id + '" data-act="REJECT">Decline</button>';
-        if (a.status === 'ACCEPTED' && a.join_request_id && !a.has_join_offer) btns += '<button type="button" class="hq-btn hq-btn--sm hq-btn--go" data-tryout="' + a.id + '" data-act="offer">Send join offer</button>';
+        if (a.status === 'ACCEPTED' && !a.has_join_offer) btns += '<button type="button" class="hq-btn hq-btn--sm hq-btn--go" data-tryout="' + a.id + '" data-act="offer">Send join offer</button>';
         if (a.has_join_offer) btns += chip('Offer sent', 'go');
         return '<article class="hq-card hq-tryout"><div class="hq-tryout__h"><span class="hq-av">' + esc((a.applicant_username || '?').slice(0, 2).toUpperCase()) + '</span><span class="hq-who"><b>' + esc(a.applicant_username) + '</b><small>' +
           esc([a.ign, a.preferred_role, a.rank_tier].filter(Boolean).join(' · ')) + '</small></span>' + status(a.status) + '</div>' +
@@ -163,18 +167,19 @@
   function mediaTag(u, t) {
     return /\.(mp4|webm|mov)(\?|$)/i.test(u) ? '<video src="' + esc(u) + '" controls preload="metadata"></video>' : '<img src="' + esc(u) + '" alt="' + esc(t) + '" loading="lazy">';
   }
+  function del(kind, id) { return can ? '<button type="button" class="hq-ib is-bad" data-del="' + kind + '/' + id + '" aria-label="Delete">' + ico('x') + '</button>' : ''; }
   function loadCommunity() {
     var el = body('community');
     H.get('community/').then(function (d) {
       var composer = can ? '<form class="hq-card hq-form hq-composer" data-hq-post="post"><h2>Post to your team</h2><textarea name="content" rows="3" maxlength="2000" required placeholder="Match day, roster news, a reminder"></textarea>' +
         '<div class="hq-composer__r"><select name="type" aria-label="Post type"><option value="update">Update</option><option value="announcement">Announcement</option><option value="alert">Alert</option><option value="general">General</option></select>' +
-        '<label class="hq-check"><input type="checkbox" name="pinned"> Pin to top</label><button type="submit" class="hq-btn hq-btn--go">Post</button></div></form>' : '';
+        '<label class="hq-check"><input type="checkbox" name="pinned"> Pin to top</label><label class="hq-check"><input type="checkbox" name="share"> Also share in Community</label><button type="submit" class="hq-btn hq-btn--go">Post</button></div></form>' : '';
       var posts = rows(d.posts || [], function (p) {
-        return '<li><span class="hq-ai">' + ico(p.pinned ? 'flag-triangle-right' : 'megaphone') + '</span><span class="hq-feed__t"><b class="hq-post">' + esc(p.content) + '</b><small>' + esc(p.author) + ' · ' + esc(p.time_ago) + '</small></span>' + (p.pinned ? chip('Pinned', 'warn') : chip(title(p.type))) + '</li>';
+        return '<li><span class="hq-ai">' + ico(p.pinned ? 'flag-triangle-right' : 'megaphone') + '</span><span class="hq-feed__t"><b class="hq-post">' + esc(p.content) + '</b><small>' + esc(p.author) + ' · ' + esc(p.time_ago) + '</small></span>' + (p.pinned ? chip('Pinned', 'warn') : chip(title(p.type))) + del('posts', p.id) + '</li>';
       });
-      var gallery = (d.gallery || []).length ? '<div class="hq-gallery">' + d.gallery.map(function (g) { return '<figure>' + mediaTag(g.url, g.title) + '<figcaption>' + esc(g.title) + '</figcaption></figure>'; }).join('') + '</div>' : empty('layers', 'No media yet', can ? 'Upload screenshots, clips and team photos.' : '');
+      var gallery = (d.gallery || []).length ? '<div class="hq-gallery">' + d.gallery.map(function (g) { return '<figure>' + mediaTag(g.url, g.title) + '<figcaption>' + esc(g.title) + '</figcaption>' + del('media', g.id) + '</figure>'; }).join('') + '</div>' : empty('layers', 'No media yet', can ? 'Upload screenshots, clips and team photos.' : '');
       var hl = rows(d.highlights || [], function (h) {
-        return '<li><span class="hq-ai">' + ico('play') + '</span><span class="hq-feed__t"><b><a href="' + esc(url(h.url)) + '" target="_blank" rel="noopener noreferrer">' + esc(h.title) + '</a></b><small>' + esc(h.description || '') + '</small></span></li>';
+        return '<li><span class="hq-ai">' + ico('play') + '</span><span class="hq-feed__t"><b><a href="' + esc(url(h.url)) + '" target="_blank" rel="noopener noreferrer">' + esc(h.title) + '</a></b><small>' + esc(h.description || '') + '</small></span>' + del('highlights', h.id) + '</li>';
       });
       el.innerHTML = '<div class="hq-split">' + '<div class="hq-stack">' + composer + card('Team feed', posts || empty('megaphone', 'No posts yet', can ? 'Your first post appears here and on the team page.' : '')) + '</div>' +
         '<div class="hq-stack">' + card('Highlights', hl || empty('play', 'No highlights yet', can ? 'Link a highlight reel from YouTube or Twitch.' : ''), can ? '<button type="button" class="hq-btn hq-btn--sm" data-hq-open="highlight">Add</button>' : '') +
@@ -230,21 +235,23 @@
   }
   function loadSafety() {
     var card = $('[data-p-safety]'); if (!card) return;
-    var el = $('[data-p-body]', card), locked = card.dataset.locked === '1', owner = card.dataset.owner === '1';
+    var el = $('[data-p-body]', card), hidden = card.dataset.hiddenOwner;
+    var own = (card.dataset.owner === '1' ? sw('lock', 'Lock the roster', 'Nobody can join, leave or be moved until you unlock it. You can still make changes yourself. Use it during a tournament.', card.dataset.locked === '1') : '') +
+      (hidden ? sw('hide', 'Hide that I own the team', 'Your public team page shows you as a player.', hidden === '1') : '');
     H.get('competitive-settings/').then(function (d) {
       var c = d.settings || {}, edit = c.can_edit;
-      el.innerHTML = (owner ? sw('lock', 'Lock the roster', 'Nobody can add, remove or move players until you unlock it. Use it during a tournament.', locked) : '') +
+      el.innerHTML = own +
         sw('allow_public_scrim_availability', 'Public scrim requests', 'Teams of your game can see your scrims and accept them. Off keeps scrims to people with the link.', c.allow_public_scrim_availability, !edit) +
         sw('allow_public_tryout_applications', 'Open tryout applications', 'Anyone can apply to try out. Off takes applications by invite only.', c.allow_public_tryout_applications, !edit) +
         (edit ? '' : '<p class="hq-note">Only owners and managers can change these.</p>');
     }, function () {
-      el.innerHTML = owner ? sw('lock', 'Lock the roster', 'Nobody can add, remove or move players until you unlock it. Use it during a tournament.', locked) : '<p class="hq-empty">Not available to you.</p>';
+      el.innerHTML = own || '<p class="hq-empty">Not available to you.</p>';
     });
   }
   document.addEventListener('change', function (e) {
     var i = e.target.closest('[data-safe]'); if (!i) return;
     var key = i.dataset.safe, on = i.checked;
-    var call = key === 'lock' ? H.api('roster/lock/', { locked: on }) : (function () { var b = {}; b[key] = on; return H.api('competitive-settings/', b, 'PATCH'); })();
+    var call = key === 'lock' ? H.api('roster/lock/', { locked: on }) : key === 'hide' ? H.api('owner-privacy/', { hide_ownership: on }) : (function () { var b = {}; b[key] = on; return H.api('competitive-settings/', b, 'PATCH'); })();
     i.disabled = true;
     call.then(function () { i.disabled = false; H.toast(key === 'lock' ? (on ? 'Roster locked' : 'Roster unlocked') : 'Saved'); },
       function (err) { i.disabled = false; i.checked = !on; H.toast(err.message, true); });
@@ -270,6 +277,19 @@
     var t = e.target;
     var acc = t.closest('[data-scrim-accept]');
     if (acc) { H.busy(acc, H.api('training/scrims/' + acc.dataset.scrimAccept + '/accept/')).then(function (d) { H.toast(d.message || 'Scrim accepted'); refreshTraining(); }, function () {}); return; }
+    var cx = t.closest('[data-cancel]');
+    if (cx) {
+      var what = cx.dataset.cancel, vod = what.indexOf('vods') === 0, end = function () { H.busy(cx, H.api('training/' + what + '/cancel/')).then(function (d) { H.toast(d.message || 'Done'); refreshTraining(); }, function () {}); };
+      if (vod) end(); else H.ask({ title: what.indexOf('scrims') === 0 ? 'Cancel this scrim?' : 'Cancel this practice?', text: what.indexOf('scrims') === 0 ? 'If another team accepted it, they are told.' : 'It stays in the list as cancelled.', ok: 'Yes, cancel it' }).then(function (y) { if (y) end(); });
+      return;
+    }
+    var dl = t.closest('[data-del]');
+    if (dl) {
+      H.ask({ title: 'Delete this?', text: 'It disappears from your team page. This cannot be undone.', ok: 'Delete' }).then(function (y) {
+        if (y) H.busy(dl, H.api('community/' + dl.dataset.del + '/delete/')).then(function () { H.toast('Deleted'); loaded.community = false; load('community'); }, function () {});
+      });
+      return;
+    }
     var ty = t.closest('[data-tryout]');
     if (ty) {
       var id = ty.dataset.tryout, act = ty.dataset.act;
@@ -315,7 +335,7 @@
     else if (kind === 'vod') { call = H.api('training/vods/', v); done = function () { H.toast('VOD added'); refreshTraining(); }; }
     else if (kind === 'tryout-when') { call = H.api('training/tryouts/' + tryoutId + '/schedule/', v); done = function () { H.toast('Tryout scheduled'); refreshTraining(); }; }
     else if (kind === 'highlight') { call = H.api('community/highlights/', v); done = function () { H.toast('Highlight added'); loaded.community = false; load('community'); }; }
-    else if (kind === 'post') { v.pinned = !!v.pinned; call = H.api('community/posts/', v); done = function () { H.toast('Posted'); loaded.community = false; load('community'); }; }
+    else if (kind === 'post') { v.pinned = !!v.pinned; v.share = !!v.share; call = H.api('community/posts/', v); done = function () { H.toast('Posted'); loaded.community = false; load('community'); }; }
     else if (kind === 'discord') { call = H.api('discord/save/', v); done = function () { H.toast('Saved. Checking that the bot is in your server.'); loaded.discord = false; load('discord'); }; }
     else if (kind === 'chat') {
       if (!String(v.content || '').trim()) return;

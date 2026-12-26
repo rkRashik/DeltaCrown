@@ -2267,6 +2267,17 @@
             });
         });
         
+        // "New team" on an organization page arrives with ?org=<slug>: start with that organization picked.
+        const fromOrg = new URLSearchParams(location.search).get('org');
+        const orgOption = fromOrg && orgSelect && [...orgSelect.options].find((o) => o.dataset.slug === fromOrg);
+        if (orgOption) {
+            orgOption.selected = true;
+            orgSelect.dispatchEvent(new Event('change'));
+            const orgRadio = document.querySelector('input[name="org_status"][value="organization"]');
+            orgRadio.checked = true;
+            orgRadio.dispatchEvent(new Event('change'));
+        }
+
         // Inherit branding checkbox
         const inheritBranding = document.getElementById('inheritBranding');
         if (inheritBranding) {

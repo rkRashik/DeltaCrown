@@ -7,7 +7,7 @@ from django.urls import reverse
 
 from apps.games.models import Game
 from apps.organizations.choices import TeamStatus
-from apps.organizations.models import Team
+from apps.organizations.models import Organization, Team, TeamMembership
 from apps.organizations.models.recruitment import RecruitmentPosition
 from apps.user_profile.models import CareerProfile, GameProfile, UserProfile
 
@@ -160,174 +160,114 @@ class TeamDiscoveryF2RecruitmentPostTests(TestCase):
         self.assertNotIn("Inactive Tactical Scanner", html)
         self.assertIn("Fallback text when inactive recruitment posts are hidden.", html)
 
-    def test_recruiting_directory_renders_active_recruitment_position_summary(self):
+    def _find(self, **query):
+        response = self.client.get(reverse("organizations:team_find"), query)
+        self.assertEqual(response.status_code, 200)
+        return response
+
+    def _names(self, **query):
+        response = self._find(**query)
+        return [r["team"].name if "team" in r else r["display_name"] for r in response.context["page"]]
+
+    def _other_game(self):
+        return Game.objects.create(
+            name="Other Discovery Game", display_name="Other Discovery", slug="other-discovery", short_code="OD",
+            category="MOBA", game_type="TEAM_VS_TEAM", platforms=["PC"], is_active=True)
+
+    def test_find_team_shows_the_open_position(self):
         team = self._team("Directory Protocol", "directory-protocol")
         self._position(team, "Directory IGL", short_pitch="Shot-calling role open.")
         self._position(team, "Directory Support", sort_order=1, short_pitch="Utility role open.")
 
-        response = self.client.get(reverse("organizations:team_find"))
+        html = self._find().content.decode()
 
-        self.assertEqual(response.status_code, 200)
-        html = response.content.decode()
-        self.assertIn("Recruiting now", html)
-        self.assertIn("Scouting Grounds", html)
-        self.assertIn("Find your squad. Fill the roster.", html)
-        self.assertIn("LFP", html)
-        self.assertIn("LFT", html)
-        self.assertIn("Directory IGL", html)
-        self.assertIn("Shot-calling role open.", html)
-        self.assertIn("Diamond+", html)
-        self.assertIn("2 roles", html)
-        self.assertIn('href="/teams/directory-protocol/"', html)
-        self.assertIn("View &amp; Apply", html)
-        self.assertIn("View Team Profile", html)
+        for text in ("Directory IGL", "and 1 more", "Shot-calling role open.", "Diamond+", 'href="/teams/directory-protocol/"'):
+            self.assertIn(text, html)
 
-    def test_find_team_route_renders_recruiting_scouting_grounds(self):
-        team = self._team("Find Route Protocol", "find-route-protocol")
-        self._position(team, "Find Route Controller", short_pitch="Controller role from clean route.")
+    def test_find_team_filters_on_the_server(self):
+        igl = self._team("Alpha", "alpha")
+        self._position(igl, "Shot caller")
+        other = self._team("Bravo", "bravo")
+        self._position(other, "Lurker", is_active=False)
+        Team.objects.filter(pk=other.pk).update(game_id=self._other_game().id, region="SEA")
 
-        response = self.client.get(reverse("organizations:team_find"))
+        self.assertCountEqual(self._names(game="all"), ["Alpha", "Bravo"])
+        self.assertEqual(self._names(game="discovery-f2"), ["Alpha"])
+        self.assertEqual(self._names(role="initiator"), ["Alpha"])
+        self.assertEqual(self._names(rank="diamond"), ["Alpha"])
+        self.assertEqual(self._names(region="sea"), ["Bravo"])
+        self.assertEqual(self._names(q="shot"), ["Alpha"])
+        self.assertEqual(self._names(q="lurker"), [])          # the position is closed
+        self.assertEqual(self._names(sort="name"), ["Alpha", "Bravo"])
 
-        self.assertEqual(response.status_code, 200)
-        html = response.content.decode()
-        self.assertIn("Recruiting now", html)
-        self.assertIn("Scouting Grounds", html)
-        self.assertIn("Find your squad. Fill the roster.", html)
-        self.assertIn("Browse all games", html)
-        self.assertIn("Find Route Controller", html)
-        self.assertIn("Controller role from clean route.", html)
-        self.assertIn('data-find-team-v2', html)
-        self.assertIn('data-game-grid', html)
-        self.assertIn('data-cmdk-overlay', html)
-        self.assertNotIn("scout-game-strip", html)
-        self.assertNotIn("overflow-x-auto", html)
+    def test_find_team_pages(self):
+        Team.objects.bulk_create([
+            Team(name=f"Squad {i:02}", slug=f"squad-{i}", tag=f"S{i:03}", created_by=self.user, game_id=self.game.id,
+                 region="Bangladesh", status=TeamStatus.ACTIVE, visibility="PUBLIC", is_recruiting=True)
+            for i in range(30)])
+        self.assertEqual(len(self._names(sort="name")), 24)
+        self.assertEqual(self._names(sort="name", page=2)[0], "Squad 24")
+        self.assertContains(self._find(sort="name"), "?sort=name&amp;page=2")
 
-    def test_old_recruiting_directory_url_still_renders_scouting_grounds(self):
-        team = self._team("Legacy Route Protocol", "legacy-route-protocol")
-        self._position(team, "Legacy Route IGL", short_pitch="Old query URL still works.")
+    def test_find_team_counts_only_active_members(self):
+        team = self._team("Counted", "counted")
+        for i, state in enumerate(("ACTIVE", "INACTIVE")):
+            user = get_user_model().objects.create(username=f"counted{i}", email=f"counted{i}@example.com")
+            TeamMembership.objects.create(team=team, user=user, status=state, role="PLAYER")
+        self.assertContains(self._find(), "1 player<")
 
-        response = self.client.get(reverse("organizations:team_find"))
-
-        self.assertEqual(response.status_code, 200)
-        html = response.content.decode()
-        self.assertIn("Recruiting now", html)
-        self.assertIn("Legacy Route IGL", html)
-        self.assertIn("Old query URL still works.", html)
-
-    def test_find_team_catalog_game_query_preselects_without_server_pruning_cards(self):
-        team = self._team("Catalog Query Protocol", "catalog-query-protocol")
-        self._position(team, "Catalog Query IGL", short_pitch="Still rendered for client-side filtering.")
-
-        response = self.client.get(reverse("organizations:team_find") + "?game=cs2")
-
-        self.assertEqual(response.status_code, 200)
-        html = response.content.decode()
-        self.assertIn('title="CS2 - no configured game data yet"', html)
-        self.assertIn('data-game="cs2"', html)
-        self.assertIn('aria-current="page"', html)
-        self.assertIn("Catalog Query IGL", html)
-        self.assertIn("Still rendered for client-side filtering.", html)
-
-    def test_find_team_game_selector_renders_all_games_and_real_games(self):
-        response = self.client.get(reverse("organizations:team_find"))
-
-        self.assertEqual(response.status_code, 200)
-        html = response.content.decode()
-        self.assertIn('title="All Games"', html)
-        for label in [
-            "Valorant",
-            "PUBG Mobile",
-            "Free Fire",
-            "CS2",
-            "Dota 2",
-            "Mobile Legends: Bang Bang",
-            "eFootball",
-            "FC 26",
-            "Rocket League",
-            "Apex Legends",
-            "Call of Duty: Mobile",
-        ]:
-            self.assertIn(label, html)
-        self.assertIn('data-game-grid', html)
-        self.assertIn('data-game="discovery-f2"', html)
-        self.assertIn("Discovery F2", html)
-        self.assertIn("gs-logo", html)
-        self.assertNotIn("scout-game-strip", html)
-        self.assertNotIn("overflow-x-auto", html)
-
-    def test_find_team_anonymous_defaults_to_all_games(self):
-        response = self.client.get(reverse("organizations:team_find"))
-
-        self.assertEqual(response.status_code, 200)
-        html = response.content.decode()
-        self.assertIn('data-game=""', html)
-        self.assertIn('title="All Games"', html)
-        self.assertIn('aria-current="page"', html)
-        self.assertNotIn("game=&", html)
-        self.assertNotIn("region=&", html)
-        self.assertNotIn("platform=&", html)
-        self.assertNotIn("q=&", html)
-
-    def test_find_team_defaults_to_authenticated_primary_team_game(self):
-        primary_team = self._team("Primary Game Team", "primary-game-team")
-        self._position(primary_team, "Primary Game Role", short_pitch="Primary game role.")
-        other_game = Game.objects.create(
-            name="Other Discovery Game",
-            display_name="Other Discovery",
-            slug="other-discovery",
-            short_code="OD",
-            category="MOBA",
-            game_type="TEAM_VS_TEAM",
-            platforms=["PC"],
-            is_active=True,
-        )
-        other_team = Team.objects.create(
-            name="Other Game Team",
-            slug="other-game-team",
-            tag="ODT",
-            created_by=self.user,
-            game_id=other_game.id,
-            region="Bangladesh",
-            status=TeamStatus.ACTIVE,
-            visibility="PUBLIC",
-            is_recruiting=True,
-            description="Other game team should be filtered out by default.",
-        )
-        self._position(other_team, "Other Game Role", short_pitch="Other game role.")
+    def test_find_team_starts_on_the_viewers_own_game(self):
+        mine = self._team("Primary Game Team", "primary-game-team")
+        other = self._team("Other Game Team", "other-game-team")
+        Team.objects.filter(pk=other.pk).update(game_id=self._other_game().id)
+        self.assertEqual(len(self._names()), 2)                # signed out: every game
         profile, _ = UserProfile.objects.get_or_create(user=self.user)
-        profile.primary_team = primary_team
-        profile.primary_game = self.game
+        profile.primary_team, profile.primary_game = mine, self.game
         profile.save(update_fields=["primary_team", "primary_game"])
         self.client.force_login(self.user)
+        self.assertEqual(self._names(), ["Primary Game Team"])
+        self.assertEqual(len(self._names(game="all")), 2)
 
-        response = self.client.get(reverse("organizations:team_find"))
+    def test_find_team_match_score_sorts_first(self):
+        player = self._lft_player("matcher", passport_visibility=GameProfile.VISIBILITY_PUBLIC, roles=["Controller"])
+        good = self._team("Good Fit", "good-fit")
+        self._position(good, "Controller")
+        self._position(self._team("Newer", "newer"), "Coach")
+        self.client.force_login(player)
+        response = self._find()
+        self.assertEqual([r["team"].name for r in response.context["page"]], ["Good Fit", "Newer"])
+        self.assertContains(response, "% match")
 
-        self.assertEqual(response.status_code, 200)
-        html = response.content.decode()
-        self.assertIn('data-game="discovery-f2"', html)
-        self.assertIn('title="Discovery F2"', html)
-        self.assertIn('aria-current="page"', html)
-        self.assertIn("Primary Game Role", html)
-        self.assertIn("Other Game Role", html)
-
-    def test_find_team_post_need_modal_has_real_role_options(self):
+    def test_managers_can_invite_and_are_sent_to_team_hq_to_post(self):
         team = self._team("Modal Protocol", "modal-protocol")
-        self._position(team, "Modal Recruit", short_pitch="Modal role.")
+        player = self._lft_player("wanted", display_name="Wanted Player")
+        self.assertNotContains(self._find(mode="players"), "data-ft-invite=")
         self.client.force_login(self.user)
+        html = self._find(mode="players").content.decode()
+        self.assertIn(f'data-ft-invite="{player.pk}"', html)
+        self.assertIn("/teams/modal-protocol/manage/#recruiting", html)
+        response = self.client.post(f"/api/vnext/teams/{team.slug}/available-players/{player.pk}/invite/",
+                                    data="{}", content_type="application/json")
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertTrue(team.vnext_invites.filter(invited_user=player, status="PENDING").exists())
 
-        response = self.client.get(reverse("organizations:team_find"))
+    def test_organization_owner_can_post_for_the_organizations_teams(self):
+        owner = get_user_model().objects.create(username="club_owner", email="club_owner@example.com")
+        club = Organization.objects.create(name="Club", slug="club", ceo=owner)
+        team = self._team("Club Team", "club-team")
+        Team.objects.filter(pk=team.pk).update(organization=club)
+        self.client.force_login(owner)
+        self.assertEqual([t["name"] for t in self._find().context["my_teams"]], ["Club Team"])
 
-        self.assertEqual(response.status_code, 200)
-        html = response.content.decode()
-        self.assertIn("What do you want to post?", html)
-        self.assertIn("Team Recruitment Post", html)
-        self.assertIn("Looking For Team Profile", html)
-        self.assertIn("Publish Recruitment Post", html)
-        self.assertIn("Publish LFT Profile", html)
-        self.assertIn('data-team-post-form', html)
-        self.assertIn('data-lft-post-form', html)
-        self.assertIn('/api/vnext/teams/modal-protocol/recruitment/positions/save/', html)
-        self.assertNotIn("Publish to Network", html)
+    def test_a_player_can_stop_being_listed(self):
+        player = self._lft_player("leaver", display_name="Leaver")
+        self.client.force_login(player)
+        self.assertEqual(self._names(mode="players"), ["Leaver"])
+        self.assertContains(self._find(), 'value="IGL, Support"')     # the form keeps what was saved
+        response = self.client.post(reverse("organizations_api:discovery_lft_profile_save"),
+                                    data=json.dumps({"listed": False}), content_type="application/json")
+        self.assertTrue(response.json()["success"])
+        self.assertEqual(self._names(mode="players"), [])
 
     def test_find_team_team_recruitment_post_endpoint_creates_position(self):
         team = Team.objects.create(
@@ -520,14 +460,12 @@ class TeamDiscoveryF2RecruitmentPostTests(TestCase):
             },
         )
 
-        response = self.client.get(reverse("organizations:team_find"))
+        response = self.client.get(reverse("organizations:team_find"), {"mode": "players"})
 
         self.assertEqual(response.status_code, 200)
         html = response.content.decode()
-        self.assertIn("LFT", html)
         self.assertIn("Public LFT Player", html)
         self.assertIn("/@public_lft_player/", html)
-        self.assertIn("View Profile", html)
         self.assertIn("IGL", html)
         self.assertNotIn("Private LFT Player", html)
         self.assertNotIn("/available-players/", html)
@@ -541,7 +479,7 @@ class TeamDiscoveryF2RecruitmentPostTests(TestCase):
             passport_platform="PC",
         )
 
-        response = self.client.get(reverse("organizations:team_find"))
+        response = self.client.get(reverse("organizations:team_find"), {"mode": "players"})
 
         self.assertEqual(response.status_code, 200)
         html = response.content.decode()
@@ -551,33 +489,6 @@ class TeamDiscoveryF2RecruitmentPostTests(TestCase):
         self.assertIn("Ascendant 1", html)
         self.assertIn("Initiator", html)
         self.assertIn("PC", html)
-        self.assertIn("Tier 7", html)
-
-    def test_recruiting_directory_does_not_render_prototype_fake_data_or_nav(self):
-        team = self._team("Real Directory Squad", "real-directory-squad")
-        self._position(team, "Real Support", short_pitch="Real backend post.")
-        self._lft_player(
-            "real_lft_player",
-            display_name="Real LFT Player",
-            passport_visibility=GameProfile.VISIBILITY_PUBLIC,
-        )
-
-        response = self.client.get(reverse("organizations:team_find"))
-
-        self.assertEqual(response.status_code, 200)
-        html = response.content.decode()
-        self.assertIn("Real Directory Squad", html)
-        self.assertIn("Real LFT Player", html)
-        self.assertNotIn("Neon Paradox", html)
-        self.assertNotIn("FlickGod", html)
-        self.assertNotIn("ClutchRex", html)
-        self.assertNotIn("Virtual Galacticos", html)
-        self.assertNotIn("Iron Vanguard", html)
-        self.assertNotIn("Storm Riders", html)
-        self.assertNotIn("AeroFlip", html)
-        self.assertNotIn("dicebear.com", html)
-        self.assertNotIn(">Scouting</a>", html)
-        self.assertNotIn("scout-data.js", html)
 
     def test_recruiting_directory_hides_lft_disabled_career_profile(self):
         self._lft_player(
@@ -588,7 +499,7 @@ class TeamDiscoveryF2RecruitmentPostTests(TestCase):
             passport_rank="Hidden Rank",
         )
 
-        response = self.client.get(reverse("organizations:team_find"))
+        response = self.client.get(reverse("organizations:team_find"), {"mode": "players"})
 
         self.assertEqual(response.status_code, 200)
         html = response.content.decode()
@@ -603,7 +514,7 @@ class TeamDiscoveryF2RecruitmentPostTests(TestCase):
             passport_rank="Private Immortal",
         )
 
-        response = self.client.get(reverse("organizations:team_find"))
+        response = self.client.get(reverse("organizations:team_find"), {"mode": "players"})
 
         self.assertEqual(response.status_code, 200)
         html = response.content.decode()
@@ -619,7 +530,7 @@ class TeamDiscoveryF2RecruitmentPostTests(TestCase):
             passport_rank="Protected Immortal",
         )
 
-        response = self.client.get(reverse("organizations:team_find"))
+        response = self.client.get(reverse("organizations:team_find"), {"mode": "players"})
 
         self.assertEqual(response.status_code, 200)
         html = response.content.decode()
@@ -636,7 +547,7 @@ class TeamDiscoveryF2RecruitmentPostTests(TestCase):
             passport_rank="Suspended Radiant",
         )
 
-        response = self.client.get(reverse("organizations:team_find"))
+        response = self.client.get(reverse("organizations:team_find"), {"mode": "players"})
 
         self.assertEqual(response.status_code, 200)
         html = response.content.decode()

@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from apps.organizations.models import Team, TeamMembership
-from apps.tournaments.models import Match, MatchResultSubmission
+from apps.tournaments.models import Match, MatchResultSubmission, Registration, Tournament
 from apps.tournaments.models.dispute import DisputeRecord
 
 
@@ -234,8 +234,9 @@ def _participant_summary(participant_id: int | None, name: str) -> dict | None:
 def _user_matches_participant(match: Match, user, participant_id: int | None) -> bool:
     if participant_id is None:
         return False
-    if participant_id == user.id:
-        return True
+    if match.tournament.participation_type == Tournament.SOLO:
+        return participant_id == user.id or Registration.objects.filter(
+            pk=participant_id, tournament_id=match.tournament_id, user=user, is_deleted=False).exists()
     return TeamMembership.objects.filter(
         team_id=participant_id,
         user=user,

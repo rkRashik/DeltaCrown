@@ -5,7 +5,7 @@
   <div class="hq-members{% if compact %} is-compact{% endif %}">
     {% for r in slots %}
     {% if r %}
-    <button type="button" class="hq-mc{% if r.captain %} is-cap{% endif %}" {% if r.editable %}data-hq-member='{"id":{{ r.id }},"name":"{{ r.name|escapejs }}","role":"{{ r.role }}","slot":"{{ r.slot }}","captain":{{ r.captain|yesno:"true,false" }},"sub":"{{ r.role_label }}{% if r.ign %} · {{ r.ign|escapejs }}{% endif %}"}'{% else %}disabled{% endif %}>
+    <button type="button" class="hq-mc{% if r.captain %} is-cap{% endif %}" {% if r.editable %}data-hq-member="{{ r.data }}"{% else %}disabled{% endif %}>
       <span class="hq-av">{% if r.avatar %}<img src="{{ r.avatar }}" alt="" loading="lazy">{% else %}{{ r.name|slice:":2"|upper }}{% endif %}</span>
       <b>{{ r.name }}</b>
       <small>{% if r.ign %}{{ r.ign }}{% else %}@{{ r.handle }}{% endif %}</small>

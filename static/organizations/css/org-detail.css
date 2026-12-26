@@ -15,7 +15,7 @@
 .orx *, .orx *::before, .orx *::after { box-sizing: border-box; }
 .orx :where(h1, h2, h3, p, ul, dl, dd) { margin: 0; padding: 0; }
 .orx :where(ul) { list-style: none; }
-.orx a { color: inherit; text-decoration: none; }
+.orx :where(a) { color: inherit; text-decoration: none; }
 .orx svg { flex: none; }
 .orx-wrap { width: 100%; max-width: 1200px; margin: 0 auto; padding: 0 24px; }
 

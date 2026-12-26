@@ -100,10 +100,9 @@
         <span>Page {{ page }} of {{ page_count }}</span>
         <div>
           {% if has_previous %}<a class="odx-page" href="?page={{ previous_page_number }}{% if q %}&q={{ q|urlencode }}{% endif %}{% if region %}&region={{ region }}{% endif %}" aria-label="Previous page">&lsaquo;</a>{% endif %}
-          {% for p in page_count|make_list %}{% with page_num=forloop.counter %}
-            {% if page_num == page %}<span class="odx-page is-current" aria-current="page">{{ page_num }}</span>
-            {% elif page_num <= 3 or page_num == page_count or page_num == page|add:"-1" or page_num == page|add:"1" %}<a class="odx-page" href="?page={{ page_num }}{% if q %}&q={{ q|urlencode }}{% endif %}{% if region %}&region={{ region }}{% endif %}">{{ page_num }}</a>{% endif %}
-          {% endwith %}{% endfor %}
+          {% for n in page_numbers %}{% if n == page %}<span class="odx-page is-current" aria-current="page">{{ n }}</span>
+          {% elif n == "…" %}<span class="odx-gap" aria-hidden="true">…</span>
+          {% else %}<a class="odx-page" href="?page={{ n }}{% if q %}&q={{ q|urlencode }}{% endif %}{% if region %}&region={{ region }}{% endif %}">{{ n }}</a>{% endif %}{% endfor %}
           {% if has_next %}<a class="odx-page" href="?page={{ next_page_number }}{% if q %}&q={{ q|urlencode }}{% endif %}{% if region %}&region={{ region }}{% endif %}" aria-label="Next page">&rsaquo;</a>{% endif %}
         </div>
       </nav>

@@ -11,6 +11,9 @@ IMPORT GUIDELINES:
 
 from .regions import COUNTRIES, DEFAULT_COUNTRY, get_country_name
 
+# What the team bot uses: view channels, send messages, embed links, read history, manage roles.
+DISCORD_BOT_PERMISSIONS = 1 << 10 | 1 << 11 | 1 << 14 | 1 << 16 | 1 << 28
+
 # Legacy alias for backward compatibility (DEPRECATED - use COUNTRIES)
 TEAM_COUNTRIES = [{'code': code, 'name': name} for code, name in COUNTRIES]
 

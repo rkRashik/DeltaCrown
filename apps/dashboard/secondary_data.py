@@ -545,15 +545,6 @@ def _load_daily_reward(profile) -> dict:
 
 # ── Section 22: This-Week schedule ──────────────────────────────────────
 
-def _participant_ids(user, team_ids) -> set:
-    """Every id a match can name you by: your user id, your teams, and your registrations."""
-    ids = {user.id, *team_ids}
-    Registration = _safe_model("tournaments.Registration")
-    if Registration:
-        ids.update(Registration.objects.filter(user=user, is_deleted=False).values_list("id", flat=True))
-    return ids
-
-
 def _load_week_schedule(user, team_ids: list, now, *, week_offset: int = 0) -> dict:
     """Seven days from today (shifted by whole weeks): your matches, with who and where, plus invites about to expire.
 
@@ -581,10 +572,11 @@ def _load_week_schedule(user, team_ids: list, now, *, week_offset: int = 0) -> d
     try:
         Match = _safe_model("tournaments.Match")
         if Match:
-            ids = _participant_ids(user, team_ids)
+            from apps.tournaments.services.match_sides import player_matches
+            mine, ids_for = player_matches(user.id, team_ids)
             matches = (
                 Match.objects.filter(
-                    Q(participant1_id__in=ids) | Q(participant2_id__in=ids),
+                    mine,
                     scheduled_time__isnull=False,
                     scheduled_time__date__gte=start - timedelta(days=1),
                     scheduled_time__date__lte=end,
@@ -599,7 +591,7 @@ def _load_week_schedule(user, team_ids: list, now, *, week_offset: int = 0) -> d
                 day = day_map.get(local.date())
                 if not day:
                     continue
-                mine_first = m.participant1_id in ids
+                mine_first = m.participant1_id in ids_for(m)
                 state = m.state or ""
                 slug = m.tournament.slug if m.tournament else ""
                 day["events"].append({
@@ -637,16 +629,17 @@ def _load_form(user, team_ids: list) -> dict:
         Match = _safe_model("tournaments.Match")
         if not Match:
             return out
-        ids = _participant_ids(user, team_ids)
+        from apps.tournaments.services.match_sides import player_matches
+        mine, ids_for = player_matches(user.id, team_ids)
         done = (
-            Match.objects.filter(Q(participant1_id__in=ids) | Q(participant2_id__in=ids), state="completed", is_deleted=False)
-            .only("winner_id", "participant1_id", "participant2_id").order_by("-scheduled_time", "-id")[:200]
+            Match.objects.filter(mine, state="completed", is_deleted=False).select_related("tournament")
+            .only("winner_id", "participant1_id", "participant2_id", "tournament__participation_type").order_by("-scheduled_time", "-id")[:200]
         )
         stats = out["tm_stats"]
         for m in done:
             if m.winner_id is None:
                 res = "D"
-            elif m.winner_id in ids:
+            elif m.winner_id in ids_for(m):
                 res = "W"
             else:
                 res = "L"

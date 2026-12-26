@@ -19,6 +19,7 @@ from apps.organizations.views import (
     team_detail,
     team_manage,
     team_invites,
+    team_join,
     organization_detail,
     org_create,
     org_control_plane,
@@ -58,6 +59,7 @@ urlpatterns = [
     
     # UI views - Team management (P3-T6 - Roster operations, requires auth)
     path('teams/<str:team_slug>/manage/', team_manage, name='team_manage'),
+    path('teams/join/<str:code>/', team_join, name='team_join'),
     
     # UI views - Organization creation (P3-T7)
     # MUST come BEFORE <org_slug> catch-all to avoid capturing 'create' as slug

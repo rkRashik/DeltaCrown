@@ -3,7 +3,6 @@ Journey 3 — Team Manage HQ Permission Tests
 
 Test permissions for Team Manage HQ endpoints:
 - GET /api/vnext/teams/<slug>/detail/
-- POST /api/vnext/teams/<slug>/members/add/
 - POST /api/vnext/teams/<slug>/members/<id>/role/
 - POST /api/vnext/teams/<slug>/members/<id>/remove/
 - POST /api/vnext/teams/<slug>/settings/
@@ -132,52 +131,6 @@ class TestTeamDetailPermissions:
         assert data['ranking']['score'] == 0
         assert data['ranking']['tier'] == 'UNRANKED'
         assert data['ranking']['rank'] is None
-        assert response.status_code == 403
-
-
-@pytest.mark.django_db
-class TestAddMemberPermissions:
-    """Test POST /api/vnext/teams/<slug>/members/add/ permissions."""
-    
-    def test_creator_can_add_member(self, client, creator, test_team, outsider):
-        """Creator can add members."""
-        client.force_login(creator)
-        response = client.post(
-            f'/api/vnext/teams/{test_team.slug}/members/add/',
-            {'identifier': outsider.username, 'role': MembershipRole.PLAYER}
-        )
-        assert response.status_code == 200
-        data = response.json()
-        assert data['success'] is True
-        assert data['member']['username'] == outsider.username
-    
-    def test_manager_can_add_member(self, client, manager, test_team, outsider):
-        """Manager can add members."""
-        client.force_login(manager)
-        response = client.post(
-            f'/api/vnext/teams/{test_team.slug}/members/add/',
-            {'identifier': outsider.email, 'role': MembershipRole.SUBSTITUTE}
-        )
-        assert response.status_code == 200
-        data = response.json()
-        assert data['success'] is True
-    
-    def test_player_cannot_add_member(self, client, player, test_team, outsider):
-        """Regular player gets 403."""
-        client.force_login(player)
-        response = client.post(
-            f'/api/vnext/teams/{test_team.slug}/members/add/',
-            {'identifier': outsider.username, 'role': MembershipRole.PLAYER}
-        )
-        assert response.status_code == 403
-    
-    def test_outsider_cannot_add_member(self, client, outsider, test_team):
-        """Non-member gets 403."""
-        client.force_login(outsider)
-        response = client.post(
-            f'/api/vnext/teams/{test_team.slug}/members/add/',
-            {'identifier': 'someone@test.com', 'role': MembershipRole.PLAYER}
-        )
         assert response.status_code == 403
 
 

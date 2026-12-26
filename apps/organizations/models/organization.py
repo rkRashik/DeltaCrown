@@ -221,16 +221,6 @@ class Organization(models.Model):
         """
         return reverse('organizations:organization_detail', kwargs={'org_slug': self.slug})
     
-    def get_hub_url(self):
-        """
-        Return URL for organization hub (internal management page).
-        
-        Only accessible to org managers/CEO. Contains feeds, team management, etc.
-        
-        Example: /orgs/syntax/hub/
-        """
-        return reverse('organizations:org_hub', kwargs={'org_slug': self.slug})
-    
     def get_active_teams(self):
         """
         Return queryset of active teams (excludes deleted/temporary).

@@ -90,7 +90,7 @@ class OrganizationService:
         description: Optional[str] = None,
         website: Optional[str] = None,
         twitter: Optional[str] = None,
-        badge: Optional[str] = None,
+        tag: str = '',
         # Profile fields (OrganizationProfile)
         founded_year: Optional[int] = None,
         organization_type: str = 'club',
@@ -118,7 +118,7 @@ class OrganizationService:
             description: Organization bio/mission statement (optional)
             website: Official website URL (optional)
             twitter: Twitter handle without @ (optional)
-            badge: Short ticker symbol (e.g., 'SYN') (optional)
+            tag: Short tag shown next to the name (e.g., 'SYN') (optional)
             founded_year: Year organization was established (optional)
             organization_type: club | pro | guild (default: 'club')
             hq_city: City where organization is based (optional)
@@ -193,6 +193,15 @@ class OrganizationService:
                 details={"name": name, "length": len(name)}
             )
         
+        clean = OrganizationService._clean_settings_payload({
+            'name': name, 'description': description or '', 'tag': tag, 'logo': logo, 'website': website or '',
+            'twitter': twitter or '', 'founded_year': founded_year, 'organization_type': organization_type or 'club',
+            'hq_city': hq_city, 'region_code': region_code or 'BD', 'business_email': business_email,
+            'discord_link': discord_link, 'instagram': instagram, 'facebook': facebook, 'youtube': youtube,
+            'currency': currency or 'BDT', 'payout_method': payout_method or 'mobile', 'brand_color': brand_color,
+        })
+        name = clean['name']
+
         # Validation: Check if user exists (1 query)
         try:
             ceo = User.objects.get(id=ceo_user_id)
@@ -232,26 +241,27 @@ class OrganizationService:
                 }
             )
         
-        # Generate slug if not provided
-        if not slug:
-            slug = slugify(name)
+        # A name with no Latin letters gives no address, so the owner has to type one.
+        slug = OrganizationService._clean_slug(slug or slugify(name)[:50].strip('-'))
         
         # Atomic transaction: Create org + CEO membership + ranking (1 query for create)
         with transaction.atomic():
             # Check slug uniqueness
-            if Organization.objects.filter(slug=slug).exists():
+            if OrganizationService._slug_taken(slug):
                 raise ConflictError(
                     message=f"Organization slug already exists: {slug}",
                     error_code="SLUG_CONFLICT",
-                    details={"slug": slug, "name": name}
+                    safe_message="That address is taken. Try another one.",
+                    details={"slug": slug, "name": name, "field": "slug"}
                 )
             
             # Check name uniqueness
-            if Organization.objects.filter(name=name).exists():
+            if Organization.objects.filter(name__iexact=name).exists():
                 raise ConflictError(
                     message=f"Organization name already exists: {name}",
                     error_code="NAME_CONFLICT",
-                    details={"name": name}
+                    safe_message="Another organization already uses that name.",
+                    details={"name": name, "field": "name"}
                 )
             
             # Create organization
@@ -259,11 +269,10 @@ class OrganizationService:
                 name=name,
                 slug=slug,
                 ceo=ceo,
-                logo=logo,
-                badge=badge or "",
-                description=description or "",
-                website=website or "",
-                twitter=twitter or ""
+                logo=logo or None,
+                description=clean['description'],
+                website=clean['website'],
+                twitter=clean['twitter'],
             )
             
             # Create CEO membership
@@ -277,20 +286,11 @@ class OrganizationService:
             # Create organization profile with wizard fields
             OrganizationProfile.objects.create(
                 organization=org,
-                founded_year=founded_year,
-                organization_type=organization_type or 'club',
-                hq_city=hq_city or '',
                 hq_address=hq_address or '',
-                business_email=business_email or '',
                 trade_license=trade_license or '',
-                region_code=region_code or 'BD',
-                discord_link=discord_link or '',
-                instagram=instagram or '',
-                facebook=facebook or '',
-                youtube=youtube or '',
-                currency=currency or 'BDT',
-                payout_method=payout_method or 'mobile',
-                brand_color=brand_color or '',
+                **{f: clean[f] for f in (
+                    'tag', 'founded_year', 'organization_type', 'hq_city', 'region_code', 'business_email',
+                    'discord_link', 'instagram', 'facebook', 'youtube', 'currency', 'payout_method', 'brand_color')},
             )
             
             # Create initial ranking (if OrganizationRanking model requires manual creation)
@@ -1194,30 +1194,43 @@ class OrganizationService:
     RESERVED_ORG_SLUGS = {'create', 'new', 'edit', 'settings', 'hub', 'api', 'admin', 'directory', 'teams'}
 
     @staticmethod
+    def _clean_slug(slug: str) -> str:
+        import re
+        slug = (slug or '').strip().lower()
+        if not re.match(r'^[a-z0-9](?:[a-z0-9-]{1,48}[a-z0-9])$', slug) or '--' in slug:
+            message = "Use 3 to 50 lowercase letters, numbers and single hyphens"
+            raise ValidationError(message=message, safe_message=message, error_code="INVALID_FIELD", details={"field": "slug"})
+        if slug in OrganizationService.RESERVED_ORG_SLUGS:
+            raise ValidationError(message="That address is reserved", safe_message="That address is reserved",
+                                  error_code="INVALID_FIELD", details={"field": "slug"})
+        return slug
+
+    @staticmethod
+    def _slug_taken(slug: str, exclude=None) -> bool:
+        """In use now, or still redirecting to an organization that moved."""
+        from apps.organizations.models import Organization
+        from apps.organizations.models.organization_profile import OrganizationProfile
+        old = OrganizationProfile.objects.filter(previous_slug=slug)
+        return Organization.objects.filter(slug=slug).exists() or \
+            (old.exclude(organization=exclude) if exclude else old).exists()
+
+    @staticmethod
     def change_slug(*, organization_id: int, user_id: int, new_slug: str) -> str:
         """Change the page address once per 30 days; the old address keeps redirecting."""
-        import re
         from datetime import timedelta
         from django.db import transaction
         from django.utils import timezone
         from apps.organizations.models import Organization
         from apps.organizations.models.organization_profile import OrganizationProfile
         from apps.organizations.models.org_activity import OrganizationActivity
-        new_slug = (new_slug or '').strip().lower()
-        if not re.match(r'^[a-z0-9](?:[a-z0-9-]{1,48}[a-z0-9])$', new_slug) or '--' in new_slug:
-            raise ValidationError(message="Use 3 to 50 lowercase letters, numbers and single hyphens",
-                                  error_code="INVALID_FIELD", details={"field": "slug"})
-        if new_slug in OrganizationService.RESERVED_ORG_SLUGS:
-            raise ValidationError(message="That address is reserved", error_code="INVALID_FIELD", details={"field": "slug"})
+        new_slug = OrganizationService._clean_slug(new_slug)
         with transaction.atomic():
             org = Organization.objects.select_for_update().get(id=organization_id)
             if org.ceo_id != user_id:
                 raise PermissionDeniedError(message="Only the owner can change the page address", error_code="OWNER_ONLY")
             if new_slug == org.slug:
                 raise ValidationError(message="That's already your address", error_code="INVALID_FIELD", details={"field": "slug"})
-            taken = Organization.objects.filter(slug=new_slug).exists() or \
-                OrganizationProfile.objects.filter(previous_slug=new_slug).exclude(organization=org).exists()
-            if taken:
+            if OrganizationService._slug_taken(new_slug, exclude=org):
                 raise ValidationError(message="That address is taken", error_code="INVALID_FIELD", details={"field": "slug"})
             profile, _ = OrganizationProfile.objects.get_or_create(organization=org)
             if profile.slug_changed_at and profile.slug_changed_at > timezone.now() - timedelta(days=30):
@@ -1259,7 +1272,7 @@ class OrganizationService:
         from django.core.exceptions import ValidationError as DjangoValidationError
 
         def fail(field, message):
-            raise ValidationError(message=message, error_code="INVALID_FIELD", details={"field": field})
+            raise ValidationError(message=message, safe_message=message, error_code="INVALID_FIELD", details={"field": field})
 
         def as_bool(val):
             if isinstance(val, bool):
@@ -1271,6 +1284,13 @@ class OrganizationService:
             if isinstance(out[key], str):
                 out[key] = out[key].strip()
 
+        from apps.common.validators import validate_image_upload
+        for key in ('logo', 'banner'):
+            if out.get(key):
+                try:
+                    validate_image_upload(out[key])
+                except DjangoValidationError as e:
+                    fail(key, e.messages[0])
         if 'name' in out:
             if not out['name'] or len(out['name']) > 100:
                 fail('name', "Name is required and must be 100 characters or fewer")

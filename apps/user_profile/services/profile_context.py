@@ -1960,7 +1960,8 @@ def build_profile_context(request_user: Optional[User], profile_user: User) -> D
             is_deleted=False
         ).filter(
             models.Q(participant1_id=profile_user.id) | 
-            models.Q(participant2_id=profile_user.id)
+            models.Q(participant2_id=profile_user.id),
+            tournament__participation_type=Tournament.SOLO,
         ).select_related('tournament').first()
         
         if live_match:

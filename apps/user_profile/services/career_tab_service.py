@@ -330,6 +330,7 @@ class CareerTabService:
                 team = Match.objects.filter(
                     Q(participant1_id__in=team_ids) | Q(participant2_id__in=team_ids),
                     tournament__game__slug=game_slug,
+                    tournament__participation_type='team',
                     state__in=done_states,
                 ).distinct().count()
 
