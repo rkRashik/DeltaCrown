@@ -417,24 +417,31 @@ class TOCMatchesService:
 
     @staticmethod
     def _clean_games(match: Match, games: Any):
-        """Per-game scores in the shape ``Match.game_scores`` documents, and the games each side won."""
-        if match.best_of < 2:
+        """Per-game scores in the shape ``Match.game_scores`` documents, and the games each side won.
+
+        A game may name its ``winner`` (1 or 2): in a MOBA the side with fewer kills can win, and the kills are optional."""
+        named = isinstance(games, list) and all(isinstance(game, dict) and game.get('winner') in (1, 2) for game in games)
+        if match.best_of < 2 and not named:
             raise ValueError('This match is a single game.')
         if not isinstance(games, list) or not 1 <= len(games) <= match.best_of:
             raise ValueError(f'Enter 1 to {match.best_of} games.')
         rows, wins = [], [0, 0]
         for number, game in enumerate(games, 1):
+            winner = game['winner'] if named else None
             try:
-                p1, p2 = int(game['p1']), int(game['p2'])
+                if named and game.get('p1') is None and game.get('p2') is None:
+                    p1, p2 = int(winner == 1), int(winner == 2)
+                else:
+                    p1, p2 = int(game['p1']), int(game['p2'])
             except (KeyError, TypeError, ValueError):
                 raise ValueError(f'Enter both scores for game {number}.')
             if not (0 <= p1 <= 999 and 0 <= p2 <= 999):
                 raise ValueError(f'The score of game {number} must be between 0 and 999.')
-            if p1 == p2:
+            if p1 == p2 and not named:
                 raise ValueError(f'Game {number} cannot end level.')
             if max(wins) > match.best_of // 2:
                 raise ValueError(f'The series was already decided before game {number}.')
-            slot = 1 if p1 > p2 else 2
+            slot = winner or (1 if p1 > p2 else 2)
             wins[slot - 1] += 1
             rows.append({'game': number, 'p1': p1, 'p2': p2, 'winner_slot': slot,
                          'map': str(game.get('map') or '').strip()[:60]})

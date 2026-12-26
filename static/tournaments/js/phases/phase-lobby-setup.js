@@ -24,8 +24,8 @@
   function _vetoSelectedMap(c) {
     var workflow = c.asObject(c.state.room.workflow);
     var veto = c.asObject(workflow.veto);
-    var series = c.asObject(workflow.series);
-    return String(veto.selected_map || series.current_map || '').trim();
+    if (!c.asList(veto.picks).length) return '';
+    return String(c.asObject(workflow.series).current_map || veto.selected_map || '').trim();
   }
 
   function renderCredentialField(c, field, credentials, readonly) {
@@ -58,12 +58,12 @@
           ? '<div class="w-10 h-10 rounded-lg overflow-hidden shrink-0 border border-ac/30"><img src="' + c.esc(mapMeta.image_url) + '" class="w-full h-full object-cover" alt=""></div>'
           : '<div class="w-10 h-10 rounded-lg bg-ac/10 border border-ac/20 flex items-center justify-center shrink-0"><i data-lucide="map" class="w-4 h-4 text-ac/70"></i></div>';
         return '<div class="md:col-span-2">' +
-          '<p class="text-[10px] font-black uppercase tracking-wider text-gray-500 mb-1.5">' + c.esc(label) + '</p>' +
+          '<p class="text-xs text-gray-400 mb-1.5">' + c.esc(label) + '</p>' +
           '<div class="flex items-center gap-3 px-4 py-3 rounded-xl bg-ac/5 border border-ac/25">' +
             imgHtml +
             '<div class="min-w-0 flex-1">' +
               '<p class="text-xs font-black text-white">' + c.esc(displayMap) + '</p>' +
-              '<p class="text-[10px] text-ac/70 mt-0.5 flex items-center gap-1"><i data-lucide="lock" class="w-2.5 h-2.5"></i> Selected by Map Veto</p>' +
+              '<p class="text-[10px] text-ac/70 mt-0.5 flex items-center gap-1"><i data-lucide="lock" class="w-2.5 h-2.5"></i> From the map veto</p>' +
             '</div>' +
           '</div>' +
           '<input type="hidden" id="' + c.esc(id) + '" value="' + c.esc(displayMap) + '" />' +
@@ -72,7 +72,7 @@
       // No veto map — regular editable field but with "Selected via veto" placeholder
       return '<label class="text-xs text-gray-400">' + c.esc(label) +
         '<input id="' + c.esc(id) + '" class="lobby-input mt-1" value="' + c.esc(value) + '" ' +
-        'placeholder="Selected via veto (or enter manually)" ' + (readonly ? 'readonly' : '') + ' /></label>';
+        'placeholder="Optional" ' + (readonly ? 'readonly' : '') + ' /></label>';
     }
 
     if (multiline) {
@@ -115,7 +115,7 @@
     var copyId = 'copy-cred-' + c.esc(key);
     return '<div class="flex items-start justify-between gap-3 bg-black/35 border border-white/10 rounded-xl px-4 py-3">' +
       '<div class="min-w-0">' +
-      '<p class="text-[10px] font-black uppercase tracking-wider text-gray-500 mb-0.5">' + c.esc(label) + '</p>' +
+      '<p class="text-xs text-gray-400 mb-0.5">' + c.esc(label) + '</p>' +
       '<p class="text-sm font-bold text-white break-all font-mono">' + c.esc(value) + '</p>' +
       '</div>' +
       '<button type="button" id="' + copyId + '" data-copy-value="' + c.esc(value) + '" ' +
@@ -144,7 +144,7 @@
   }
 
   window.MatchRoom.registerPhase('lobby_setup', {
-    label: function () { return 'Lobby Setup'; },
+    label: function () { return 'Room details'; },
     narrative: function () { return 'The host shares the room details. Join, then start the match.'; },
 
     render: function (c) {
@@ -179,10 +179,10 @@
       var kickoffIso = String(c.asObject(c.state.room.match).scheduled_time || '');
       var startLiveBlocked = disabled || beforeKickoff;
 
-      // Detect if credentials have been published (any non-empty credential key)
+      // The map comes from the veto, so it alone does not mean the host shared anything.
       var hasCredentials = schema.some(function (f) {
         var k = String(c.asObject(f).key || '').trim();
-        return k && String(creds[k] || '').trim().length > 0;
+        return k && k !== 'map' && String(creds[k] || '').trim().length > 0;
       });
 
       if (canEdit) {
@@ -194,29 +194,18 @@
         var publishedBadge = hasCredentials
           ? '<div class="flex items-center gap-2 mb-5 px-3 py-2 rounded-xl bg-emerald-500/12 border border-emerald-400/25">' +
             '<span class="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.6)]"></span>' +
-            '<span class="text-[11px] font-black text-emerald-300 uppercase tracking-wider">Shared with your opponent</span>' +
+            '<span class="text-xs font-semibold text-emerald-300">Shared with your opponent</span>' +
             '</div>'
           : '';
 
-        // Policy-aware section header
-        var policyBadge = credPolicy === 'organizer'
-          ? '<span class="text-[9px] px-2 py-0.5 rounded-full bg-blue-500/15 border border-blue-400/25 text-blue-300 font-black uppercase tracking-widest ml-2">Organizer shares room</span>'
-          : credPolicy === 'staff'
-          ? '<span class="text-[9px] px-2 py-0.5 rounded-full bg-purple-500/15 border border-purple-400/25 text-purple-300 font-black uppercase tracking-widest ml-2">Staff share room</span>'
-          : '';
         var policyNote = credPolicy === 'organizer'
-          ? 'Organizer-managed room — you are entering the room details for both players.'
+          ? 'You enter the room details for both sides.'
           : credPolicy === 'staff'
-          ? 'Staff-managed room — players see the room details once shared here.'
-          : 'You are Host (Side 1). Share room details so both players can join the same match instance.';
+          ? 'Both sides see the room details once you share them here.'
+          : 'Create the room in the game, then share its details here. Your opponent sees them at once.';
 
         return '<section class="room-stage room-lobby-stage" data-lobby-state="setup">' +
-          '<div class="flex items-center gap-2 mb-1">' +
-          '<p class="text-[10px] font-black uppercase tracking-widest text-gray-500">Lobby Setup</p>' +
-          policyBadge +
-          '</div>' +
-          '<h3 class="text-xl md:text-2xl font-black text-white">Share the room details</h3>' +
-          '<p class="text-xs text-gray-400 mt-1 mb-4">' + c.esc(policyNote) + '</p>' +
+          '<header class="mb-4"><h3>Share the room details</h3><p>' + c.esc(policyNote) + '</p></header>' +
           publishedBadge +
           '<form id="credentials-form" class="mt-2 grid grid-cols-1 md:grid-cols-2 gap-3">' + fieldsHtml +
           '<div class="room-lobby-actions md:col-span-2 flex flex-wrap items-center justify-end gap-2 pt-1">' +
@@ -246,7 +235,7 @@
           '<div>' +
           '<div class="flex items-center gap-2 mb-1">' +
           '<span class="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.6)]"></span>' +
-          '<p class="text-[10px] font-black uppercase tracking-widest text-emerald-400">Room Ready</p>' +
+          '<p class="text-xs font-semibold text-emerald-400">Room ready</p>' +
           '</div>' +
           '<h3 class="text-xl md:text-2xl font-black text-white">Join the game lobby</h3>' +
           '<p class="text-xs text-gray-400 mt-1">' + publisherLabel + ' published the room. Join the lobby, then return to submit your result.</p>' +
@@ -264,14 +253,13 @@
                           : credPolicy === 'staff'     ? 'Staff'
                           : hostName + ' (Host)';
       return '<section class="room-stage room-lobby-stage" data-lobby-state="waiting">' +
-        '<p class="text-[10px] font-black uppercase tracking-widest text-gray-500 mb-4">Lobby Setup</p>' +
         '<div class="flex flex-col items-center justify-center text-center py-6 md:py-10">' +
         '<div class="relative w-16 h-16 mb-5">' +
         '<div class="absolute inset-0 rounded-full border-2 border-white/8"></div>' +
         '<div class="absolute inset-0 rounded-full border-2 border-t-ac/70 border-r-transparent border-b-transparent border-l-transparent animate-spin" style="animation-duration:1.4s"></div>' +
         '<div class="absolute inset-0 flex items-center justify-center">' +
         '<i data-lucide="wifi" class="w-5 h-5 text-ac/70"></i></div></div>' +
-        '<h3 class="text-xl font-black text-white">Waiting for Room Details</h3>' +
+        '<h3 class="text-xl font-black text-white">Waiting for the room details</h3>' +
         '<p class="text-xs text-gray-400 mt-2 max-w-xs">' + c.esc(waitingPublisher) + ' is setting up the lobby. Details will appear here automatically.</p>' +
         '</div></section>';
     },

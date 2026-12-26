@@ -78,3 +78,55 @@
 #match-room-shell .room-stat-input { width: 100%; height: 36px; border: 1px solid rgba(255,255,255,.12); border-radius: 8px; background: rgba(0,0,0,.3);
   color: #fff; font: inherit; font-size: 15px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
 #match-room-shell .room-stat-input:focus-visible { outline: 2px solid var(--olc-accent, #cfa75a); outline-offset: 1px; }
+
+/* Setup of a match with maps: coin toss, veto, series score, and the MOBA winner choice */
+#match-room-shell .room-stage header h3 { margin: 0; color: var(--olc-ink); font-size: 1.25rem; font-weight: 700; }
+#match-room-shell .room-stage header p { margin: 4px 0 0; font-size: 14px; }
+#match-room-shell .room-wait { margin: 18px 0 0; color: var(--olc-muted); font-size: 14px; text-align: center; }
+#match-room-shell .room-toss { text-align: center; }
+#match-room-shell .room-toss__sides { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 14px; margin: 24px 0; overflow-wrap: anywhere; }
+#match-room-shell .room-toss .room-primary-action { min-height: 46px; padding: 0 28px; }
+#match-room-shell .room-coin { display: grid; place-items: center; width: 76px; height: 76px; border: 1px solid var(--olc-accent); border-radius: 50%; background: var(--olc-accent-soft); color: var(--olc-accent-text);
+  box-shadow: inset 0 0 0 5px var(--olc-raised), inset 0 0 0 6px var(--olc-accent-soft); }
+#match-room-shell .room-coin svg { width: 30px; height: 30px; }
+#match-room-shell .room-coin.is-flipping { animation: room-coin 1s cubic-bezier(.3, 0, .2, 1); }
+@keyframes room-coin { 50% { transform: translateY(-26px) rotateY(900deg); } 100% { transform: rotateY(1800deg); } }
+#match-room-shell .room-turn { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin: 16px 0; padding: 12px 14px; border: 1px solid var(--olc-rule); border-radius: 14px; background: var(--olc-high); }
+#match-room-shell .room-turn[data-mine] { border-color: var(--olc-accent); background: var(--olc-accent-soft); }
+#match-room-shell .room-turn strong { display: block; color: var(--olc-ink); font-size: 16px; overflow-wrap: anywhere; }
+#match-room-shell .room-turn small { color: var(--olc-muted); font-size: 13px; }
+#match-room-shell .room-turn__time { flex: none; min-width: 46px; font-size: 26px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+#match-room-shell .room-turn__time.is-urgent { color: var(--olc-danger); }
+#match-room-shell .room-maps { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+#match-room-shell .room-map { position: relative; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; gap: 2px; width: 100%; min-height: 84px; padding: 12px; overflow: hidden;
+  border: 1px solid var(--olc-rule-strong); border-radius: 14px; background: var(--olc-high); color: var(--olc-ink); text-align: left; transition: border-color .15s, background .15s; }
+#match-room-shell .room-map img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .35; }
+#match-room-shell .room-map > :is(strong, small) { position: relative; max-width: 100%; overflow-wrap: anywhere; }
+#match-room-shell .room-map strong { font-size: 15px; }
+#match-room-shell .room-map small { color: var(--olc-muted); font-size: 12.5px; }
+#match-room-shell .room-map[data-action]:hover { border-color: var(--olc-accent); background: var(--olc-higher); }
+#match-room-shell .room-map[data-action] small { color: var(--olc-accent-text); }
+#match-room-shell .room-map:disabled { cursor: default; }
+#match-room-shell .room-map[data-state="ban"] { border-style: dashed; background: none; }
+#match-room-shell .room-map[data-state="ban"] strong { color: var(--olc-muted); text-decoration: line-through; }
+#match-room-shell .room-map[data-state="pick"] { border-color: var(--olc-accent); background: var(--olc-accent-soft); }
+#match-room-shell .room-series { margin-bottom: 12px; padding: 14px; border: 1px solid var(--olc-rule); border-radius: 20px; background: var(--olc-raised); }
+#match-room-shell .room-series header { display: grid; grid-template-columns: 1fr auto 1fr; align-items: baseline; gap: 10px; color: var(--olc-muted); font-size: 13px; }
+#match-room-shell .room-series header strong { color: var(--olc-ink); font-size: 24px; font-variant-numeric: tabular-nums; }
+#match-room-shell .room-series header span:last-child { text-align: right; }
+#match-room-shell .room-series ol { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(104px, 1fr); gap: 8px; margin: 12px 0 0; padding: 0; overflow-x: auto; list-style: none; }
+#match-room-shell .room-series li { padding: 9px 11px; border: 1px solid var(--olc-rule); border-radius: 12px; }
+#match-room-shell .room-series li[aria-current] { border-color: var(--olc-accent); }
+#match-room-shell .room-series li small { display: block; color: var(--olc-muted); font-size: 12px; }
+#match-room-shell .room-series li strong { color: var(--olc-muted); font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+#match-room-shell .room-series li:is([data-played], [aria-current]) strong { color: var(--olc-ink); }
+#match-room-shell .room-winner { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; border: 0; }
+#match-room-shell .room-winner legend { margin-bottom: 8px; color: var(--olc-ink-2); font-size: 14px; }
+#match-room-shell .room-winner input { position: absolute; opacity: 0; pointer-events: none; }
+#match-room-shell .room-winner span { display: grid; place-items: center; min-height: 58px; padding: 8px; border: 1px solid var(--olc-rule-strong); border-radius: 14px; font-weight: 600; text-align: center; overflow-wrap: anywhere; cursor: pointer; }
+#match-room-shell .room-winner input:checked + span { border-color: var(--olc-accent); background: var(--olc-accent-soft); }
+#match-room-shell .room-winner input:focus-visible + span { outline: 2px solid var(--olc-accent); outline-offset: 2px; }
+
+/* Readable text everywhere in the room: sentence case, nothing under 12px */
+#match-room-shell .uppercase { text-transform: none; letter-spacing: normal; }
+#match-room-shell :is(.text-\[8px\], .text-\[9px\], .text-\[10px\], .text-\[11px\]) { font-size: 12px; }

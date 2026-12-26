@@ -21,22 +21,6 @@
     padding-bottom: 0 !important;
   }
 
-  :root {
-    --ac: #00f0ff;
-    --ar: 0;
-    --ag: 240;
-    --ab: 255;
-    --bg-img: none;
-  }
-
-  #match-room-shell[data-game="efootball"] {
-    --ac: #dcb866;
-    --ar: 220;
-    --ag: 184;
-    --ab: 102;
-    --bg-img: none;
-  }
-
   .hidden-state {
     display: none !important;
   }
@@ -108,7 +92,6 @@
     position: absolute;
     inset: 0;
     z-index: 1;
-    background-image: var(--bg-img);
     background-size: cover;
     background-position: center;
     opacity: 0.15;
@@ -337,7 +320,7 @@
     padding: 6px 14px; margin: 4px 0;
   }
   .chat-system-line { flex: 1; height: 1px; background: rgba(255,255,255,0.06); }
-  .chat-system-text { font-size: 9px; color: rgba(255,255,255,0.25); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; white-space: nowrap; }
+  .chat-system-text { font-size: 12px; color: var(--olc-muted); text-align: center; }
 
   /* Typing dots */
   .chat-typing-dots { display: inline-flex; gap: 3px; vertical-align: middle; }
@@ -489,32 +472,6 @@
   .lobby-input:focus {
     border-color: var(--ac);
     box-shadow: 0 0 14px rgba(var(--ar), var(--ag), var(--ab), 0.24);
-  }
-
-  .map-card {
-    position: relative;
-    border-radius: 0.85rem;
-    border: 1px solid rgba(255, 255, 255, 0.15);
-    background: rgba(5, 5, 8, 0.75);
-    padding: 0.85rem;
-    cursor: pointer;
-    transition: transform 0.2s ease, border-color 0.2s ease;
-  }
-
-  .map-card:hover {
-    transform: translateY(-2px);
-    border-color: rgba(var(--ar), var(--ag), var(--ab), 0.6);
-  }
-
-  .map-card.banned {
-    opacity: 0.45;
-    cursor: not-allowed;
-    border-color: rgba(255, 42, 85, 0.55);
-  }
-
-  .map-card.picked {
-    border-color: rgba(var(--ar), var(--ag), var(--ab), 0.9);
-    box-shadow: 0 0 18px rgba(var(--ar), var(--ag), var(--ab), 0.35);
   }
 
   .score-input {
@@ -782,7 +739,7 @@
 
           <div id="room-command-bar" class="room-fixture-status">
             <div class="room-phase-title" id="nav-flow-badge"><span>Match stage</span></div>
-            <div class="room-fixture-clock"><span id="nav-kickoff-badge"><span></span></span><span id="nav-format-badge"><span></span></span></div>
+            <div class="room-fixture-clock"><span id="nav-kickoff-badge"><span></span></span></div>
             <ol id="phase-tracker" aria-label="Match stages"></ol>
           </div>
           </section>

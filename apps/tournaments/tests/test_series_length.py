@@ -6,6 +6,7 @@ from django.utils import timezone
 
 from apps.games.models import Game, GameTournamentConfig
 from apps.tournaments.api.toc.brackets_service import TOCBracketsService
+from apps.tournaments.api.toc.matches_service import TOCMatchesService
 from apps.tournaments.api.toc.settings_service import TOCSettingsService
 from apps.tournaments.models import Match, Registration, Tournament
 from apps.tournaments.models.game_config import GameMatchConfig
@@ -49,3 +50,40 @@ def test_sign_up_closed_early_stays_closed(event):
     TournamentLifecycleService.auto_advance(event)
     event.refresh_from_db()
     assert event.status == Tournament.REGISTRATION_CLOSED and event.registration_end <= timezone.now()
+
+
+def test_a_moba_game_is_won_by_the_named_side_not_by_kills():
+    clean = TOCMatchesService._clean_games
+    rows, wins = clean(Match(best_of=3), [{'p1': 12, 'p2': 20, 'winner': 1}, {'p1': None, 'p2': None, 'winner': 1}])
+    assert wins == [2, 0] and [(row['p1'], row['p2'], row['winner_slot']) for row in rows] == [(12, 20, 1), (1, 0, 1)]
+    assert clean(Match(best_of=1), [{'winner': 2}])[1] == [0, 1]
+    with pytest.raises(ValueError):
+        clean(Match(best_of=1), [{'p1': 2, 'p2': 1}])  # a single game of any other kind keeps its real score
+
+
+def test_a_best_of_three_veto_runs_to_the_end_and_the_toss_winner_starts():
+    from apps.tournaments.services import map_veto
+
+    steps = map_veto.starting_with(map_veto.default_sequence(3, 7), 2)
+    assert [step['side'] for step in steps[:2]] == [2, 1]
+    pool = list('ABCDEFG')
+    workflow = {'phase': 'phase1', 'phase_order': ['phase1', 'lobby_setup'],
+                'veto': {'sequence': steps, 'step': 0, 'pool': pool, 'bans': [], 'picks': []}}
+    for index, step in enumerate(steps):
+        assert not map_veto.settle(workflow, 3) and workflow['phase'] == 'phase1'
+        workflow['veto']['bans' if step['action'] == 'ban' else 'picks'].append(pool[index])
+        workflow['veto']['step'] += 1
+    assert map_veto.settle(workflow, 3)
+    assert workflow['phase'] == 'lobby_setup' and workflow['veto']['picks'] == ['C', 'D', 'G']
+    assert workflow['credentials']['map'] == 'C'
+    assert not map_veto.fits(steps, 1, 7) and map_veto.fits(steps, 3, 7)
+    assert [step['action'] for step in map_veto.default_sequence(1, 5)] == ['ban'] * 4
+
+
+@pytest.mark.django_db
+def test_reports_belong_to_the_game_being_played():
+    from apps.tournaments.views.match_room import _open_game
+
+    assert _open_game(Match(best_of=1)) == {}
+    assert _open_game(Match(best_of=3, state=Match.LIVE, game_scores=[{'game': 1}])) == {'game_number': 2}
+    assert _open_game(Match(best_of=3, state=Match.COMPLETED, game_scores=[{}, {}])) == {}
