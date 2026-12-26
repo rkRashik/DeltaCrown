@@ -1,0 +1,78 @@
+"""Game IDs a tournament depends on: real ID lengths, games without rules, and editing."""
+import json
+
+import pytest
+from django.contrib.auth import get_user_model
+
+from apps.games.models import Game, GamePlayerIdentityConfig
+from apps.user_profile.models import GameProfile
+
+pytestmark = pytest.mark.django_db
+CREATE, UPDATE = '/profile/api/game-passports/create/', '/profile/api/game-passports/update/'
+
+
+def _game(slug, **rule):
+    game = Game.objects.create(
+        name=slug, display_name=slug, slug=slug, short_code=slug[:4].upper(), category='FPS', game_type='TEAM_VS_TEAM',
+        is_active=True, is_passport_supported=True)
+    if rule:
+        GamePlayerIdentityConfig.objects.create(
+            game=game, field_name='codm_uid', display_name='UID', is_required=True, is_immutable=True, **rule)
+    return game
+
+
+@pytest.fixture
+def player(client):
+    user = get_user_model().objects.create_user('gid', 'gid@example.com')
+    client.force_login(user)
+    client.user = user
+    return client
+
+
+def _post(client, url, body):
+    return client.post(url, json.dumps(body), content_type='application/json')
+
+
+def test_long_codm_uid_is_accepted_and_a_short_one_is_not(player):
+    game = _game('gidcodm', min_length=10, max_length=20, validation_regex=r'^\d{10,20}$')
+    assert _post(player, CREATE, {'game_id': game.id, 'metadata': {'codm_uid': '12345'}}).status_code == 400
+    done = _post(player, CREATE, {'game_id': game.id, 'metadata': {'codm_uid': '6742939807861145601'}})
+    assert done.status_code in (200, 201), done.content
+
+
+def test_game_without_id_rules_saves_and_can_be_edited_without_a_region(player):
+    game = _game('gidplain')
+    done = _post(player, CREATE, {'game_id': game.id, 'metadata': {'ign': 'First'}})
+    assert done.status_code in (200, 201), done.content
+    passport = GameProfile.objects.get(user=player.user, game=game)
+    done = _post(player, UPDATE, {'id': passport.id, 'metadata': {'ign': 'Second'}})
+    assert done.status_code == 200, done.content
+    passport.refresh_from_db()
+    assert (passport.ign, passport.in_game_name, passport.identity_key) == ('Second', 'Second', 'second')
+
+
+def test_renaming_to_a_name_someone_else_uses_is_refused_with_a_message(player):
+    game = _game('gidplain')
+    other = get_user_model().objects.create_user('gid2', 'gid2@example.com')
+    GameProfile.objects.create(user=other, game=game, ign='Taken', in_game_name='Taken', identity_key='taken')
+    _post(player, CREATE, {'game_id': game.id, 'metadata': {'ign': 'Mine'}})
+    passport = GameProfile.objects.get(user=player.user, game=game)
+    done = _post(player, UPDATE, {'id': passport.id, 'metadata': {'ign': 'Taken'}})
+    assert done.status_code == 409, done.content
+    passport.refresh_from_db()
+    assert passport.ign == 'Mine'
+
+
+def test_efootball_shows_the_username_and_never_the_konami_id(player):
+    game = _game('gidefoot')
+    GamePlayerIdentityConfig.objects.create(
+        game=game, field_name='user_id', display_name='Owner ID', is_required=True, is_immutable=True)
+    values = {'user_id': 'ABCD-123-456-789', 'konami_id': 'private-login', 'username': 'Rashik FC'}
+    done = _post(player, CREATE, {'game_id': game.id, 'metadata': values})
+    assert done.status_code in (200, 201), done.content
+    passport = GameProfile.objects.get(user=player.user, game=game)
+    assert (passport.ign, passport.in_game_name) == ('Rashik FC', 'Rashik FC')
+    done = _post(player, UPDATE, {'id': passport.id, 'metadata': {'username': 'Rashik United'}})
+    assert done.status_code == 200, done.content
+    passport.refresh_from_db()
+    assert passport.in_game_name == 'Rashik United' and passport.identity_key == 'abcd-123-456-789'

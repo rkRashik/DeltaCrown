@@ -11,6 +11,12 @@ import logging
 logger = logging.getLogger(__name__)
 
 
+def counts_for_rankings(match) -> bool:
+    """Only a real match between two teams moves team rankings: solo events store user ids, and scrims are practice."""
+    return (match.tournament.participation_type != match.tournament.SOLO
+            and not (match.lobby_info or {}).get("no_reward"))
+
+
 def handle_match_completed_for_rankings(event):
     """
     Update vNext CP rankings when a match completes.
@@ -28,15 +34,16 @@ def handle_match_completed_for_rankings(event):
         return
 
     try:
-        match = Match.objects.only(
-            "id", "winner_id", "loser_id", "tournament_id", "state"
-        ).get(id=match_id)
+        match = Match.objects.select_related("tournament").get(id=match_id)
     except Match.DoesNotExist:
         logger.error("Match %s not found for ranking update", match_id)
         return
 
     if not match.winner_id or not match.loser_id:
         logger.debug("Match %s has no winner/loser yet, skipping", match_id)
+        return
+
+    if not counts_for_rankings(match):
         return
 
     result = MatchResultIntegrator.process_match_result(

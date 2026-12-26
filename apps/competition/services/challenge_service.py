@@ -424,7 +424,7 @@ class ChallengeService:
         """
         challenge = (
             Challenge.objects
-            .select_for_update()
+            .select_for_update(of=("self",))
             .select_related('challenger_team', 'challenged_team', 'game')
             .get(pk=challenge_id)
         )
@@ -696,7 +696,7 @@ class ChallengeService:
         """Resolve a disputed Showdown with an admin-selected result, then settle."""
         challenge = (
             Challenge.objects
-            .select_for_update()
+            .select_for_update(of=("self",))
             .select_related('challenger_team', 'challenged_team', 'game')
             .get(pk=challenge_id)
         )
@@ -794,7 +794,7 @@ class ChallengeService:
         """Respawn a missing synthetic match room if the Showdown is accepted."""
         challenge = (
             Challenge.objects
-            .select_for_update()
+            .select_for_update(of=("self",))
             .select_related('challenger_team', 'challenged_team', 'game')
             .get(pk=challenge_id)
         )
@@ -1133,7 +1133,7 @@ class ChallengeService:
                 organizer=organizer,
                 game=challenge.game,
                 format='SINGLE_ELIM',
-                participation_type='TEAM',
+                participation_type='team',
                 max_participants=2,
                 min_participants=2,
                 registration_start=now,
@@ -1213,7 +1213,7 @@ class ChallengeService:
                 organizer=organizer,
                 game=bounty.game,
                 format='SINGLE_ELIM',
-                participation_type='TEAM',
+                participation_type='team',
                 max_participants=2,
                 min_participants=2,
                 registration_start=now,

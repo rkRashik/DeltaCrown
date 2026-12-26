@@ -12,6 +12,7 @@ from django.shortcuts import render, redirect
 from django.utils import timezone
 from django.apps import apps
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
 from .cache_safe import safe_cache_get, safe_cache_set
 from .services import compute_stats, get_spotlight, get_timeline
 from django.apps import apps as django_apps
@@ -566,7 +567,7 @@ def community_api_create_post(request):
             try:
                 tourn = Tournament.objects.get(pk=int(tournament_id))
                 # Allow if user is organizer or staff
-                is_org = tourn.created_by_id == request.user.pk if hasattr(tourn, 'created_by_id') else False
+                is_org = tourn.organizer_id == request.user.pk
                 if is_org or request.user.is_staff:
                     tournament_obj = tourn
             except Exception:
@@ -603,33 +604,36 @@ def community_api_create_post(request):
                 raw_lft = _json.loads(raw_lft)
             lft_data = {k: v for k, v in raw_lft.items() if v}
 
-        post = CommunityPost.objects.create(
-            author=profile,
-            team=team_obj,
-            tournament=tournament_obj,
-            post_type=post_type,
-            title=title,
-            content=content,
-            game=(data.get('game') or '').strip(),
-            visibility=data.get('visibility', 'public'),
-            poll_data=poll_data,
-            lft_data=lft_data,
-        )
-
-        files = request.FILES.getlist('media_files')
-        for f in files:
-            CommunityPostMedia.objects.create(
-                post=post, file=f,
-                media_type='image' if f.content_type.startswith('image/') else 'video',
+        with transaction.atomic():  # no post without its pictures
+            post = CommunityPost.objects.create(
+                author=profile,
+                team=team_obj,
+                tournament=tournament_obj,
+                post_type=post_type,
+                title=title,
+                content=content,
+                game=(data.get('game') or '').strip(),
+                visibility=data.get('visibility', 'public'),
+                poll_data=poll_data,
+                lft_data=lft_data,
             )
+
+            files = request.FILES.getlist('media_files')
+            for f in files:
+                CommunityPostMedia.objects.create(
+                    post=post, file=f,
+                    media_type='image' if f.content_type.startswith('image/') else 'video',
+                )
 
         return JsonResponse({
             'success': True,
             'post': _serialize_post(post, request.user),
         })
-    except Exception as e:
-        import traceback
-        return JsonResponse({'error': str(e), 'detail': traceback.format_exc()}, status=500)
+    except ValidationError as exc:
+        return JsonResponse({'error': ' '.join(exc.messages)}, status=400)
+    except Exception:
+        logging.getLogger(__name__).exception('Community post failed: user=%s', request.user.pk)
+        return JsonResponse({'error': 'The post could not be saved. Try again.'}, status=500)
 
 
 def community_api_like(request, post_id):

@@ -2808,8 +2808,7 @@ def community_create_post(request, slug):
     )
     # post_save signal will fire Discord sync if announcement type
 
-    # Cross-post to CommunityPost so the announcement also appears in the
-    # main community feed with the team badge attached.
+    # Also in the site-wide Community feed, but never for a team that is not public.
     try:
         from apps.siteui.models import CommunityPost
         from apps.user_profile.models import UserProfile
@@ -2817,16 +2816,17 @@ def community_create_post(request, slug):
             user=request.user,
             defaults={'display_name': request.user.get_full_name() or request.user.username},
         )
-        CommunityPost.objects.create(
-            author=profile,
-            team=team,
-            post_type='text',
-            title='',
-            content=content,
-            game=str(team.game_id) if getattr(team, 'game_id', None) else '',
-            visibility='public',
-            is_approved=True,
-        )
+        if team.visibility == 'PUBLIC':
+            CommunityPost.objects.create(
+                author=profile,
+                team=team,
+                post_type='text',
+                title='',
+                content=content,
+                game=str(team.game_id) if getattr(team, 'game_id', None) else '',
+                visibility='public',
+                is_approved=True,
+            )
     except Exception:
         pass  # Cross-post failure must not break the primary announcement
 

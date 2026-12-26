@@ -12,7 +12,7 @@ from django.http import JsonResponse
 from django.views.decorators.http import require_http_methods
 from django.utils import timezone
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.db import IntegrityError
+from django.db import IntegrityError, transaction
 from django.conf import settings
 import json
 import logging
@@ -92,12 +92,10 @@ def derive_identity_key(game, metadata, schema_fields=None):
             identity_key = value.lower().replace(' ', '_')
             return identity_key, config.field_name
     
-    # Priority 4: Fallback to IGN if schema has it
-    ign_config = schema_fields.filter(field_name='ign').first()
-    if ign_config:
-        ign = metadata.get('ign', '').strip()
-        if ign:
-            return ign.lower().replace(' ', '_'), 'ign'
+    # Priority 4: the in-game name. A game with no ID rules asks for nothing else.
+    ign = metadata.get('ign', '').strip()
+    if ign:
+        return ign.lower().replace(' ', '_'), 'ign'
     
     # No identity found - determine which field to request
     if required_immutable.exists():
@@ -758,22 +756,35 @@ def update_game_passport_api(request):
                 )
         
         # Derive database columns from metadata
+        old_metadata = passport.metadata or {}
         ign = derive_ign_from_metadata(metadata)
         discriminator = derive_discriminator_from_metadata(metadata)
-        region = metadata.get('region', '').strip() or None
-        rank = metadata.get('rank', '').strip() or None
+        region = (metadata.get('region') or '').strip()
+        rank = (metadata.get('rank') or '').strip()
         
         # Update passport
-        if ign:
-            passport.ign = ign
+        if ign and (metadata.get('ign') or metadata.get('username') or ign != derive_ign_from_metadata(old_metadata)):
+            passport.ign = passport.in_game_name = ign
         if discriminator:
             passport.discriminator = discriminator
+        if metadata.get('platform'):
+            passport.platform = metadata['platform']
+        try:
+            identity_key = derive_identity_key(passport.game, metadata)[0]
+            if not old_metadata or identity_key != derive_identity_key(passport.game, old_metadata)[0]:
+                passport.identity_key = identity_key
+        except DjangoValidationError:
+            pass  # An older entry without its ID keeps the key it has.
         
         passport.region = region
         passport.rank_name = rank or ""
         passport.is_pinned = pinned
         passport.metadata = metadata
-        passport.save()
+        try:
+            with transaction.atomic():
+                passport.save()
+        except IntegrityError:
+            return error_response('DUPLICATE_GAME_IDENTITY', 'This ID or name is already linked to another account.', status=409)
 
         # P7-B: Re-verify on IGN/discriminator change for Valorant passports.
         try:

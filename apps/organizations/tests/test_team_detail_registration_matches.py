@@ -4,6 +4,7 @@ from django.core.cache import cache
 from django.test import TestCase
 from django.utils import timezone
 
+from apps.organizations.event_handlers import counts_for_rankings
 from apps.organizations.services.team_detail_context import get_team_detail_context
 from apps.organizations.tests.factories import GameFactory, TeamFactory, UserFactory
 from apps.tournaments.models import Match, Registration, Tournament
@@ -93,6 +94,19 @@ class TeamDetailRegistrationMatchTests(TestCase):
         self.assertEqual(match["opponent_name"], self.opponent.name)
         self.assertEqual(match["result"], "win")
         self.assertEqual(match["score"], "2-1")
+
+    def test_only_team_matches_move_team_rankings(self):
+        def played(tournament, number, **extra):
+            return Match.objects.create(tournament=tournament, round_number=1, match_number=number, state=Match.COMPLETED,
+                                        participant1_id=self.team.id, participant2_id=self.opponent.id,
+                                        participant1_score=2, participant2_score=1,
+                                        winner_id=self.team.id, loser_id=self.opponent.id, **extra)
+        solo = self._make_tournament()
+        Tournament.objects.filter(pk=solo.pk).update(participation_type=Tournament.SOLO)
+        solo.refresh_from_db()
+        self.assertFalse(counts_for_rankings(played(solo, 1)))
+        self.assertFalse(counts_for_rankings(played(self.tournament, 1, lobby_info={"kind": "training_scrim", "no_reward": True})))
+        self.assertTrue(counts_for_rankings(played(self.tournament, 2)))
 
     def test_direct_team_id_matches_still_appear(self):
         Match.objects.create(
