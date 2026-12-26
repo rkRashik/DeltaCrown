@@ -130,3 +130,21 @@
 /* Readable text everywhere in the room: sentence case, nothing under 12px */
 #match-room-shell .uppercase { text-transform: none; letter-spacing: normal; }
 #match-room-shell :is(.text-\[8px\], .text-\[9px\], .text-\[10px\], .text-\[11px\]) { font-size: 12px; }
+
+/* Waiting for the other side to arrive */
+#match-room-shell .room-wait { color: #fff; width: min(100%, 360px); display: grid; justify-items: center; gap: 8px; text-align: center; }
+#match-room-shell .room-wait__ring { position: relative; width: 72px; height: 72px; margin-bottom: 12px; border-radius: 50%; display: grid; place-items: center; color: #e7c06f; background: rgb(231 192 111 / .12); }
+#match-room-shell .room-wait__ring::after { content: ""; position: absolute; inset: -6px; border-radius: 50%; border: 2px solid rgb(231 192 111 / .18); border-top-color: #e7c06f; animation: room-wait 1.4s linear infinite; }
+#match-room-shell .room-wait__ring svg { width: 28px; height: 28px; }
+#match-room-shell .room-wait h2 { margin: 0; color: inherit; font-size: 24px; font-weight: 750; letter-spacing: -.02em; }
+#match-room-shell .room-wait p { margin: 0; font-size: 15px; color: #b4b4bc; }
+#match-room-shell .room-wait ul { width: 100%; margin: 16px 0 0; padding: 0; list-style: none; border-radius: 16px; background: #18181b; overflow: hidden; }
+#match-room-shell .room-wait li { min-height: 48px; padding: 0 16px; display: flex; align-items: center; gap: 12px; font-size: 15px; font-weight: 600; }
+#match-room-shell .room-wait li + li { border-top: 1px solid rgb(255 255 255 / .08); }
+#match-room-shell .room-wait li span:last-child:not(:first-child) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#match-room-shell .room-wait__time { margin-top: 12px; }
+#match-room-shell .room-wait__time b { display: block; font-size: 17px; font-variant-numeric: tabular-nums; }
+#match-room-shell .room-wait__time small { font-size: 13px; color: #b4b4bc; }
+#match-room-shell .room-wait__back { min-height: 44px; margin-top: 12px; padding: 0 20px; display: inline-flex; align-items: center; border-radius: 999px; background: #222226; color: #fff; font-size: 14px; font-weight: 600; }
+@keyframes room-wait { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { #match-room-shell .room-wait__ring::after { animation: none; } }

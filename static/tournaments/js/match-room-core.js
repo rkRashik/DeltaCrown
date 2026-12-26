@@ -1209,9 +1209,9 @@
     if (elements.waitingOpponentDot) elements.waitingOpponentDot.className = 'w-2.5 h-2.5 rounded-full ' + (oppOnline ? 'bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.65)]' : 'bg-gray-600');
     if (elements.waitingOpponentName) elements.waitingOpponentName.textContent = String(opponent.name || 'Opponent');
     if (elements.waitingCopy) {
-      if (bothOnline) elements.waitingCopy.textContent = 'Both players connected. Lobby unlocked.';
-      else if (!meOnline) elements.waitingCopy.textContent = 'Establishing your connection...';
-      else elements.waitingCopy.textContent = 'Waiting for opponent to enter the lobby.';
+      if (bothOnline) elements.waitingCopy.textContent = 'You are both here. Opening the room.';
+      else if (!meOnline) elements.waitingCopy.textContent = 'Connecting you to the room…';
+      else elements.waitingCopy.textContent = 'The room opens as soon as you are both here.';
     }
     if (bothOnline) { elements.waitingOverlay.classList.add('overlay-hidden'); stopPresenceDiscovery(); }
     else { elements.waitingOverlay.classList.remove('overlay-hidden'); if (side) startPresenceDiscovery(); }
@@ -1315,7 +1315,7 @@
     if (scheduledMs > 0 && scheduledMs > now) {
       _showStatusState(els, 'prematch');
       if (els.preTime) els.preTime.textContent = formatLocalTime(match.scheduled_time) || '—';
-      if (els.preRel)  els.preRel.textContent  = 'Lobby unlocks ' + _formatRelative(scheduledMs - now);
+      if (els.preRel)  els.preRel.textContent  = 'Starts ' + _formatRelative(scheduledMs - now);
       return;
     }
 

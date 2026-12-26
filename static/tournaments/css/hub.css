@@ -2496,9 +2496,8 @@ body.hub-mobile-nav-open, body.hub-outcome-open { overflow: hidden !important; }
 .hx-row:hover { background: rgb(246 241 231 / .025); }
 .hx-row:active { background: rgb(246 241 231 / .05); }
 .hx-row:focus-visible { outline: 2px solid var(--hx-gold); outline-offset: -2px; border-radius: 12px; }
-.hx-row.is-mine { background: color-mix(in srgb, var(--olc-accent) 8%, transparent); }
-/* In "My matches" every row is yours, so nothing needs marking. */
-#hub-tab-matches .hx-row.is-mine { background: none; }
+/* Your rows are marked only in a list that also has other people's. */
+:is(#schedule-match-list, #hub-overview-my-fixtures):has(.hx-row:not(.is-mine)) .hx-row.is-mine { background: color-mix(in srgb, var(--olc-accent) 8%, transparent); }
 
 .hx-mside { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; text-align: center; }
 .hx-mside__crest { position: relative; width: 64px; height: 64px; border-radius: 20px; overflow: hidden; display: grid; place-items: center; font-size: 16px; font-weight: 800; color: var(--olc-ink); flex: none; }
