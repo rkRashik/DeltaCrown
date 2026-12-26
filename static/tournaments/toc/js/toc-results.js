@@ -14,7 +14,7 @@
   let data = null;
 
   // Money and items, which the organizer sends themselves.
-  const HAND = { waiting: ['Winner has not said where to send it', ''], ready: ['Ready to send', 'is-warn'], asked_again: ['Asked for new details', ''], sent: ['Sent', 'is-good'] };
+  const HAND = { waiting: ['Waiting for their details', ''], ready: ['Ready to send', 'is-warn'], asked_again: ['Asked for new details', ''], sent: ['Sent', 'is-good'] };
   const badge = (text, tone = '') => `<span class="tc-badge ${tone}">${text}</span>`;
   const button = (text, action, args, tone = '') => `<button type="button" class="tc-btn is-sm ${tone}" data-click="TOC.results.${action}" data-click-args='${JSON.stringify(args)}'>${text}</button>`;
   const prizeOf = (row) => amount(row.prize, data.config.currency);
@@ -50,7 +50,7 @@
         : !state.completed ? 'Ready. You can send them when the event is over.'
           : !state.placements_published ? 'Ready. Publish the results, then send them.' : `Ready for ${winners} ${winners === 1 ? 'winner' : 'winners'}.`;
     box.innerHTML = `<div class="tc-fund__main"><span class="tc-row__icon is-gold"><i data-lucide="coins" aria-hidden="true"></i></span>
-        <div><h2>Prize coins</h2><p><strong>${fund.left.toLocaleString()}</strong> ${need ? `of ${coins(need)} are in this event` : 'coins are in this event'}</p></div></div>
+        <div><h2>Prize coins</h2><p><strong>${fund.left.toLocaleString()}</strong> in this event${need ? `, ${need.toLocaleString()} needed for the prizes` : ''}</p></div></div>
       ${need ? `<div class="tc-bar" role="img" aria-label="${Math.min(100, Math.floor(fund.left / need * 100))}% covered"><i style="width:${Math.min(100, fund.left / need * 100)}%"></i></div>` : ''}
       <div class="tc-fund__foot"><p class="tc-hint">${message}</p><span class="tc-row__actions">
         ${extra ? button('Take back what is left', 'takeBack', [], 'is-quiet') : ''}${button('Add coins', 'openFund', [], missing ? 'tc-btn-primary' : '')}
@@ -61,6 +61,7 @@
     const { operations: ops, capabilities: may, config } = data;
     const state = ops.status;
     const rows = ops.placements;
+    const pool = data.public_preview;
     const prizes = [...rows, ...ops.special_awards].map((row) => row.delivery).filter(Boolean);
     const done = prizes.filter((d) => d.coins_state !== 'waiting' && ['', 'sent'].includes(d.hand_state)).length;
     const ready = prizes.filter((d) => d.hand_state === 'ready').length;
@@ -68,7 +69,7 @@
     const missing = ops.special_awards.filter((award) => award.awaiting_recipient).length;
 
     $('results-stats').innerHTML = [
-      ['Prize money', amount({ fiat: data.public_preview.fiat_pool, coins: data.public_preview.coin_pool }, config.currency) || 'None', withPrize ? `for ${withPrize} ${withPrize === 1 ? 'place' : 'places'}` : 'set it in Prizes'],
+      ['Prize money', amount({ fiat: pool.fiat_pool, coins: pool.fiat_pool ? 0 : pool.coin_pool }, config.currency) || 'None', withPrize ? `${pool.fiat_pool && pool.coin_pool ? `and ${pool.coin_pool.toLocaleString()} coins, ` : ''}for ${withPrize} ${withPrize === 1 ? 'place' : 'places'}` : 'set it in Prizes'],
       ['Prizes given', prizes.length ? `${done} of ${prizes.length}` : 0, state.completed ? 'coins, money and items' : 'after the event ends', prizes.length && done === prizes.length ? 'is-good' : ''],
       ['Ready for you to send', ready, ready ? 'winners gave their details' : 'nothing is waiting', ready ? 'is-warn' : ''],
       ['Awards without a winner', missing, `${ops.special_awards.length} ${ops.special_awards.length === 1 ? 'award' : 'awards'} in total`, missing && state.completed ? 'is-warn' : ''],
@@ -89,14 +90,13 @@
       const name = row.placement_unresolved ? 'Not decided' : row.team_name || row.result_label;
       const choose = may.can_publish_placements && (row.placement_unresolved || ([3, 4].includes(row.rank) && row.source !== 'table'));
       return `<div class="tc-row"><span class="tc-rank ${row.rank === 1 ? 'is-first' : ''}">${row.rank}</span>${TOC.face(name, row.image_url)}
-        <span class="tc-row__main is-text"><strong>${esc(name)}</strong><small>${esc([row.title, prizeOf(row)].filter(Boolean).join(', '))}</small></span>
-        <span class="tc-row__badges">${progress(row.delivery)}${row.certificate ? badge('Certificate') : ''}</span>
+        <span class="tc-row__main is-text"><strong>${esc(name)}</strong><small>${esc([row.title, prizeOf(row)].filter(Boolean).join(', '))}</small>${progress(row.delivery)}${row.certificate ? badge('Certificate') : ''}</span>
         <span class="tc-row__actions">${handOver(row.delivery, 'places', i)}${choose ? button(row.placement_unresolved ? 'Choose' : 'Change', 'choosePlace', [row.rank]) : ''}</span></div>`;
     }).join('') || TOC.empty('flag', 'No results yet', 'The first places appear here when the last round is played.');
 
     $('results-awards').innerHTML = ops.special_awards.map((award, i) => `<div class="tc-row"><span class="tc-row__icon"><i data-lucide="${esc(award.icon)}" aria-hidden="true"></i></span>
-      <span class="tc-row__main is-text"><strong>${esc(award.title)}</strong><small>${esc(award.awaiting_recipient ? (award.suggested ? `${award.suggested.name} leads with ${award.suggested.why}` : 'No winner yet') : award.recipient_name)}${prizeOf({ prize: award }) || award.reward_text ? `<br>${esc([prizeOf({ prize: award }), award.reward_text].filter(Boolean).join(' and '))}` : ''}</small>${progress(award.delivery)}</span>
-      <span class="tc-row__actions">${handOver(award.delivery, 'awards', i)}${!may.can_edit_prizes ? '' : `${award.suggested ? button(`Give it to ${esc(award.suggested.name)}`, 'takeSuggestion', [i], 'tc-btn-primary') : ''}${award.delivery?.coins_state === 'sent' || award.delivery?.hand_state === 'sent' ? '' : button(award.awaiting_recipient ? 'Choose' : 'Change', 'chooseAward', [i])}`}</span></div>`).join('') || TOC.empty('award', 'No special awards', 'Add awards such as MVP or top scorer in Prizes.');
+      <span class="tc-row__main is-text"><strong>${esc(award.title)}</strong><small>${esc(award.awaiting_recipient ? (award.suggested ? `${award.suggested.name} leads with ${award.suggested.why}` : 'No winner yet') : award.recipient_name)}${prizeOf({ prize: award }) || award.reward_text ? `<br>${esc([prizeOf({ prize: award }), award.reward_text].filter(Boolean).join(' and '))}` : ''}</small>${progress(award.delivery)}${award.suggested && may.can_edit_prizes ? `<br>${button(`Give it to ${esc(award.suggested.name)}`, 'takeSuggestion', [i], 'tc-btn-primary')}` : ''}</span>
+      <span class="tc-row__actions">${handOver(award.delivery, 'awards', i)}${!may.can_edit_prizes ? '' : award.delivery?.coins_state === 'sent' || award.delivery?.hand_state === 'sent' ? '' : button(award.awaiting_recipient ? 'Choose' : 'Change', 'chooseAward', [i])}</span></div>`).join('') || TOC.empty('award', 'No special awards', 'Add awards such as MVP or top scorer in Prizes.');
     TOC.icons();
   }
 

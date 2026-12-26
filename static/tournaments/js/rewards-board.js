@@ -98,7 +98,7 @@
     var lines = [];
     if (prize.coins_state === 'sent') lines.push('The coins are in your wallet.');
     if (prize.coins_state === 'waiting') lines.push('The organizer sends the coins to your wallet. You don’t have to do anything.');
-    if (prize.hand_state === 'waiting') lines.push(prize.can_fill_in ? 'Tell the organizer where to send it.' : WHO);
+    if (prize.hand_state === 'waiting') lines.push(prize.can_fill_in ? 'Tell the organizer where to send ' + (Number(prize.fiat) > 0 ? 'the money.' : 'it.') : WHO);
     if (prize.hand_state === 'ready') lines.push('The organizer has your details' + (prize.send_to ? ' (' + prize.send_to + ')' : '') + ' and will send it.');
     if (prize.hand_state === 'asked_again') lines.push('The organizer needs new details: ' + prize.reason);
     if (prize.hand_state === 'sent') {

@@ -389,4 +389,5 @@ button.tc-row { width: 100%; text-align: left; }
 .tc-fund__main p { color: var(--ws-muted); font-variant-numeric: tabular-nums; }
 .tc-fund__main strong { color: var(--ws-ink); font-size: 17px; }
 .tc-fund__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
-.tc-row__main > .tc-badge { margin: 6px 6px 0 0; }
+.tc-row__main > .tc-badge { margin: 6px 4px 0 0; }
+.tc-row__main > .tc-btn { margin-top: 8px; }
