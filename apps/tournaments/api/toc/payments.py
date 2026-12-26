@@ -226,27 +226,6 @@ class PrizePoolView(TOCBaseView):
         return Response(result)
 
 
-# ── S4-B9: Distribute Prizes ─────────────────────────────────────
-
-
-class PrizeDistributeView(TOCBaseView):
-    """POST /api/toc/<slug>/prize-pool/distribute/"""
-
-    def post(self, request, slug):
-        try:
-            result = TOCPaymentsService.distribute_prizes(
-                self.tournament,
-                distributed_by=request.user,
-            )
-            bump_toc_scopes(self.tournament.id, 'payments', 'overview', 'analytics')
-            return Response(result)
-        except ValidationError as e:
-            return Response(
-                {"error": str(e.message if hasattr(e, "message") else e)},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-
 # ── S4-B10: Bounty CRUD ──────────────────────────────────────────
 
 

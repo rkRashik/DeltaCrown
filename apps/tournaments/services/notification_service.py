@@ -104,6 +104,16 @@ class TournamentNotificationService:
         return list(ids)
 
     @staticmethod
+    def match_players(match, *participant_ids) -> List:
+        """Users behind these sides of a match, both sides by default. A side is a user in solo events and a team in team events."""
+        ids = participant_ids or [pid for pid in (match.participant1_id, match.participant2_id) if pid]
+        if match.tournament.participation_type != Tournament.SOLO:
+            ids = TournamentNotificationService.player_ids(Registration.objects.filter(
+                tournament_id=match.tournament_id, team_id__in=ids, is_deleted=False,
+            ).exclude(status__in=[Registration.REJECTED, Registration.CANCELLED]))
+        return list(User.objects.filter(id__in=ids, is_active=True))
+
+    @staticmethod
     def _resolve_recipients(registration: Registration) -> List:
         """Return User objects to notify for a fan-out notification.
 

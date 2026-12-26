@@ -12,6 +12,7 @@ import logging
 from datetime import timedelta
 from django.db.models import Q, Count, Case, When, BooleanField, Value
 from django.utils import timezone
+from rest_framework.exceptions import ValidationError
 
 from apps.tournaments.services.participant_identity import ParticipantIdentityService, _registration_name
 from apps.tournaments.models.tournament import Tournament
@@ -395,41 +396,19 @@ class TOCCheckinService:
 
     @staticmethod
     def blast_reminder(tournament: Tournament) -> dict:
-        """Send a check-in reminder to all participants who haven't checked in yet."""
-        from apps.tournaments.models.registration import Registration
+        """Remind every player who has not checked in yet, in team events the whole line-up."""
+        from apps.tournaments.api.toc.announcements_service import TOCAnnouncementsService
+        from apps.tournaments.services.discord_webhook import DiscordWebhookService
 
-        pending_regs = Registration.objects.filter(
-            tournament=tournament,
-            checked_in=False,
-            status__in=["confirmed", "auto_approved", "pending"],
-        ).select_related("user", "user__profile")
-
-        count = pending_regs.count()
-        if count == 0:
-            return {"sent": 0, "message": "Everyone has already checked in!"}
-
-        # Build recipient IDs
-        user_ids = list(pending_regs.values_list("user_id", flat=True).distinct())
-
-        # Fire via notifications service
-        try:
-            from apps.tournaments.api.toc.notifications_service import TOCNotificationsService
-            TOCNotificationsService.fire_auto_event(tournament, "checkin_reminder")
-        except Exception:
-            pass
-
-        # Discord blast
-        try:
-            from apps.tournaments.services.discord_webhook import DiscordWebhookService
-            DiscordWebhookService.send_event(tournament, "checkin_reminder", {
-                "tournament_name": tournament.name,
-                "pending_count": count,
-            })
-        except Exception:
-            pass
-
-        logger.info(f"Blast reminder sent to {count} pending check-in participants in {tournament.slug}")
-        return {"sent": count, "user_ids": user_ids, "message": f"Reminder sent to {count} participants"}
+        if not (tournament.config or {}).get("checkin", {}).get("open"):
+            raise ValidationError({"error": "Open check-in first."})
+        sent = TOCAnnouncementsService.notify(
+            tournament, "not_checked_in", "Please check in", "Check-in is open. Check in now to keep your place.",
+            url=f"/tournaments/{tournament.slug}/hub/",
+        )
+        if sent:
+            DiscordWebhookService.send_event_async(tournament, "checkin_reminder", {"pending_count": sent})
+        return {"sent": sent}
 
     @staticmethod
     def get_checkin_stats(tournament: Tournament) -> dict:

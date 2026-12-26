@@ -117,7 +117,6 @@ REVIEWED_URL_TAGS = {
     # Hub rebuild: the desktop sidebar's event card (poster + name) links back to the public tournament page.
     "templates/tournaments/hub/_sidebar.html": [
         "{% url 'tournaments:detail' slug=tournament.slug %}",
-        "{% url 'tournaments:leaderboard' slug=tournament.slug %}",
     ],
     # OL-16: the shared Hub rewards board only reads the authenticated endpoint.
     "templates/tournaments/hub/_tab_prizes.html": [
@@ -184,7 +183,16 @@ REVIEWED_URL_TAGS = {
     "templates/tournaments/hub/hub.html": [
         "{% url 'tournaments:detail' slug=tournament.slug %}",
         "{% url 'tournaments:tournament_hub' tournament.slug %}",
-        "{% url 'tournaments:leaderboard' slug=tournament.slug %}",
+    ],
+    # Match room waiting screen: added a way back to the Hub.
+    "templates/tournaments/match_room/room.html": [
+        "{% url 'tournaments:tournament_hub' slug=tournament.slug %}",
+        "{% url 'tournaments:tournament_hub' slug=tournament.slug %}",
+    ],
+    # Results page rebuilt in the event page style.
+    "templates/tournaments/public/live/results.html": [
+        "{% url 'tournaments:detail' tournament.slug %}",
+        "{% url 'tournaments:match_detail' tournament.slug m.id %}",
     ],
 }
 
@@ -329,6 +337,7 @@ def run(*, collect_static=False):
         "apps/tournaments/migrations/0074_clip_youtube_video_id.py",  # nullable public YouTube video ID
         "apps/tournaments/migrations/0075_clip_trim_window.py",  # nullable playback start/end seconds, file untouched
         "apps/tournaments/migrations/0076_media_editor_role.py",  # data only: adds the "Media editor" staff role if missing
+        "apps/tournaments/migrations/0077_prize_money_and_awards.py",  # prize money and item columns; money-only prizes move out of the coins column
         "apps/tournaments/migrations/0072_clip_is_published.py",  # Public match clips: additive ClipSubmission.is_published flag, default False
         "apps/games/migrations/0015_efootball_casual_identity_defaults.py",  # OL-15: data only, eFootball identity field defaults
         "apps/user_profile/migrations/0049_userprofile_google_avatar_url.py",  # CL-08: optional Google avatar URL

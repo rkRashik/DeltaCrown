@@ -32,6 +32,7 @@ from django.db.models.signals import post_save, pre_save
 from django.dispatch import receiver
 from django.conf import settings
 
+from apps.common.background import run_task
 from apps.common.signals import make_status_tracker
 from apps.tournaments.models import PaymentVerification, Match, Tournament, FormResponse
 from apps.notifications.services import notify
@@ -267,32 +268,9 @@ def handle_match_state_change(sender, instance, created, **kwargs):
             f"old_state={old_state}, new_state={new_state}"
         )
 
-        # Resolve actual user recipients from participant IDs.
-        # For solo tournaments participant IDs are user IDs directly.
-        # For team tournaments we look up the registered user for each team.
         try:
-            from django.contrib.auth import get_user_model
-            from apps.tournaments.models import Registration as _Reg
-
-            User = get_user_model()
-            p_ids = [
-                pid for pid in [instance.participant1_id, instance.participant2_id]
-                if pid is not None
-            ]
-
-            if tournament.participation_type == Tournament.SOLO:
-                # Participant IDs == user IDs
-                recipients = list(User.objects.filter(id__in=p_ids, is_active=True))
-            else:
-                # Team tournament: resolve via confirmed/active registrations
-                user_ids = list(
-                    _Reg.objects.filter(
-                        tournament=tournament,
-                        team_id__in=p_ids,
-                        is_deleted=False,
-                    ).values_list('user_id', flat=True)
-                )
-                recipients = list(User.objects.filter(id__in=user_ids, is_active=True))
+            from apps.tournaments.services.notification_service import TournamentNotificationService
+            recipients = TournamentNotificationService.match_players(instance)
         except Exception as _exc:
             logger.warning(f"Could not resolve match recipients: {_exc}")
             recipients = []
@@ -523,7 +501,7 @@ def handle_tournament_status_change(sender, instance, created, **kwargs):
         )
         try:
             from apps.organizations.tasks.discord_sync import send_tournament_announcement_to_discord
-            send_tournament_announcement_to_discord.delay(instance.pk)
+            run_task(send_tournament_announcement_to_discord, instance.pk)
             logger.info(f"Queued Discord announcement for tournament {instance.pk}")
         except Exception as e:
             logger.error(f"Failed to queue Discord tournament announcement: {e}")

@@ -152,6 +152,19 @@ class DiscordWebhookService:
     # ── Event handlers ────────────────────────────────────────────
 
     @classmethod
+    def is_public(cls, event: str) -> bool:
+        """Events that may be posted even when only some people were notified. A message to chosen people is private."""
+        return event != 'announcement' and event in cls._EVENT_HANDLERS
+
+    @classmethod
+    def _event_embed(cls, tournament, event: str, ctx: dict) -> dict:
+        base_url = ctx.get('base_url', settings.SITE_URL).rstrip('/')
+        tournament_url = f"{base_url}/tournaments/{tournament.slug}/"
+        handler = cls._EVENT_HANDLERS.get(event) or cls._announcement
+        ctx = {'subject': event.replace('_', ' ').capitalize(), **ctx}
+        return handler(cls, tournament, tournament_url, f"{tournament_url}hub/", ctx)
+
+    @classmethod
     def send_event(cls, tournament, event: str, context: dict = None) -> bool:
         """
         Send a Discord webhook for a tournament event (synchronous).
@@ -164,24 +177,7 @@ class DiscordWebhookService:
         if not webhook_url:
             return False
 
-        ctx = context or {}
-        base_url = ctx.get('base_url', settings.SITE_URL).rstrip('/')
-        tournament_url = f"{base_url}/tournaments/{tournament.slug}/"
-        hub_url = f"{base_url}/tournaments/{tournament.slug}/hub/"
-
-        handler = cls._EVENT_HANDLERS.get(event)
-        if handler:
-            embed = handler(cls, tournament, tournament_url, hub_url, ctx)
-        else:
-            # Generic event fallback
-            embed = cls.build_embed(
-                title=f"📢 {event.replace('_', ' ').title()}",
-                description=f"**{tournament.name}** — {event.replace('_', ' ')}",
-                color=cls._game_color(tournament),
-                url=tournament_url,
-            )
-
-        result = cls._post_embed_raw(webhook_url, embed)
+        result = cls._post_embed_raw(webhook_url, cls._event_embed(tournament, event, context or {}))
 
         # Log delivery receipt
         try:
@@ -212,28 +208,14 @@ class DiscordWebhookService:
         if not webhook_url:
             return
 
-        ctx = context or {}
-        base_url = ctx.get('base_url', settings.SITE_URL).rstrip('/')
-        tournament_url = f"{base_url}/tournaments/{tournament.slug}/"
-        hub_url = f"{base_url}/tournaments/{tournament.slug}/hub/"
-
-        handler = cls._EVENT_HANDLERS.get(event)
-        if handler:
-            embed = handler(cls, tournament, tournament_url, hub_url, ctx)
-        else:
-            embed = cls.build_embed(
-                title=f"📢 {event.replace('_', ' ').title()}",
-                description=f"**{tournament.name}** — {event.replace('_', ' ')}",
-                color=cls._game_color(tournament),
-                url=tournament_url,
-            )
-
         try:
+            from apps.common.background import run_task
             from apps.tournaments.tasks.discord_tasks import dispatch_discord_webhook
-            dispatch_discord_webhook.delay(
+            run_task(
+                dispatch_discord_webhook,
                 tournament_id=tournament.id,
                 webhook_url=webhook_url,
-                embed=embed,
+                embed=cls._event_embed(tournament, event, context or {}),
                 event=event,
             )
         except Exception as exc:

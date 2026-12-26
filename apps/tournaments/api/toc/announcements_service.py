@@ -12,6 +12,7 @@ from rest_framework.exceptions import ValidationError
 from apps.tournaments.models import Tournament, TournamentAnnouncement, TournamentStaffAssignment
 from apps.tournaments.realtime.broadcast import broadcast_event
 from apps.tournaments.services import message_ideas
+from apps.tournaments.services.discord_webhook import DiscordWebhookService
 
 logger = logging.getLogger("toc.announcements")
 
@@ -56,6 +57,7 @@ class TOCAnnouncementsService:
             is_pinned=data.get("is_pinned", False),
             is_important=data.get("is_important", False),
         )
+        DiscordWebhookService.send_event_async(tournament, "announcement", {"subject": ann.title, "body": ann.message})
         TOCAnnouncementsService._emit_hub_refresh(
             tournament=tournament,
             action="created",

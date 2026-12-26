@@ -279,15 +279,18 @@ class ResultVerificationService:
 
         # Update user-profile tournament projections only after canonical finalization succeeds.
         try:
+            from apps.tournaments.models import Match
+            from apps.tournaments.services.notification_service import TournamentNotificationService
             from apps.user_profile.integrations.tournaments import on_match_finalized
 
+            match = Match.objects.select_related('tournament').get(pk=submission.match_id)
             on_match_finalized(
                 match_id=submission.match_id,
                 tournament_id=getattr(match_dto, 'tournament_id', 0),
                 winner_id=winner_team_id,
                 loser_id=loser_team_id,
-                winner_user_ids=[winner_team_id],
-                loser_user_ids=[loser_team_id],
+                winner_user_ids=[user.id for user in TournamentNotificationService.match_players(match, winner_team_id)],
+                loser_user_ids=[user.id for user in TournamentNotificationService.match_players(match, loser_team_id)],
             )
         except Exception as exc:  # pragma: no cover - projection hook must not break finalization
             logger.warning(

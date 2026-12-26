@@ -53,7 +53,6 @@ ACTIVITY_TEXT = {
     "payment-refund": "Refunded a payment",
     "entry-fee": "Charged an entry fee",
     "distribute-prize": "Paid a prize",
-    "prize-distribute": "Paid the prizes",
     "prizes-config-save": "Saved the prizes",
     "prizes-publish": "Published the final placings",
     "prizes-placement-assign": "Set a final placing",

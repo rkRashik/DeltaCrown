@@ -92,7 +92,6 @@ urlpatterns = [
 
     # ── Prize Pool (S4-B8/B9) ──
     path('<slug:slug>/prize-pool/', payments.PrizePoolView.as_view(), name='prize-pool'),
-    path('<slug:slug>/prize-pool/distribute/', payments.PrizeDistributeView.as_view(), name='prize-distribute'),
 
     # ── Modern Prize Tab (config + placement publish) ──
     path('<slug:slug>/prizes/', prizes.PrizeConfigView.as_view(), name='prizes-config'),
