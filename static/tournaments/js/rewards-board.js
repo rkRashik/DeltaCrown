@@ -93,34 +93,91 @@
       '<ul role="list">' + awards.join('') + '</ul></section>';
   }
 
+  var WHO = 'Your team’s owner, manager or captain arranges this.';
+  function prizeText(prize) {
+    var lines = [];
+    if (prize.coins_state === 'sent') lines.push('The coins are in your wallet.');
+    if (prize.coins_state === 'waiting') lines.push('The organizer sends the coins to your wallet. You don’t have to do anything.');
+    if (prize.hand_state === 'waiting') lines.push(prize.can_fill_in ? 'Tell the organizer where to send it.' : WHO);
+    if (prize.hand_state === 'ready') lines.push('The organizer has your details' + (prize.send_to ? ' (' + prize.send_to + ')' : '') + ' and will send it.');
+    if (prize.hand_state === 'asked_again') lines.push('The organizer needs new details: ' + prize.reason);
+    if (prize.hand_state === 'sent') {
+      lines.push((prize.received_at ? 'You confirmed that it arrived.' : 'The organizer sent it.') + (prize.reference ? ' Reference: ' + prize.reference : ''));
+    }
+    return lines.map(function (line) { return '<p>' + escape(line) + '</p>'; }).join('');
+  }
+
   function viewerMarkup(data, coinLabel) {
-    if (!data.viewer) return '';
-    var result = data.placements_published ? data.your_result : null;
     var prizes = data.your_prizes || [];
     var certificate = data.certificate && data.certificate.download_url;
-    var lock = data.claim_actions_locked && data.claim_lock_reason;
+    if (!data.viewer || !(prizes.length || certificate)) return '';
     var rows = prizes.map(function (prize) {
-      var placement = prize.placement_display || 'Prize';
-      var canClaim = prize.claimable && !data.claim_actions_locked;
-      var status = canClaim ? 'Ready to claim' : (prize.payout && prize.payout.label);
-      return '<li class="ol-rewards-row"><div><h3>' + escape(placement) + '</h3>' +
-        (status ? '<p>' + escape(status) + '</p>' : '') + '</div>' +
-        (canClaim ? '<button type="button" class="ol-rewards-button" data-rewards-claim="' + escape(prize.id) +
-          '" data-amount="' + escape(number.format(prize.amount)) + '" data-placement="' + escape(placement) +
-          '" aria-label="Claim prize for ' + escape(placement) + '">Claim prize</button>' : '') + '</li>';
+      var label = { waiting: 'Get my prize', ready: 'Change details', asked_again: 'Correct details' }[prize.hand_state];
+      var button = prize.can_fill_in ? '<button type="button" class="ol-rewards-button' + (prize.hand_state === 'ready' ? ' is-quiet' : '') + '" data-prize-open="' + prize.id + '">' + label + '</button>'
+        : prize.can_confirm ? '<button type="button" class="ol-rewards-button" data-prize-received="' + prize.id + '">I got it</button>' : '';
+      return '<li class="ol-prize"><div class="ol-prize-what"><h3>' + escape(prize.title) + '</h3>' +
+        amountMarkup(prize.fiat, prize.coins, prize.currency, coinLabel) + (prize.item ? '<strong>' + escape(prize.item) + '</strong>' : '') + '</div>' +
+        '<div class="ol-prize-state">' + prizeText(prize) + button + '</div></li>';
     });
-    var resultMarkup = result
-      ? '<p>Final placement <strong>' + escape(result.rank_label) + '</strong></p>' +
-        (result.prize && (result.prize.fiat || result.prize.coins)
-          ? '<p>Configured for this placement</p>' + amountMarkup(result.prize.fiat, result.prize.coins, data.currency, coinLabel) : '')
-      : '';
-    return '<section class="ol-rewards-section"><h2>Your rewards</h2>' + resultMarkup +
-      (rows.length ? '<ul role="list">' + rows.join('') + '</ul>'
-        : '<p>' + (data.placements_published ? 'No prize claims are recorded for your entry.'
-          : 'Your earned prizes will appear here when they become available.') + '</p>') +
-      (lock ? '<p class="ol-rewards-note">' + escape(lock) + '</p>' : '') +
-      (certificate ? '<div class="ol-rewards-actions"><a class="ol-rewards-button" href="' +
-        escape(certificate) + '">Download certificate</a></div>' : '') + '</section>';
+    return '<section class="ol-rewards-section"><h2 tabindex="-1">' + (prizes.length ? 'You won' : 'Your certificate') + '</h2>' +
+      (rows.length ? '<ul role="list" class="ol-prizes">' + rows.join('') + '</ul>' : '') +
+      (certificate ? '<div class="ol-rewards-actions"><a class="ol-rewards-button is-quiet" href="' + escape(certificate) + '">Download certificate</a></div>' : '') + '</section>';
+  }
+
+  var METHODS = [['bkash', 'bKash'], ['nagad', 'Nagad'], ['rocket', 'Rocket'], ['bank', 'Bank'], ['other', 'Something else']];
+  function field(name, label, value, extra) {
+    return '<label class="ol-prize-field"><span>' + label + '</span><input name="' + name + '" value="' + escape(value) + '" ' + (extra || '') + '></label>';
+  }
+
+  /** Only asks what this prize needs: an account for money, an address for an item. */
+  function openPrizeForm(root, data, prize, send) {
+    var saved = data.saved_numbers || {};
+    var old = prize.details || {};
+    var courier = old.courier || {};
+    var method = old.method || ['bkash', 'nagad', 'rocket', 'bank'].filter(function (key) { return saved[key]; })[0] || 'bkash';
+    var dialog = document.createElement('dialog');
+    dialog.className = 'ol-prize-dialog';
+    dialog.setAttribute('aria-labelledby', 'ol-prize-title');
+    dialog.innerHTML = '<form><h2 id="ol-prize-title">Where should it go?</h2><p>' + escape(prize.title) + ': ' +
+      escape([Number(prize.fiat) > 0 ? prize.currency + ' ' + number.format(prize.fiat) : '', prize.item].filter(Boolean).join(' and ')) + '. Only the organizer’s payment staff see this.</p>' +
+      (Number(prize.fiat) > 0 ? '<fieldset><legend>Get the money with</legend><div class="ol-prize-methods">' + METHODS.map(function (item) {
+        return '<label><input type="radio" name="method" value="' + item[0] + '"' + (item[0] === method ? ' checked' : '') + '><span>' + item[1] + '</span></label>';
+      }).join('') + '</div></fieldset><div data-method-fields></div>' : '') +
+      (prize.item ? '<fieldset><legend>Delivery</legend>' + field('full_name', 'Name', courier.full_name, 'autocomplete="name" maxlength="120"') +
+        field('phone', 'Phone', courier.phone, 'type="tel" autocomplete="tel" maxlength="40"') +
+        field('address', 'Address', courier.address, 'autocomplete="street-address" maxlength="500"') + field('district', 'District', courier.district, 'maxlength="120"') +
+        '<p>For a code or a digital prize, leave the address empty and say below where to send it.</p></fieldset>' +
+        (Number(prize.fiat) > 0 ? '' : field('note', 'Note for the organizer', old.note, 'maxlength="500"')) : '') +
+      '<p class="ol-prize-error" role="alert"></p><div class="ol-prize-foot"><button type="button" class="ol-rewards-button is-quiet" data-cancel>Cancel</button><button class="ol-rewards-button">Send details</button></div></form>';
+    root.appendChild(dialog);
+    var form = dialog.querySelector('form');
+    var fields = dialog.querySelector('[data-method-fields]');
+    function drawMethod() {
+      if (!fields) return;
+      var key = form.elements.method.value;
+      var same = key === old.method;
+      var label = METHODS.filter(function (item) { return item[0] === key; })[0][1];
+      fields.innerHTML = key === 'other' ? field('note', 'How can the organizer send you the money?', same ? old.note : '', 'maxlength="500" required')
+        : field('number', key === 'bank' ? 'Account number' : label + ' number', same ? old.payout_number : saved[key], 'inputmode="numeric" autocomplete="off" maxlength="80" required') +
+          (key === 'bank' ? field('name', 'Account name', same ? old.account_name : saved.bank_name, 'maxlength="120" required') + field('note', 'Bank and branch', same ? old.note : saved.bank_note, 'maxlength="500" required') : '');
+    }
+    drawMethod();
+    form.addEventListener('change', function (event) { if (event.target.name === 'method') drawMethod(); });
+    dialog.addEventListener('click', function (event) { if (event.target === dialog || event.target.closest('[data-cancel]')) dialog.close(); });
+    dialog.addEventListener('close', function () { dialog.remove(); });
+    form.addEventListener('submit', function (event) {
+      event.preventDefault();
+      var values = Object.fromEntries(new FormData(form));
+      var button = form.querySelector('.ol-prize-foot button:last-child');
+      button.disabled = true;
+      send({ prize_id: prize.id, method: values.method, number: values.number, name: values.name, note: values.note,
+        courier: { full_name: values.full_name, phone: values.phone, address: values.address, district: values.district } })
+        .then(function () { dialog.close(); }, function (error) {
+          button.disabled = false;
+          form.querySelector('.ol-prize-error').textContent = error.message;
+        });
+    });
+    dialog.showModal();
   }
 
   function getRewards(url) {
@@ -150,24 +207,42 @@
     var content = root.querySelector('[data-rewards-content]');
     var coinLabel = root.dataset.coinsLabel || 'OwnLobby Coins';
     var pending = false;
+    var current = null;
+
+    function draw(data) {
+      current = data;
+      content.innerHTML = (root.hasAttribute('data-rewards-viewer') ? viewerMarkup(data, coinLabel) : '') + poolMarkup(data, coinLabel, root.dataset.cupArt) +
+        placementsMarkup(data, coinLabel) + awardsMarkup(data, coinLabel, root.dataset.awardMarks);
+    }
+
+    function send(body) {
+      var token = document.querySelector('meta[name="csrf-token"]');
+      return fetch(url, { method: 'POST', credentials: 'same-origin', body: JSON.stringify(body),
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRFToken': token ? token.content : '' } })
+        .catch(function () { throw new Error('No connection. Try again.'); })
+        .then(function (response) {
+          return response.json().catch(function () { return {}; }).then(function (data) {
+            if (!response.ok) throw new Error(data.error || 'That did not work. Try again.');
+            requests.set(url, Promise.resolve(data));
+            draw(data);
+            document.dispatchEvent(new CustomEvent('hub:prize-claim-updated'));
+          });
+        });
+    }
 
     function load(options) {
       if (pending) return;
       var retry = options && options.retry;
-      var refresh = options && options.refresh;
       pending = true;
-      if (refresh) requests.delete(url);
       loading.hidden = false;
       error.hidden = true;
       root.setAttribute('aria-busy', 'true');
       getRewards(url).then(function (data) {
-        content.innerHTML = poolMarkup(data, coinLabel, root.dataset.cupArt) + placementsMarkup(data, coinLabel) +
-          awardsMarkup(data, coinLabel, root.dataset.awardMarks) + (root.hasAttribute('data-rewards-viewer') ? viewerMarkup(data, coinLabel) : '');
-        if (retry || refresh) content.querySelector('h2').focus({ preventScroll: true });
+        draw(data);
+        if (retry) content.querySelector('h2').focus({ preventScroll: true });
       }).catch(function () {
-        if (refresh) content.textContent = '';
         error.hidden = false;
-        if (retry || refresh) error.querySelector('button').focus();
+        if (retry) error.querySelector('button').focus();
       }).then(function () {
         pending = false;
         loading.hidden = true;
@@ -177,17 +252,17 @@
 
     root.addEventListener('click', function (event) {
       if (event.target.closest('[data-rewards-retry]')) load({ retry: true });
-      var claim = event.target.closest('[data-rewards-claim]');
-      if (claim && window.HubEngine) {
-        window.HubEngine.openPrizeModal(claim.dataset.rewardsClaim, claim.dataset.amount, claim.dataset.placement);
+      var open = event.target.closest('[data-prize-open]');
+      if (open) openPrizeForm(root, current, current.your_prizes.filter(function (prize) { return prize.id === Number(open.dataset.prizeOpen); })[0], send);
+      var got = event.target.closest('[data-prize-received]');
+      if (got) {
+        got.disabled = true;
+        send({ prize_id: Number(got.dataset.prizeReceived), action: 'received' }).catch(function (error) {
+          got.disabled = false;
+          got.insertAdjacentHTML('beforebegin', '<p role="alert">' + escape(error.message) + '</p>');
+        });
       }
     });
-    if (root.hasAttribute('data-rewards-viewer')) {
-      document.addEventListener('hub:prize-claim-updated', function () {
-        requests.delete(url);
-        if (content.hasChildNodes()) load({ refresh: true });
-      });
-    }
     if (observer) observer.observe(root);
     else load();
     return load;

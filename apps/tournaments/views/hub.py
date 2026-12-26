@@ -40,7 +40,6 @@ from apps.tournaments.models import (
     CheckIn,
     TournamentAnnouncement,
     TournamentSponsor,
-    PrizeClaim,
     HubSupportTicket,
     RescheduleRequest,
 )
@@ -49,7 +48,6 @@ from apps.notifications.models import Notification
 from apps.tournaments.models.bracket import Bracket, BracketNode
 from apps.tournaments.models.group import Group, GroupStanding
 from apps.tournaments.models.match import Match
-from apps.tournaments.models.prize import PrizeTransaction
 from apps.tournaments.services.lobby_service import LobbyService
 from apps.tournaments.views.detail import participant_checkin
 from apps.tournaments.services.rich_text import render_rich_text
@@ -2521,9 +2519,9 @@ def _build_hub_context(request, tournament, registration, query_suffix='', is_st
                 registration=registration,
             )
             hub_has_claimable_prize = any(
-                bool(item.get('claimable'))
+                item['can_fill_in'] and item['hand_state'] != 'ready'
                 for item in (hub_rewards_preview.get('your_prizes') or [])
-            ) or bool((hub_rewards_preview.get('your_result') or {}).get('claimable'))
+            )
         except Exception:
             hub_has_claimable_prize = False
 
@@ -4308,8 +4306,8 @@ class HubResourcesAPIView(LoginRequiredMixin, View):
 @method_decorator(csrf_protect, name='dispatch')
 class HubPrizeClaimAPIView(LoginRequiredMixin, View):
     """
-    GET:  Returns the user's prize transactions + claim status for this tournament.
-    POST: Creates a PrizeClaim for an unclaimed PrizeTransaction.
+    GET:  The prizes of this event, and the player's own with how far each one is.
+    POST: Where to send the player's money or item, or action=received once it arrived.
     """
 
     def get(self, request, slug):
@@ -4327,158 +4325,36 @@ class HubPrizeClaimAPIView(LoginRequiredMixin, View):
             user=request.user,
             registration=registration,
         )
-        payload['claim_actions_locked'] = _critical_actions_locked(
-            request.user,
-            tournament,
-            registration,
-        )
-        if payload['claim_actions_locked']:
-            payload['claim_lock_reason'] = _critical_lock_reason(registration, tournament)
-
         return _json_response(payload, cache_control='no-store')
 
-        # ── Prize Pool Info ────────────────────────────
-        # ── User's prize transactions ─────────────────
-        # ── Tournament prizes overview (all placements) ──
     def post(self, request, slug):
         tournament = get_object_or_404(Tournament, slug=slug)
         registration = _get_user_registration(request.user, tournament)
         if not registration and not _is_tournament_staff_or_organizer(request.user, tournament):
             return JsonResponse({'error': 'not_registered'}, status=403)
 
-        lock_resp = _forbidden_if_critical_locked(request, tournament, registration)
-        if lock_resp:
-            return lock_resp
+        from apps.tournaments.services import prize_delivery
+        from apps.tournaments.services.rewards_read_model import TournamentRewardsReadModel
 
         try:
             body = json.loads(request.body)
-            transaction_id = body.get('transaction_id')
-            payout_method = str(body.get('payout_method') or 'bkash').strip().lower()
-            payout_destination = str(body.get('payout_destination') or '').strip()
-            claim_details = body.get('claim_details') if isinstance(body.get('claim_details'), dict) else {}
-        except (json.JSONDecodeError, AttributeError):
-            return JsonResponse({'error': 'Invalid JSON'}, status=400)
-
-        if not transaction_id:
-            return JsonResponse({'error': 'transaction_id is required'}, status=400)
-
-        from apps.tournaments.services.rewards_read_model import TournamentRewardsReadModel
-
-        # Completed tournaments may not have historic PrizeTransaction rows.
-        # The read model creates the missing manual-payout intents
-        # idempotently before we validate the submitted transaction id.
-        TournamentRewardsReadModel.hub_payload(
-            tournament,
-            user=request.user,
-            registration=registration,
-        )
-
-        # Validate payout method
-        valid_methods = [c[0] for c in PrizeClaim.PAYOUT_METHOD_CHOICES]
-        if payout_method not in valid_methods:
-            return JsonResponse({
-                'error': f'Invalid payout method. Must be one of: {", ".join(valid_methods)}'
-            }, status=400)
-
-        def _clean(value, limit=240):
-            return str(value or '').strip()[:limit]
-
-        payout_number = _clean(
-            claim_details.get('payout_number') or body.get('payout_number'),
-            80,
-        )
-        account_name = _clean(
-            claim_details.get('account_name') or body.get('account_name'),
-            120,
-        )
-        payout_note = _clean(
-            claim_details.get('payout_note') or body.get('payout_note'),
-            500,
-        )
-        courier = claim_details.get('courier') if isinstance(claim_details.get('courier'), dict) else {}
-        courier_details = {
-            'full_name': _clean(courier.get('full_name') or body.get('courier_full_name'), 120),
-            'phone': _clean(courier.get('phone') or body.get('courier_phone'), 80),
-            'address': _clean(courier.get('address') or body.get('courier_address'), 500),
-            'district': _clean(courier.get('district') or body.get('courier_district'), 120),
-            'notes': _clean(courier.get('notes') or body.get('courier_notes'), 500),
-        }
-        has_courier_details = any(courier_details.values())
-
-        if payout_method in {
-            PrizeClaim.PAYOUT_BKASH,
-            PrizeClaim.PAYOUT_NAGAD,
-            PrizeClaim.PAYOUT_ROCKET,
-        } and not payout_number:
-            return JsonResponse({'error': 'Payout number is required for mobile wallet claims.'}, status=400)
-        if payout_method == PrizeClaim.PAYOUT_BANK and not (payout_number and account_name):
-            return JsonResponse({'error': 'Bank account number and account name are required.'}, status=400)
-        if payout_method == PrizeClaim.PAYOUT_OTHER and not (payout_number or account_name or payout_note or has_courier_details):
-            return JsonResponse({'error': 'Enter payout or courier details before submitting.'}, status=400)
-
-        # Verify the PrizeTransaction belongs to this user and tournament
+            row_id = int(body.get('prize_id'))
+        except (ValueError, TypeError, AttributeError):
+            return JsonResponse({'error': 'Choose a prize first.'}, status=400)
+        if not registration:
+            return JsonResponse({'error': 'Only the winner can do this.'}, status=403)
         try:
-            pt = PrizeTransaction.objects.get(
-                id=transaction_id,
-                tournament=tournament,
-                participant=registration,
-            )
-        except PrizeTransaction.DoesNotExist:
-            return JsonResponse({'error': 'Prize transaction not found'}, status=404)
-
-        # Check not already claimed
-        if hasattr(pt, 'claim'):
-            return JsonResponse({
-                'error': 'This prize has already been claimed',
-                'claim_status': pt.claim.status,
-            }, status=409)
-
-        # Check transaction is in a claimable state
-        if pt.status not in ('pending', 'completed'):
-            return JsonResponse({
-                'error': f'Prize transaction is {pt.status} and cannot be claimed'
-            }, status=400)
-
-        method_label = dict(PrizeClaim.PAYOUT_METHOD_CHOICES).get(payout_method, payout_method.title())
-        visible_tail = payout_number[-4:] if payout_number else ''
-        destination_summary = (
-            f'{method_label} ending {visible_tail}' if visible_tail else method_label
-        )[:100]
-        structured_details = {
-            'payout': {
-                'method': payout_method,
-                'method_label': method_label,
-                'payout_number': payout_number,
-                'account_name': account_name,
-                'note': payout_note,
-            },
-            'courier': courier_details,
-            'submitted_from': 'hub_results_achievements',
-        }
-
-        # Create claim
-        claim = PrizeClaim.objects.create(
-            prize_transaction=pt,
-            claimed_by=request.user,
-            payout_method=payout_method,
-            payout_destination=payout_destination[:100] or destination_summary,
-            claim_details=structured_details,
-        )
-
-        logger.info(
-            "Hub prize claim submitted: user=%s tournament=%s tx=%d method=%s courier=%s",
-            request.user.username, slug, transaction_id, payout_method, has_courier_details,
-        )
+            if body.get('action') == 'received':
+                prize_delivery.confirm_received(tournament, request.user, registration, row_id)
+            else:
+                prize_delivery.give_details(tournament, request.user, registration, row_id, body)
+        except prize_delivery.PrizeError as e:
+            return JsonResponse({'error': str(e)}, status=400)
         cache.delete(f'public_prize_overview_v1_{tournament.id}')
         cache.delete(f'public_prize_overview_v2_{tournament.id}')
-
-        return JsonResponse({
-            'success': True,
-            'claim_id': claim.id,
-            'status': claim.status,
-            'message': 'Prize claim submitted. Organizer review and manual payout are required.',
-            'claimed_at': claim.claimed_at.isoformat() if claim.claimed_at else None,
-        }, status=201)
+        return _json_response(
+            TournamentRewardsReadModel.hub_payload(tournament, user=request.user, registration=registration),
+            cache_control='no-store')
 
 
 # ────────────────────────────────────────────────────────────

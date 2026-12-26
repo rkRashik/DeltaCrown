@@ -237,39 +237,20 @@
   }
 
   function hubOwnResultHtml(data) {
-    if (!data.your_result && !data.your_prizes) return '';
     var result = data.your_result || {};
     var prizes = data.your_prizes || [];
-    var claimable = prizes.filter(function (p) {
-      return !!p.claimable || (!p.claimed && (!p.status || p.status === 'pending'));
-    });
-    var submittedClaim = prizes.find(function (p) {
-      return p.claim && p.claim.status && p.claim.status !== 'rejected';
-    });
+    if (!result.rank && !prizes.length) return '';
+    var waiting = prizes.some(function (p) { return p.can_fill_in && p.hand_state !== 'ready'; });
+    var place = result.rank_label || ordinal(result.rank);
     return [
       '<section class="' + PANEL + ' rounded-2xl p-6 border-white/15">',
-      '<div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">',
-      '<div>',
-      '<h3 class="font-display text-lg font-semibold text-white">Your Result</h3>',
-      result.rank ? '<p class="mt-2 text-sm text-slate-300">' + esc(result.rank_label || ordinal(result.rank)) + (result.title && result.title !== (result.rank_label || ordinal(result.rank)) ? ' - ' + esc(result.title) : '') + '</p>' : '<p class="mt-2 text-sm text-slate-400">No prize placement recorded for your registration.</p>',
-      '<div class="mt-4 flex flex-wrap gap-2">',
-      result.claimable ? badge('Claim available', 'gold') : '',
-      result.claim && result.claim.status ? badge('Claim ' + result.claim.status, 'gold') : '',
-      result.payout && result.payout.status ? badge(result.payout.label || ('Payout ' + result.payout.status), 'cyan') : '',
-      result.certificate ? badge('Certificate available', 'green') : '',
-      prizes.length ? badge(prizes.length + ' prize item(s)', 'gold') : '',
-      '</div>',
-      '</div>',
-      '<div class="flex flex-wrap gap-2 lg:justify-end">',
-      claimable.length ? claimable.map(function (p) {
-        return '<button data-ra-claim-prize data-tx-id="' + esc(p.id) + '" data-amount="' + esc(p.amount || '') + '" data-placement="' + esc(p.placement_display || p.placement || '') + '" class="' + BTN_GOOD + '"><i data-lucide="wallet" class="h-3 w-3"></i> Claim Prize</button>';
-      }).join('') : (submittedClaim
-        ? '<button class="' + BTN_GOOD + ' opacity-70 cursor-not-allowed" disabled title="Claim already submitted."><i data-lucide="check-circle" class="h-3 w-3"></i> Claim submitted / under review</button>'
-        : '<button class="' + BTN + ' opacity-60 cursor-not-allowed" disabled title="No claimable prize is available for this registration."><i data-lucide="wallet" class="h-3 w-3"></i> Claim Status</button>'),
-      '<button data-ra-contact-organizer class="' + BTN + '" title="Open organizer contact options."><i data-lucide="message-square" class="h-3 w-3"></i> Contact Organizer</button>',
-      '</div>',
-      '</div>',
-      '</section>',
+      '<div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">',
+      '<div><h3 class="font-display text-lg font-semibold text-white">Your result</h3>',
+      '<p class="mt-1 text-sm text-slate-300">' + (result.rank ? 'You finished ' + esc(place) + (result.title && result.title !== place ? ', ' + esc(result.title) : '') + '.' : 'You won ' + esc(prizes[0].title) + '.') + '</p></div>',
+      '<div class="flex flex-wrap gap-2">',
+      prizes.length ? '<button type="button" data-ra-open-prizes class="' + (waiting ? BTN_GOOD : BTN) + '"><i data-lucide="gift" class="h-4 w-4"></i> ' + (waiting ? 'Get your prize' : 'See your prize') + '</button>' : '',
+      '<button type="button" data-ra-contact-organizer class="' + BTN + '"><i data-lucide="message-square" class="h-4 w-4"></i> Contact organizer</button>',
+      '</div></div></section>',
     ].join('');
   }
 
@@ -354,19 +335,6 @@
     else console.info(message);
   }
 
-  function openHubPrizeClaim(button) {
-    if (!button) return;
-    if (window.HubEngine && typeof window.HubEngine.openPrizeModal === 'function') {
-      window.HubEngine.openPrizeModal(
-        button.getAttribute('data-tx-id') || '',
-        button.getAttribute('data-amount') || '',
-        button.getAttribute('data-placement') || ''
-      );
-      return;
-    }
-    notify('Prize claim panel is unavailable. Refresh and try again.', 'error');
-  }
-
   function wire(root) {
     root.addEventListener('click', function (event) {
       if (event.target.closest('[data-ra-contact-organizer]')) {
@@ -378,13 +346,7 @@
         }
         return;
       }
-      var hubClaim = event.target.closest('[data-ra-claim-prize]');
-      if (hubClaim) {
-        event.preventDefault();
-        event.__raClaimHandled = true;
-        openHubPrizeClaim(hubClaim);
-        return;
-      }
+      if (event.target.closest('[data-ra-open-prizes]') && window.HubEngine) window.HubEngine.switchTab('prizes');
     });
   }
 
@@ -417,13 +379,6 @@
   document.addEventListener('DOMContentLoaded', init);
   document.addEventListener('hub:tab-activated', function (event) {
     if (event.detail && event.detail.tab === 'results-achievements') init();
-  });
-  document.addEventListener('click', function (event) {
-    var hubClaim = event.target.closest('[data-ra-claim-prize]');
-    if (!hubClaim || event.__raClaimHandled) return;
-    if (!hubClaim.closest('[data-results-achievements-engine]')) return;
-    event.preventDefault();
-    openHubPrizeClaim(hubClaim);
   });
   document.addEventListener('hub:prize-claim-updated', reloadAll);
   if (document.readyState !== 'loading') init();

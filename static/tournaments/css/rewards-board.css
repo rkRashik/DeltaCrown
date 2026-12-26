@@ -73,11 +73,37 @@
   text-decoration: none; border-radius: var(--olc-radius); background: var(--olc-accent);
   color: var(--olc-on-accent); font: 600 14px/1.3 var(--olc-ui); padding: 8px 14px; border: 0; cursor: pointer;
 }
+.ol-rewards-button.is-quiet { background: none; color: var(--olc-ink); box-shadow: inset 0 0 0 1px var(--olc-rule); }
+.ol-rewards-button:disabled { opacity: .5; cursor: progress; }
+.ol-prizes { display: grid; gap: 12px; }
+.ol-prize { display: grid; gap: 14px; padding: 18px; border: 1px solid var(--olc-rule); border-radius: var(--olc-radius); background: var(--olc-raised); }
+.ol-prize-what h3 { color: var(--olc-muted); font-size: 14px; font-weight: 500; }
+.ol-prize-what .ol-rewards-amounts { justify-items: start; text-align: start; }
+.ol-prize-what .ol-rewards-amounts > span { font-size: 26px; }
+.ol-prize-what strong { font-size: 18px; }
+.ol-prize-state { display: grid; justify-items: start; align-content: center; gap: 10px; }
+.ol-prize-dialog { width: min(460px, calc(100% - 28px)); max-height: 90dvh; margin: auto; padding: 22px; border: 1px solid var(--olc-rule); border-radius: 16px; background: var(--olc-raised); color: var(--olc-ink); overflow-y: auto; }
+.ol-prize-dialog::backdrop { background: rgb(12 12 11 / .6); }
+.ol-prize-dialog form { display: grid; gap: 16px; }
+.ol-prize-dialog fieldset { display: grid; gap: 12px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.ol-prize-dialog [data-method-fields] { display: grid; gap: 12px; }
+.ol-prize-dialog legend, .ol-prize-field span { margin-bottom: 6px; padding: 0; color: var(--olc-ink); font-size: 14px; font-weight: 600; }
+.ol-prize-field { display: grid; }
+.ol-prize-field input { width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--olc-rule); border-radius: 10px; background: transparent; color: var(--olc-ink); font: 400 16px/1.4 var(--olc-ui); }
+.ol-prize-methods { display: flex; flex-wrap: wrap; gap: 8px; }
+.ol-prize-methods input { position: absolute; opacity: 0; }
+.ol-prize-methods span { display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border: 1px solid var(--olc-rule); border-radius: 99px; font-size: 14px; font-weight: 600; cursor: pointer; }
+.ol-prize-methods :checked + span { border-color: var(--olc-accent); background: var(--olc-accent); color: var(--olc-on-accent); }
+.ol-prize-methods :focus-visible + span, .ol-prize-field input:focus { outline: 2px solid var(--olc-accent); outline-offset: 1px; }
+.ol-rewards .ol-prize-error { color: #e5675b; }
+.ol-prize-error:empty { display: none; }
+.ol-prize-foot { display: flex; justify-content: flex-end; gap: 8px; }
 .ol-rewards :is(a, button, h2):focus-visible { outline: 2px solid var(--olc-accent); outline-offset: 3px; }
 .ol-rewards-loading { padding: 24px 0; border-block: 1px solid var(--olc-rule); color: var(--olc-muted); }
 .ol-rewards-loading .ol-rewards-button { margin-top: 12px; }
 .ol-rewards-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (min-width: 700px) {
+  .ol-prize { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); }
   .ol-rewards-with-pool { min-height: 220px; }
   .ol-rewards-summary img { inset-inline-end: 24px; }
   .ol-rewards-podium:has([data-rank="1"]) {

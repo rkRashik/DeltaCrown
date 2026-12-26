@@ -152,13 +152,13 @@ def competitive_hub_view(request: HttpRequest) -> HttpResponse:
             wallet_snapshot['has_wallet'] = True
             locked = (
                 DeltaCrownTransaction.objects
-                .filter(wallet=wallet, reason=DeltaCrownTransaction.Reason.ESCROW_LOCK)
+                .filter(wallet=wallet, reason=DeltaCrownTransaction.Reason.ESCROW_LOCK, tournament_id__isnull=True)
                 .order_by()
                 .values_list('amount', flat=True)
             )
             refunded = (
                 DeltaCrownTransaction.objects
-                .filter(wallet=wallet, reason=DeltaCrownTransaction.Reason.ESCROW_REFUND)
+                .filter(wallet=wallet, reason=DeltaCrownTransaction.Reason.ESCROW_REFUND, tournament_id__isnull=True)
                 .order_by()
                 .values_list('amount', flat=True)
             )

@@ -43,8 +43,10 @@ class PrizeTransaction(TimestampedModel):
     Attributes:
         tournament: Tournament awarding the prize
         participant: Registration receiving the prize (winner/runner-up/3rd/participation)
-        placement: Placement earned ('1st', '2nd', '3rd', 'participation')
-        amount: Prize amount in Delta Coins (always >= 0)
+        placement: What it is for: '1st', '2nd', '3rd', '4th'…, 'award:<award id>' or 'participation'
+        amount: OwnLobby coins (always >= 0), sent from the event's coins to the winner's wallet
+        fiat_amount: Money the organizer sends themselves
+        item: Anything else that is won, in words
         coin_transaction_id: Reference to DeltaCrownTransaction.id (IntegerField, not FK)
         created_at: Timestamp when transaction was created (from TimestampedModel)
         updated_at: Timestamp when transaction was last updated (from TimestampedModel)
@@ -78,14 +80,25 @@ class PrizeTransaction(TimestampedModel):
         help_text="Registration receiving this prize"
     )
     placement = models.CharField(
-        max_length=20,
-        choices=Placement.choices,
-        help_text="Placement earned by participant"
+        max_length=80,
+        help_text="A place ('1st', '4th'…), 'award:<award id>' or 'participation'"
     )
     amount = models.DecimalField(
         max_digits=10,
         decimal_places=2,
         help_text="Prize amount in Delta Coins"
+    )
+    fiat_amount = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        default=0,
+        help_text="Money the organizer sends themselves, in the event's prize currency"
+    )
+    item = models.CharField(
+        max_length=240,
+        blank=True,
+        default='',
+        help_text="Any other reward, in words"
     )
     
     # Economy Integration (IntegerField pattern for decoupling)
@@ -148,6 +161,9 @@ class PrizeTransaction(TimestampedModel):
             f"status={self.status})"
         )
     
+    def get_placement_display(self) -> str:
+        return dict(self.Placement.choices).get(self.placement) or f'{self.placement} Place'
+
     def clean(self) -> None:
         """
         Validate prize transaction data.

@@ -381,3 +381,12 @@ button.tc-row { width: 100%; text-align: left; }
 .tc-guide .tc-row::before { content: counter(step); display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--ws-raised); font-size: 13px; font-weight: 650; color: var(--ws-gold); }
 
 #votes-ideas .tc-btn { height: auto; white-space: normal; text-align: left; }
+
+/* Results: the event's prize coins */
+.tc-fund { display: grid; gap: 12px; margin-bottom: 16px; padding: 16px 18px; }
+.tc-fund__main { display: flex; align-items: center; gap: 12px; }
+.tc-fund__main h2 { font-size: 15.5px; font-weight: 650; }
+.tc-fund__main p { color: var(--ws-muted); font-variant-numeric: tabular-nums; }
+.tc-fund__main strong { color: var(--ws-ink); font-size: 17px; }
+.tc-fund__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.tc-row__main > .tc-badge { margin: 6px 6px 0 0; }

@@ -101,11 +101,10 @@ urlpatterns = [
     path('<slug:slug>/prizes/recipients/', prizes.PrizeRecipientSearchView.as_view(), name='prizes-recipient-search'),
     path('<slug:slug>/prizes/placements/assign/', prizes.PrizePlacementAssignView.as_view(), name='prizes-placement-assign'),
     path('<slug:slug>/prizes/bronze/create/', prizes.PrizeBronzeCreateView.as_view(), name='prizes-bronze-create'),
-    path(
-        '<slug:slug>/prizes/claims/<int:claim_id>/action/',
-        prizes.PrizeClaimActionView.as_view(),
-        name='prizes-claim-action',
-    ),
+    path('<slug:slug>/prizes/fund/', prizes.PrizeFundView.as_view(), name='prizes-fund-add'),
+    path('<slug:slug>/prizes/fund/return/', prizes.PrizeFundReturnView.as_view(), name='prizes-fund-return'),
+    path('<slug:slug>/prizes/send/', prizes.PrizeSendView.as_view(), name='prizes-send'),
+    path('<slug:slug>/prizes/<int:prize_id>/', prizes.PrizeRowView.as_view(), name='prizes-row'),
 
     # ── Bounties (S4-B10) ──
     path('<slug:slug>/bounties/', payments.BountyListCreateView.as_view(), name='bounties'),

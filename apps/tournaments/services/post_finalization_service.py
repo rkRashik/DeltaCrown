@@ -112,6 +112,9 @@ class PostFinalizationService:
         # under tournament.config['completion_pipeline'].
         cls._step_run_completion_pipeline(tournament, report, actor=actor)
 
+        # Winners of money or an item say how they want to get it.
+        cls._step_tell_winners(tournament, report)
+
         # Step 7: Cache invalidation.
         cls._step_invalidate_caches(tournament, report)
 
@@ -236,6 +239,17 @@ class PostFinalizationService:
         except Exception as e:
             report.errors.append(f'standings: {e}')
             logger.exception('persist_standings failed for %s', tournament.id)
+
+    @classmethod
+    def _step_tell_winners(cls, tournament: Tournament, report: PostFinalizationReport) -> None:
+        try:
+            from apps.tournaments.services import prize_delivery
+            from apps.tournaments.services.rewards_read_model import TournamentRewardsReadModel
+            TournamentRewardsReadModel.toc_payload(tournament)  # makes the prize rows
+            prize_delivery.tell_winners(tournament)
+        except Exception as e:
+            report.errors.append(f'prizes: {e}')
+            logger.exception('Telling winners failed for %s', tournament.id)
 
     # ── Step 3: achievements ───────────────────────────────────────────
 
