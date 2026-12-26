@@ -96,7 +96,7 @@ class TeamTrainingService:
     @staticmethod
     @transaction.atomic
     def accept_scrim_request(*, scrim_request, accepting_team, actor, room_details=""):
-        scrim_request = ScrimRequest.objects.select_for_update().select_related(
+        scrim_request = ScrimRequest.objects.select_for_update(of=("self",)).select_related(
             "requesting_team", "accepted_team", "game"
         ).get(pk=scrim_request.pk)
 
@@ -350,7 +350,7 @@ class TeamTrainingService:
         flow remains the roster source of truth.
         """
         application = (
-            TryoutApplication.objects.select_for_update()
+            TryoutApplication.objects.select_for_update(of=("self",))
             .select_related("team", "applicant", "join_request")
             .get(pk=application.pk)
         )
