@@ -110,9 +110,6 @@
 
         .player-slot { background:rgba(255,255,255,.02);border:1px solid rgba(255,255,255,.05);border-radius:1rem;transition:all .3s cubic-bezier(.4,0,.2,1); }
         .player-slot:hover { border-color:rgba(255,255,255,.15);background:rgba(255,255,255,.04); }
-        .player-slot.slot-starter { border-left:3px solid var(--accent); }
-        .player-slot.slot-sub { border-left:3px solid rgba(255,255,255,.2); }
-        .player-slot.slot-coach { border-left:3px solid #E2B761; }
 
         .step-hidden { display:none !important; }
 
@@ -695,12 +692,13 @@
                         regionLabel = found ? found.label : metadata.region;
                     }
                     document.querySelectorAll('#passport-cta-region').forEach(function(el) { el.textContent = regionLabel; });
+                    document.querySelectorAll('[data-member-user-id="{{ request.user.id }}"] [data-missing-id]').forEach(function(el) { el.textContent = displayName; el.className = 'text-xs font-mono px-1.5 py-0.5 rounded bg-black/40 border border-white/5 text-gray-400'; });
                     closeModal();
                 } else {
                     var msg = '';
-                    if (resp.data && resp.data.field_errors) {
-                        msg = Object.keys(resp.data.field_errors).map(function(k) { return resp.data.field_errors[k]; }).join(' · ');
-                    }
+                    var errs = (resp.data && resp.data.field_errors) || {};
+                    Object.keys(errs).forEach(function(k) { setFieldError(k, errs[k]); });
+                    msg = Object.keys(errs).map(function(k) { return errs[k]; }).join(' · ');
                     if (!msg) msg = (resp.data && resp.data.message) || (resp.data && resp.data.error) || 'Failed to save passport.';
                     showError(msg);
                     errorEl.focus();

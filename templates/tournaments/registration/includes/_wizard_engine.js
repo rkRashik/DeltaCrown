@@ -1943,7 +1943,7 @@
                     badge.removeAttribute('style');
                 } else if (slot === 'SUBSTITUTE') {
                     badge.textContent = 'Sub';
-                    badge.className = 'px-2 py-1 bg-blue-500/10 border border-blue-500/20 text-blue-400 text-[9px] font-black uppercase rounded tracking-wider';
+                    badge.className = 'px-2 py-1 bg-white/5 border border-white/10 text-gray-300 text-[9px] font-black uppercase rounded tracking-wider';
                 } else if (slot === 'COACH') {
                     badge.textContent = 'Coach';
                     badge.className = 'px-2 py-1 bg-dc-purple/10 border border-dc-purple/20 text-dc-purple text-[9px] font-black uppercase rounded tracking-wider';
@@ -1959,7 +1959,7 @@
 
         const quickMove = card.querySelector('[data-quick-move]');
         if (quickMove) {
-            const toSubBtn = '<button type="button" data-action="move-to-sub" class="px-2 py-1 text-[9px] font-black uppercase rounded border border-blue-500/20 bg-blue-500/10 text-blue-300 hover:text-blue-200 hover:border-blue-400/40 transition-all" title="Move to Sub"><i data-lucide="arrow-down" class="w-3 h-3 inline -mt-0.5 mr-1"></i>To Sub</button>';
+            const toSubBtn = '<button type="button" data-action="move-to-sub" class="px-2 py-1 text-[9px] font-black uppercase rounded border border-white/10 bg-white/5 text-gray-300 hover:text-white hover:border-white/20 transition-all" title="Move to Sub"><i data-lucide="arrow-down" class="w-3 h-3 inline -mt-0.5 mr-1"></i>To Sub</button>';
             const toStarterBtn = '<button type="button" data-action="move-to-starter" class="px-2 py-1 text-[9px] font-black uppercase rounded border border-white/10 bg-white/5 text-gray-300 hover:text-white hover:border-white/20 transition-all" title="Move to Starter"><i data-lucide="arrow-up" class="w-3 h-3 inline -mt-0.5 mr-1"></i>To Starter</button>';
             if (slot === 'SUBSTITUTE' || slot === 'NOT_PLAYING') {
                 quickMove.innerHTML = toStarterBtn;

@@ -105,3 +105,12 @@ def test_visitors_see_public_games_only_and_no_sign_in_id(player, client):
         assert 'login-gid' not in page
         seen[who] = [slug for slug in ('gidopen', 'gidfriends', 'gidhidden') if f'Name-{slug}' in page]
     assert seen == {'visitor': ['gidopen'], 'member': ['gidopen', 'gidfriends'], 'owner': ['gidopen', 'gidfriends', 'gidhidden']}
+
+
+def test_an_efootball_id_typed_without_dashes_is_saved_the_way_the_game_shows_it(player):
+    game = _game('giddash')
+    GamePlayerIdentityConfig.objects.create(
+        game=game, field_name='user_id', display_name='User ID', is_required=True, validation_regex=r'^[A-Z]{4}-\d{3}-\d{3}-\d{3}$')
+    done = _post(player, CREATE, {'game_id': game.id, 'metadata': {'user_id': 'abcd 123456789'}})
+    assert done.status_code in (200, 201), done.content
+    assert GameProfile.objects.get(user=player.user, game=game).player_id == 'ABCD-123-456-789'
