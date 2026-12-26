@@ -736,7 +736,7 @@
         };
     </script>
     <!-- CSP-safe data-click / data-change event delegator (required for all data-click buttons) -->
-    <script src="{% static 'js/csp-delegator.js' %}"></script>
+    <script src="{% static 'js/csp-delegator.js' %}?v={{ STATIC_VERSION }}"></script>
     <script src="{% static 'organizations/js/team-manage-hq.js' %}?v=20260604-editmember"></script>
 </body>
 </html>
