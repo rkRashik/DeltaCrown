@@ -243,7 +243,7 @@
     box.innerHTML = `<button type="button" class="tc-link tc-duo__back" data-click="TOC.matches.close"><i data-lucide="chevron-left" aria-hidden="true"></i>All matches</button>
       <section class="tc-panel"><div class="tc-panel__head"><div><h2>${esc(roundOf(match))}</h2><p>${match.scheduled_time ? TOC.when(match.scheduled_time) : 'No time yet'}${match.best_of > 1 ? `, best of ${match.best_of}` : ''}</p></div>
         <div class="tc-row__actions">${match.is_paused ? '<span class="tc-badge is-warn">Paused</span>' : badge(STATE, match.state)}${actions}${menu(match)}</div></div>
-        ${match.state === 'disputed' ? '<div class="tc-notice is-flush"><i data-lucide="scale" aria-hidden="true"></i><p>This result is disputed. Saving the right score settles it. <a class="tc-link" href="#disputes">See the dispute</a></p></div>' : ''}
+        ${match.state === 'disputed' ? `<div class="tc-notice is-flush"><i data-lucide="scale" aria-hidden="true"></i><p>${current.disputes.some((item) => ['open', 'under_review', 'escalated'].includes(item.status)) ? 'This result is disputed. Saving the right score settles it. <a class="tc-link" href="#disputes">See the dispute</a>' : 'The dispute is settled. Save the right score to finish this match.'}</p></div>` : ''}
         ${royale ? TOC.empty('list-ordered', 'This is a lobby', 'Scores for every squad are entered on the lobby scores screen.') + '<p class="tc-pad"><a class="tc-btn" href="#brackets">Open lobby scores</a></p>'
           : !known(match) ? TOC.empty('hourglass', 'Waiting for the sides', 'You can save a result when both are known.')
             : locked || !canScore() || match.state === 'cancelled' ? savedResult(match) : resultForm(match)}</section>
@@ -277,6 +277,12 @@
       if (matchMedia('(max-width: 860px)').matches) scrollTo(0, 0);
     } catch (e) { TOC.toast(e.message, 'error'); }
   }
+  /** A settled dispute still needs its score saved; sentId is the result that stands. */
+  async function openSettled(id, sentId) {
+    TOC.navigate('matches');
+    await open(id);
+    if (current?.match.id === id && $('match-form') && current.submissions.some((sent) => sent.id === sentId && sent.score_for !== null)) useSent(sentId);
+  }
   async function close() {
     if (!(await leave())) return;
     const id = current?.match.id;
@@ -286,6 +292,7 @@
     $('matches-list').querySelector(`[data-click-args="[${id}]"]`)?.scrollIntoView({ block: 'center' });
   }
   const reload = async () => { editing = false; await load(current.match.id); await refresh(); };
+  const timeChanged = () => (current && !dirty ? reload() : refresh());
   const edit = () => { editing = true; showDetail(current); $('match-form').querySelector('input[type="number"]').focus(); };
   const stopEditing = () => { editing = false; showDetail(current); };
 
@@ -586,6 +593,6 @@
   addEventListener('beforeunload', (event) => { if (dirty) event.preventDefault(); });
 
   const goPage = (to) => { page = to; return refresh(); };
-  TOC.matches = { refresh, goPage, open, close, edit, stopEditing, step, save, swapSides, useSent, sendBack, readSent, start, pause, setLength, changeTime, addNote, restart, openWalkover, walkover, openDispute, dispute };
+  TOC.matches = { refresh, goPage, open, openSettled, close, edit, stopEditing, step, save, swapSides, useSent, sendBack, readSent, start, pause, setLength, changeTime, timeChanged, addNote, restart, openWalkover, walkover, openDispute, dispute };
   TOC.screen('matches', refresh, 20000);
 })();

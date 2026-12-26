@@ -362,7 +362,7 @@ class MatchVerifyView(TOCBaseView):
 
         p1_score = None
         p2_score = None
-        if action in ('confirm', 'dispute'):
+        if action == 'confirm':
             raw_p1 = request.data.get('participant1_score')
             raw_p2 = request.data.get('participant2_score')
             try:

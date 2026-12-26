@@ -33,6 +33,7 @@ from apps.tournaments.api.toc.base import TOCBaseView
 from apps.tournaments.api.toc.settings_service import TOCSettingsService
 from apps.tournaments.models import Tournament, Match
 from apps.tournaments.models.game_config import MapPoolEntry, ServerRegion, RulebookVersion
+from apps.tournaments.services.lifecycle_service import TournamentLifecycleService
 from apps.tournaments.services.staff_permission_checker import StaffPermissionChecker
 
 
@@ -536,12 +537,16 @@ class DangerZoneDeleteView(TOCConfigurationView):
 class DangerZoneArchiveView(TOCConfigurationView):
     """
     POST /api/toc/<slug>/settings/danger/archive/
-    Archive tournament (set status to archived).
+    Archive tournament. Same rules as every other stage change: only a finished or cancelled event.
     """
 
     def post(self, request, slug):
-        self.tournament.status = 'archived'
-        self.tournament.save(update_fields=['status'])
+        allowed, reason = TournamentLifecycleService.can_transition(self.tournament, Tournament.ARCHIVED)
+        if not allowed:
+            if self.tournament.status not in (Tournament.COMPLETED, Tournament.CANCELLED):
+                reason = 'Finish or cancel the event first.'
+            return Response({'error': reason}, status=status.HTTP_400_BAD_REQUEST)
+        TournamentLifecycleService.transition(self.tournament.id, Tournament.ARCHIVED, actor=request.user)
         return Response({'message': 'Tournament archived', 'status': 'archived'})
 
 

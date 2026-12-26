@@ -209,7 +209,7 @@ class TOCView(LoginRequiredMixin, TemplateView):
         ctx['game'] = game
         ctx['game_category'] = getattr(game, 'category', 'OTHER') if game else 'OTHER'
         ctx['game_id_label'] = getattr(game, 'game_id_label', 'Game ID') if game else 'Game ID'
-        ctx['status'] = getattr(t, 'get_effective_status', lambda: t.status)()
+        ctx['status'] = t.status if t.status == Tournament.ARCHIVED else t.get_effective_status()
         ctx['effective_status_display'] = dict(Tournament.STATUS_CHOICES).get(
             ctx['status'], t.get_status_display()
         )

@@ -89,8 +89,8 @@
           ${item.match_id && !help ? `<a class="tc-btn" href="#matches" data-click="TOC.drawer.close"><i data-lucide="swords" aria-hidden="true"></i>Open matches to fix the score</a>` : ''}
           ${open ? `<form class="tc-form" data-cap-require="resolve_disputes" data-submit-action="TOC.disputes.resolve">
             ${help ? '' : `<fieldset class="tc-form"><legend class="tc-label mb-2">Your decision</legend>
-              <label class="toc-stage-choice"><input type="radio" name="ruling" value="submitter_wins" required><span><strong>The submitted result stands</strong></span></label>
-              <label class="toc-stage-choice"><input type="radio" name="ruling" value="opponent_wins"><span><strong>The dispute is right</strong><small>Fix the score in Matches afterwards</small></span></label>
+              <label class="toc-stage-choice"><input type="radio" name="ruling" value="submitter_wins" required><span><strong>The submitted result stands</strong><small>You check and save it next</small></span></label>
+              <label class="toc-stage-choice"><input type="radio" name="ruling" value="opponent_wins"><span><strong>The dispute is right</strong><small>You enter the right score next</small></span></label>
               <label class="toc-stage-choice"><input type="radio" name="ruling" value="cancelled"><span><strong>Cancel the dispute</strong></span></label></fieldset>`}
             <div class="tc-field"><label for="dispute-notes">${help ? 'What you did' : 'Why (kept with the dispute)'}</label><textarea id="dispute-notes" class="tc-input" rows="3"></textarea></div>
             <div class="tc-field"><label for="dispute-staff">Hand it to someone else</label><select id="dispute-staff" class="tc-input"><option value="">Keep it as it is</option>
@@ -106,14 +106,17 @@
   }
 
   async function finish(request, done) {
-    if (!(await TOC.act(request, done))) return;
+    if (!(await TOC.act(request, done))) return false;
     TOC.drawer.close();
     refresh();
+    return true;
   }
-  function resolve() {
+  async function resolve() {
+    const item = current;
     const ruling = isHelp(current) ? 'submitter_wins' : document.querySelector('[name="ruling"]:checked')?.value;
     if (!ruling) return TOC.toast('Pick a decision first.', 'warning');
-    return finish(api.post(path(current, 'resolve'), { ruling, resolution_notes: $('dispute-notes').value.trim(), source_type: current.source_type }), isHelp(current) ? 'Marked as solved.' : 'The dispute is settled.');
+    const done = await finish(api.post(path(current, 'resolve'), { ruling, resolution_notes: $('dispute-notes').value.trim(), source_type: current.source_type }), isHelp(current) ? 'Marked as solved.' : 'The dispute is settled. Now save the score.');
+    if (done && !isHelp(item)) TOC.matches.openSettled(item.match_id, ruling !== 'opponent_wins' && item.submission_id);
   }
   async function escalate() {
     const reason = await TOC.ask({ title: 'Pass this up?', message: 'It stays open and is marked for the head admin.', confirmText: 'Pass up', danger: false, input: { label: 'Reason (optional)', required: false, multiline: true } });

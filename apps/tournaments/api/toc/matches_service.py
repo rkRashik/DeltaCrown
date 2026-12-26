@@ -1199,30 +1199,28 @@ class TOCMatchesService:
                 ),
             }
 
-        # Two or more active submissions — compare
-        s1, s2 = active[0], active[1]
-        p1 = s1.raw_result_payload or {}
-        p2 = s2.raw_result_payload or {}
-        s1_p1 = p1.get('score_p1')
-        s1_p2 = p1.get('score_p2')
-        s2_p1 = p2.get('score_p1')
-        s2_p2 = p2.get('score_p2')
-
-        if s1_p1 == s2_p1 and s1_p2 == s2_p2:
-            return {
-                'code': 'match',
-                'label': 'Match',
-                'detail': f'Both submissions agree: {s1_p1}–{s1_p2}. Auto-confirm available.',
-            }
-        else:
+        # Compare the two sides of each game. A best-of has several results from the same side.
+        by_game: Dict[Any, Dict[Any, tuple]] = {}
+        for s in active:
+            p = s.raw_result_payload or {}
+            if p.get('score_p1') is not None and p.get('score_p2') is not None:
+                by_game.setdefault(s.game_number, {})[s.submitted_by_team_id or s.submitted_by_user_id] = (p['score_p1'], p['score_p2'])
+        pairs = [list(sides.values())[:2] for sides in by_game.values() if len(sides) > 1]
+        if not pairs:
+            return {'code': 'pending', 'label': 'Pending', 'detail': 'Waiting for the other side.'}
+        different = next((pair for pair in pairs if pair[0] != pair[1]), None)
+        if different:
+            (a1, a2), (b1, b2) = different
             return {
                 'code': 'mismatch',
                 'label': 'Mismatch',
-                'detail': (
-                    f'Captain A reported {s1_p1}–{s1_p2}, '
-                    f'Captain B reported {s2_p1}–{s2_p2}.'
-                ),
+                'detail': f'Captain A reported {a1}–{a2}, Captain B reported {b1}–{b2}.',
             }
+        return {
+            'code': 'match',
+            'label': 'Match',
+            'detail': f'Both submissions agree: {pairs[0][0][0]}–{pairs[0][0][1]}.',
+        }
 
     # ── S9-B2: Verify / Confirm / Dispute ────────────────────
 

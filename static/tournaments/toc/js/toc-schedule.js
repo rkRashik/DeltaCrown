@@ -116,7 +116,7 @@
   async function saveTime(ref) {
     const form = new FormData($('schedule-one'));
     const item = items().find((one) => one.ref === ref);
-    if (await act(api.post('schedule/plan-fixture/', { items: [{ ...item.send, scheduled_time: form.get('when') }], notify_participants: !!form.get('tell') }), 'Time saved.')) { TOC.drawer.close(); TOC.matches?.refresh(); return refresh(); }
+    if (await act(api.post('schedule/plan-fixture/', { items: [{ ...item.send, scheduled_time: form.get('when') }], notify_participants: !!form.get('tell') }), 'Time saved.')) { TOC.drawer.close(); TOC.matches?.timeChanged(); return refresh(); }
   }
 
   /* ── Move many at once ────────────────────────────────────── */

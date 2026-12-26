@@ -262,6 +262,33 @@ def test_bad_numbers_get_a_clear_message(api, event):
     assert api.post(f"{URL}prizes/placements/assign/", {"rank": "first", "recipient_id": 1}, format="json").status_code == 400
 
 
+def test_staff_can_open_a_dispute_on_a_sent_result(api, event):
+    match = _match(event, state="pending_result")
+    sent = _sent(match, 1, 3, 1)
+    body = {"action": "dispute", "reason_code": "score_mismatch", "notes": "Different screenshots"}
+    assert api.post(f"{URL}matches/{match.id}/verify/", body, format="json").status_code == 200
+    match.refresh_from_db()
+    assert match.state == "disputed" and sent.disputes.get().description == "Different screenshots"
+
+
+def test_sent_scores_are_compared_side_by_side_for_each_game(event):
+    from types import SimpleNamespace
+
+    from apps.tournaments.api.toc.matches_service import TOCMatchesService
+
+    match = _match(event, state="live")
+
+    def verdict(*rows):
+        sent = [SimpleNamespace(status="pending", game_number=game, submitted_by_team_id=side, submitted_by_user_id=side,
+                                raw_result_payload=dict(zip(("score_p1", "score_p2"), score))) for game, side, score in rows]
+        return TOCMatchesService._compute_verification_status(match, sent)["code"]
+
+    assert verdict((1, 7, (3, 1)), (2, 7, (0, 2))) == "pending"  # two games from one side
+    assert verdict((1, 7, (3, 1)), (1, 8, (3, 1)), (2, 7, (0, 2)), (2, 8, (0, 2))) == "match"
+    assert verdict((1, 7, (3, 1)), (1, 8, (3, 1)), (2, 7, (0, 2)), (2, 8, (2, 0))) == "mismatch"
+    assert verdict((None, 7, ()), (None, 8, ())) == "pending"  # no readable score is not agreement
+
+
 # ── Names, streams and pages ────────────────────────────────────────────
 
 
@@ -286,3 +313,14 @@ def test_the_registration_form_carries_its_own_token(api, event):
     """The cookie cannot be read by scripts in production, so the page must not depend on it."""
     form = api.get("/toc/rebuild-cup/form-configuration/").content.decode().split('id="reg-form"', 1)[1].split("</form>", 1)[0]
     assert 'name="csrfmiddlewaretoken"' in form
+
+
+def test_a_live_event_cannot_be_archived(api, event):
+    refused = api.post(URL + "settings/danger/archive/")
+    event.refresh_from_db()
+    assert refused.status_code == 400 and event.status == Tournament.LIVE
+
+    Tournament.objects.filter(pk=event.pk).update(status=Tournament.CANCELLED)
+    assert api.post(URL + "settings/danger/archive/").status_code == 200
+    event.refresh_from_db()
+    assert event.status == Tournament.ARCHIVED

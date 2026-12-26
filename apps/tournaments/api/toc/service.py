@@ -178,7 +178,7 @@ class TOCService:
                 (t_final - t_actions) * 1000.0,
             )
 
-        effective_status = getattr(tournament, 'get_effective_status', lambda: tournament.status)()
+        effective_status = tournament.status if tournament.status == Tournament.ARCHIVED else tournament.get_effective_status()
         # Force completed when any completion-truth signal fires (TournamentResult
         # winner exists, post-finalization sentinel set, etc.). Auto-convergence
         # above already nudged Tournament.status, but a stale ORM cache or a
