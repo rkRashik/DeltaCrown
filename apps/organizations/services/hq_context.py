@@ -83,7 +83,7 @@ def build_hq_context(*, team, members, viewer, actor_flags, roster_config, join_
     missing_ign = sum(1 for r in rows['STARTER'] + rows['SUBSTITUTE'] if not r['ign'])
     has_captain = any(r['captain'] for r in rows['STARTER'] + rows['SUBSTITUTE'])
     checks = [
-        {'key': 'lineup', 'ok': have >= need, 'text': f'{have} of {need} starters'},
+        {'key': 'lineup', 'ok': have >= need, 'text': f'{have} starters' if have > need else f'{have} of {need} starters'},
         {'key': 'captain', 'ok': has_captain, 'text': 'Captain picked' if has_captain else 'No captain yet'},
         {'key': 'ign', 'ok': missing_ign == 0, 'text': 'In-game names set' if missing_ign == 0 else f'{missing_ign} missing an in-game name'},
     ]

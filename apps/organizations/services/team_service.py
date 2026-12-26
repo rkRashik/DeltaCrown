@@ -872,8 +872,8 @@ class TeamService:
                 try:
                     membership = join_team(team, user, role=role, actor=actor_user, source='added by an organizer')
                 except InviteServiceError as exc:
-                    raise ConflictError(
-                        f"{user.username} already plays for {exc.team_name} in this game" if hasattr(exc, 'team_name') else exc.safe_message)
+                    text = f"{user.username} already plays for {exc.team_name} in this game" if hasattr(exc, 'team_name') else exc.safe_message
+                    raise ConflictError(text, error_code=exc.error_code, safe_message=text)
                 if roster_slot:
                     membership.roster_slot = roster_slot
                     membership.save(update_fields=['roster_slot'])

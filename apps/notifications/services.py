@@ -593,7 +593,7 @@ def _resolve_email(target: Any) -> Optional[str]:
 
 
 def _to_user_model(target: Any) -> Optional[User]:
-    """Normalize target to accounts.User (UserProfile ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ .user; User ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ itself)."""
+    """Normalize target to accounts.User (UserProfile -> .user; a User stays as it is)."""
     if getattr(target, "user", None) and getattr(getattr(target, "user"), "_meta", None):
         usr = target.user
         if getattr(usr._meta, "model_name", "") == "user":
@@ -934,7 +934,7 @@ class NotificationService:
                         _queue_after_commit(send_email_notification, [notification.id])
                     except Exception:
                         logger.warning(
-                            "Email notification queuing failed (broker down?) â€” "
+                            "Email notification queuing failed (broker down?) — "
                             "in-app notification %s still delivered", notification.id,
                         )
             
@@ -1224,10 +1224,10 @@ class NotificationService:
         
         if new_rank < old_rank:
             direction = "up"
-            emoji = "ðŸ“ˆ"
+            emoji = "📈"
         else:
             direction = "down"
-            emoji = "ðŸ“‰"
+            emoji = "📉"
         
         title = f"{emoji} Ranking Update: {team.name}"
         body = f"Your team moved {direction} from #{old_rank} to #{new_rank} ({points_change:+} points)"
@@ -1324,7 +1324,7 @@ class NotificationService:
         """
         from django.urls import reverse
         
-        title = f"ðŸ’° Payout Received: {amount} coins"
+        title = f"💰 Payout Received: {amount} coins"
         body = f"Your team received {amount} coins! Reason: {reason}"
         url = reverse('organizations:team_detail', kwargs={'team_slug': team.slug})
         
@@ -1350,7 +1350,7 @@ class NotificationService:
         """
         from django.urls import reverse
         
-        title = f"ðŸ† Achievement Unlocked: {achievement.title}"
+        title = f"🏆 Achievement Unlocked: {achievement.title}"
         body = f"Your team earned: {achievement.description}"
         url = reverse('organizations:team_detail', kwargs={'team_slug': team.slug})
         
@@ -1450,7 +1450,7 @@ class NotificationService:
             )
             
             logger.info(
-                f"Follow notification created: follower={follower_user.username} â†’ "
+                f"Follow notification created: follower={follower_user.username} → "
                 f"followee={followee_user.username} (notif_id={notification.id})"
             )
             
@@ -1458,7 +1458,7 @@ class NotificationService:
             
         except Exception as e:
             logger.error(
-                f"Failed to create follow notification: follower={follower_user.username} â†’ "
+                f"Failed to create follow notification: follower={follower_user.username} → "
                 f"followee={followee_user.username}, error: {e}",
                 exc_info=True
             )

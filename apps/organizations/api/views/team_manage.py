@@ -67,8 +67,10 @@ def api_login_required(view_func):
     return _wrapped
 
 from apps.common.background import run_task
+from apps.common.validators import validate_image_upload
 from apps.games.models import Game
 from apps.organizations.models import Team, TeamCompetitiveSettings, TeamMembership, TeamMembershipEvent, TeamInvite
+from apps.organizations.constants import DISCORD_BOT_PERMISSIONS
 from apps.organizations.services.roster_capacity import roster_full_message, roster_locked_message
 from apps.organizations.choices import MembershipRole, MembershipStatus, TeamStatus, MembershipEventType, RosterSlot
 from apps.accounts.models import User
@@ -1133,7 +1135,7 @@ def update_profile(request, slug):
     if banner:
         team.banner = banner
 
-    wrong = _field_error(team, {social_map.get(k, k) for k in data})
+    wrong = _field_error(team, {social_map.get(k, k) for k in data} | set(request.FILES))
     if wrong:
         return wrong
     team.save()
@@ -1296,14 +1298,10 @@ def upload_roster_photo(request, slug, membership_id):
     if not photo:
         return JsonResponse({'error': 'No roster_image file provided'}, status=400)
     
-    # Validate file type
-    allowed_types = ['image/jpeg', 'image/png', 'image/webp']
-    if photo.content_type not in allowed_types:
-        return JsonResponse({'error': 'Invalid file type. Only JPEG, PNG, and WebP are allowed.'}, status=400)
-    
-    # Validate file size (5 MB limit)
-    if photo.size > 5 * 1024 * 1024:
-        return JsonResponse({'error': 'File too large. Maximum size is 5 MB.'}, status=400)
+    try:
+        validate_image_upload(photo)
+    except ValidationError as exc:
+        return JsonResponse({'error': exc.messages[0]}, status=400)
     
     # Delete old photo if exists
     if membership.roster_image:
@@ -2184,7 +2182,7 @@ def update_payment_methods(request, slug):
                 'success': True,
                 'method': 'bank',
                 'active': bool(wallet.bank_account_number),
-                'masked': f'{wallet.bank_name} Â· {masked}' if wallet.bank_name else masked,
+                'masked': f'{wallet.bank_name} · {masked}' if wallet.bank_name else masked,
                 'message': 'Bank account updated.',
             })
 
@@ -2199,7 +2197,7 @@ def update_payment_methods(request, slug):
 @api_login_required
 @require_http_methods(["GET"])
 def discord_config(request, slug):
-    """GET /api/vnext/teams/<slug>/discord/ â€” current Discord config."""
+    """GET /api/vnext/teams/<slug>/discord/ — current Discord config."""
     team = get_object_or_404(Team, slug=slug, status=TeamStatus.ACTIVE)
     if not can_manage_discord(request.user, team):
         return JsonResponse({'error': 'You do not have permission to manage this team', 'error_code': 'INSUFFICIENT_PERMISSIONS'}, status=403)
@@ -2224,11 +2222,11 @@ def discord_config(request, slug):
         'discord_voice_channel_id': team.discord_voice_channel_id,
         'discord_captain_role_id': team.discord_captain_role_id,
         'discord_manager_role_id': team.discord_manager_role_id,
-        'discord_webhook_url_masked': 'â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢' if team.discord_webhook_url else '',
+        'discord_webhook_url_masked': '••••••••' if team.discord_webhook_url else '',
         'discord_url': team.discord_url,
         'discord_bot_active': bot_active,
         'discord_bot_invite_url': (
-            f'https://discord.com/api/oauth2/authorize?client_id={settings.DISCORD_CLIENT_ID}&permissions=8&scope=bot%20applications.commands'
+            f'https://discord.com/api/oauth2/authorize?client_id={settings.DISCORD_CLIENT_ID}&permissions={DISCORD_BOT_PERMISSIONS}&scope=bot%20applications.commands'
             if settings.DISCORD_CLIENT_ID else ''
         ),
     })
@@ -2321,7 +2319,7 @@ def discord_config_save(request, slug):
     return JsonResponse({
         'success': True,
         'discord_bot_active': team.discord_bot_active,
-        'message': 'Discord configuration saved. Bot presence is being verifiedâ€¦',
+        'message': 'Discord configuration saved. Bot presence is being verified…',
     })
 
 
@@ -2542,7 +2540,7 @@ def discord_test_webhook(request, slug):
     import requests as http_requests
     try:
         payload = {
-            'content': f'âœ… **{settings.BRAND["name"]} webhook test** â€” your Discord integration is working!',
+            'content': f'✅ **{settings.BRAND["name"]} webhook test** — your Discord integration is working!',
             'username': f"{team.name} via {settings.BRAND['name']}",
         }
         resp = http_requests.post(webhook_url, json=payload, timeout=5)
@@ -2565,7 +2563,7 @@ def discord_test_webhook(request, slug):
 @api_login_required
 @require_http_methods(["GET"])
 def community_data(request, slug):
-    """GET /api/vnext/teams/<slug>/community/ â€” aggregated feed data."""
+    """GET /api/vnext/teams/<slug>/community/ — aggregated feed data."""
     team = get_object_or_404(Team, slug=slug, status=TeamStatus.ACTIVE)
     is_member = team.vnext_memberships.filter(
         user=request.user, status='ACTIVE',
@@ -2624,7 +2622,7 @@ def community_data(request, slug):
 @api_login_required
 @require_http_methods(["POST"])
 def community_create_post(request, slug):
-    """POST /api/vnext/teams/<slug>/community/posts/ â€” create a team post/announcement."""
+    """POST /api/vnext/teams/<slug>/community/posts/ — create a team post/announcement."""
     team = get_object_or_404(Team, slug=slug, status=TeamStatus.ACTIVE)
     has_perm, reason = _check_manage_permissions(team, request.user)
     if not has_perm:
@@ -2748,7 +2746,7 @@ def profile_upload_media(request, slug):
 @api_login_required
 @require_http_methods(["POST"])
 def community_upload_media(request, slug):
-    """POST /api/vnext/teams/<slug>/community/media/ â€” upload gallery media."""
+    """POST /api/vnext/teams/<slug>/community/media/ — upload gallery media."""
     team = get_object_or_404(Team, slug=slug, status=TeamStatus.ACTIVE)
     has_perm, reason = _check_manage_permissions(team, request.user)
     if not has_perm:
@@ -2793,7 +2791,7 @@ def community_upload_media(request, slug):
 @api_login_required
 @require_http_methods(["POST"])
 def community_add_highlight(request, slug):
-    """POST /api/vnext/teams/<slug>/community/highlights/ â€” add a highlight reel."""
+    """POST /api/vnext/teams/<slug>/community/highlights/ — add a highlight reel."""
     team = get_object_or_404(Team, slug=slug, status=TeamStatus.ACTIVE)
     has_perm, reason = _check_manage_permissions(team, request.user)
     if not has_perm:
@@ -2935,7 +2933,7 @@ def apply_to_team(request, slug):
 @api_login_required
 @require_http_methods(["POST"])
 def withdraw_application(request, slug):
-    """POST /api/vnext/teams/<slug>/apply/withdraw/ â€” withdraw own pending request."""
+    """POST /api/vnext/teams/<slug>/apply/withdraw/ — withdraw own pending request."""
     team = get_object_or_404(Team, slug=slug, status=TeamStatus.ACTIVE)
     from apps.organizations.models.join_request import TeamJoinRequest
 
@@ -3012,7 +3010,7 @@ def offer_action(request, slug, request_id):
 @api_login_required
 @require_http_methods(["GET"])
 def list_join_requests(request, slug):
-    """GET /api/vnext/teams/<slug>/join-requests/ â€” list pending join requests (admin only)."""
+    """GET /api/vnext/teams/<slug>/join-requests/ — list pending join requests (admin only)."""
     team = get_object_or_404(Team, slug=slug, status=TeamStatus.ACTIVE)
     has_perm, reason = _check_manage_permissions(team, request.user)
     if not has_perm:
@@ -3166,7 +3164,7 @@ def review_join_request(request, slug, request_id):
 @api_login_required
 @require_http_methods(["GET"])
 def recruitment_positions(request, slug):
-    """GET /api/vnext/teams/<slug>/recruitment/positions/ â€” list open positions."""
+    """GET /api/vnext/teams/<slug>/recruitment/positions/ — list open positions."""
     team = get_object_or_404(Team, slug=slug, status=TeamStatus.ACTIVE)
     has_perm, reason = _check_manage_permissions(team, request.user)
     if not has_perm:
@@ -3206,7 +3204,7 @@ def recruitment_positions(request, slug):
 @api_login_required
 @require_http_methods(["POST"])
 def recruitment_position_save(request, slug):
-    """POST /api/vnext/teams/<slug>/recruitment/positions/save/ â€” create or update position."""
+    """POST /api/vnext/teams/<slug>/recruitment/positions/save/ — create or update position."""
     team = get_object_or_404(Team, slug=slug, status=TeamStatus.ACTIVE)
     has_perm, reason = _check_manage_permissions(team, request.user)
     if not has_perm:
@@ -3398,7 +3396,7 @@ def discovery_lft_profile_save(request):
 @api_login_required
 @require_http_methods(["GET"])
 def recruitment_requirements(request, slug):
-    """GET /api/vnext/teams/<slug>/recruitment/requirements/ â€” list requirements."""
+    """GET /api/vnext/teams/<slug>/recruitment/requirements/ — list requirements."""
     team = get_object_or_404(Team, slug=slug, status=TeamStatus.ACTIVE)
     has_perm, reason = _check_manage_permissions(team, request.user)
     if not has_perm:
@@ -3589,7 +3587,7 @@ def advance_tryout(request, slug, request_id):
 @api_login_required
 @require_http_methods(["POST"])
 def toggle_activity_pin(request, slug, activity_id):
-    """POST /api/vnext/teams/<slug>/activity/<id>/pin/ â€” toggle pin on activity log entry."""
+    """POST /api/vnext/teams/<slug>/activity/<id>/pin/ — toggle pin on activity log entry."""
     team = get_object_or_404(Team, slug=slug, status=TeamStatus.ACTIVE)
     has_perm, reason = _check_manage_permissions(team, request.user)
     if not has_perm:
@@ -3697,7 +3695,7 @@ def set_trophy_layout(request, slug):
 @api_login_required
 @require_http_methods(["POST"])
 def save_trophy(request, slug):
-    """POST /api/vnext/teams/<slug>/trophies/save/ â€” add or edit trophy entry."""
+    """POST /api/vnext/teams/<slug>/trophies/save/ — add or edit trophy entry."""
     team = get_object_or_404(Team, slug=slug, status=TeamStatus.ACTIVE)
     has_perm, reason = _check_manage_permissions(team, request.user)
     if not has_perm:
@@ -3764,7 +3762,7 @@ def delete_trophy(request, slug, trophy_id):
 @api_login_required
 @require_http_methods(["GET"])
 def list_merch(request, slug):
-    """GET /api/vnext/teams/<slug>/merch/ â€” list merch items from metadata."""
+    """GET /api/vnext/teams/<slug>/merch/ — list merch items from metadata."""
     team = get_object_or_404(Team, slug=slug, status=TeamStatus.ACTIVE)
     meta = team.metadata or {}
     return JsonResponse({'merch': meta.get('merch_items', [])})
@@ -3773,7 +3771,7 @@ def list_merch(request, slug):
 @api_login_required
 @require_http_methods(["POST"])
 def save_merch(request, slug):
-    """POST /api/vnext/teams/<slug>/merch/save/ â€” add or edit merch item."""
+    """POST /api/vnext/teams/<slug>/merch/save/ — add or edit merch item."""
     team = get_object_or_404(Team, slug=slug, status=TeamStatus.ACTIVE)
     has_perm, reason = _check_manage_permissions(team, request.user)
     if not has_perm:
@@ -3839,7 +3837,7 @@ def delete_merch(request, slug, merch_id):
 @api_login_required
 @require_http_methods(["POST"])
 def add_manual_milestone(request, slug):
-    """POST /api/vnext/teams/<slug>/milestones/add/ â€” add a custom milestone entry."""
+    """POST /api/vnext/teams/<slug>/milestones/add/ — add a custom milestone entry."""
     team = get_object_or_404(Team, slug=slug, status=TeamStatus.ACTIVE)
     has_perm, reason = _check_manage_permissions(team, request.user)
     if not has_perm:
@@ -3968,7 +3966,7 @@ def delete_sponsor(request, slug, sponsor_id):
 @api_login_required
 @require_http_methods(["GET"])
 def list_journey_milestones(request, slug):
-    """GET /api/vnext/teams/<slug>/journey/ â€” list all curated journey milestones."""
+    """GET /api/vnext/teams/<slug>/journey/ — list all curated journey milestones."""
     team = get_object_or_404(Team, slug=slug, status=TeamStatus.ACTIVE)
     has_perm, reason = _check_manage_permissions(team, request.user)
     if not has_perm:
@@ -3995,7 +3993,7 @@ def list_journey_milestones(request, slug):
 @api_login_required
 @require_http_methods(["POST"])
 def save_journey_milestone(request, slug):
-    """POST /api/vnext/teams/<slug>/journey/save/ â€” create or update a journey milestone."""
+    """POST /api/vnext/teams/<slug>/journey/save/ — create or update a journey milestone."""
     team = get_object_or_404(Team, slug=slug, status=TeamStatus.ACTIVE)
     has_perm, reason = _check_manage_permissions(team, request.user)
     if not has_perm:
@@ -4082,7 +4080,7 @@ def save_journey_milestone(request, slug):
 @api_login_required
 @require_http_methods(["POST"])
 def delete_journey_milestone(request, slug, milestone_id):
-    """POST /api/vnext/teams/<slug>/journey/<id>/delete/ â€” delete a journey milestone."""
+    """POST /api/vnext/teams/<slug>/journey/<id>/delete/ — delete a journey milestone."""
     team = get_object_or_404(Team, slug=slug, status=TeamStatus.ACTIVE)
     has_perm, reason = _check_manage_permissions(team, request.user)
     if not has_perm:
@@ -4100,7 +4098,7 @@ def delete_journey_milestone(request, slug, milestone_id):
 @api_login_required
 @require_http_methods(["POST"])
 def toggle_journey_visibility(request, slug, milestone_id):
-    """POST /api/vnext/teams/<slug>/journey/<id>/toggle/ â€” toggle milestone visibility."""
+    """POST /api/vnext/teams/<slug>/journey/<id>/toggle/ — toggle milestone visibility."""
     team = get_object_or_404(Team, slug=slug, status=TeamStatus.ACTIVE)
     has_perm, reason = _check_manage_permissions(team, request.user)
     if not has_perm:
@@ -4125,7 +4123,7 @@ def toggle_journey_visibility(request, slug, milestone_id):
 @api_login_required
 @require_http_methods(["GET"])
 def journey_suggestions(request, slug):
-    """GET /api/vnext/teams/<slug>/journey/suggestions/ â€” auto-detected milestone suggestions."""
+    """GET /api/vnext/teams/<slug>/journey/suggestions/ — auto-detected milestone suggestions."""
     team = get_object_or_404(Team, slug=slug, status=TeamStatus.ACTIVE)
     has_perm, reason = _check_manage_permissions(team, request.user)
     if not has_perm:
@@ -4139,7 +4137,7 @@ def journey_suggestions(request, slug):
 @api_login_required
 @require_http_methods(["POST"])
 def dismiss_journey_suggestion(request, slug):
-    """POST /api/vnext/teams/<slug>/journey/suggestions/dismiss/ â€” dismiss a suggested milestone."""
+    """POST /api/vnext/teams/<slug>/journey/suggestions/dismiss/ — dismiss a suggested milestone."""
     team = get_object_or_404(Team, slug=slug, status=TeamStatus.ACTIVE)
     has_perm, reason = _check_manage_permissions(team, request.user)
     if not has_perm:

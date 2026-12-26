@@ -639,7 +639,6 @@ def vnext_hub(request):
 
     # Platform stats (for hero counters)
     stats = {
-        'live_matches': 0,
         'total_prize_pool': 0,
         'teams_active': 0,
         'players_online': 0,

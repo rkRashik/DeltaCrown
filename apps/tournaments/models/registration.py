@@ -301,7 +301,7 @@ class Registration(SoftDeleteModel, TimestampedModel):
 
     def __str__(self) -> str:
         participant = self.user.username if self.user else f"Team {self.team_id}"
-        return f"{participant} â†’ {self.tournament.name} ({self.get_status_display()})"
+        return f"{participant} → {self.tournament.name} ({self.get_status_display()})"
     def save(self, *args, **kwargs):
         if not self.registration_number:
             self.registration_number = self._generate_registration_number()

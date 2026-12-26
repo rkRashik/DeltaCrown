@@ -791,6 +791,7 @@ def _build_leaderboard_stats_context(team: Team, is_restricted: bool) -> Dict[st
         defaults['current_streak'] = canonical['current_streak']
         defaults['streak_type'] = canonical['streak_type']
         defaults['longest_win_streak'] = max(defaults['longest_win_streak'], canonical['longest_win_streak'])
+    defaults['tournaments_played'] = max(defaults['tournaments_played'], canonical['tournaments_played'])
     defaults['showdown_matches'] = canonical['showdown_matches']
     defaults['bounty_matches'] = canonical['bounty_matches']
     defaults['dropzone_placements'] = canonical['dropzone_placements']
@@ -809,6 +810,7 @@ def _build_canonical_competitive_stats(team: Team) -> Dict[str, Any]:
     from django.db.models import Q
 
     logger = logging.getLogger(__name__)
+    events = set()
     results = []
     showdown_count = 0
     bounty_count = 0
@@ -874,10 +876,11 @@ def _build_canonical_competitive_stats(team: Team) -> Dict[str, Any]:
                 team_matches_q([team.id]),
                 state='completed',
             )
-            .only('id', 'participant1_id', 'participant2_id', 'winner_id', 'updated_at')
+            .only('id', 'tournament_id', 'participant1_id', 'participant2_id', 'winner_id', 'updated_at')
             .order_by('-updated_at')
         )
         for match in matches:
+            events.add(match.tournament_id)
             winner_id = getattr(match, 'winner_id', None)
             if not winner_id:
                 outcome = 'D'
@@ -925,6 +928,7 @@ def _build_canonical_competitive_stats(team: Team) -> Dict[str, Any]:
         'streak_type': streak_type,
         'longest_win_streak': longest,
         'showdown_matches': showdown_count,
+        'tournaments_played': len(events),
         'bounty_matches': bounty_count,
         'dropzone_placements': dropzone_placements,
     }
@@ -1494,7 +1498,7 @@ def _build_upcoming_matches_context(team: Team, is_restricted: bool) -> List[Dic
                 'opponent_name': opponents[m.id][1],
                 'opponent_id': opponents[m.id][0],
                 'scheduled_time': m.scheduled_time,
-                'format': getattr(m, 'best_of', 'BO1'),
+                'format': f'BO{m.best_of}' if (m.best_of or 1) > 1 else '',
                 'stream_url': getattr(m, 'stream_url', ''),
                 'state': m.state,
             }
@@ -1663,9 +1667,8 @@ def _build_challenges_context(team: Team, is_restricted: bool) -> Dict[str, Any]
             )
 
             # Format display
-            format_str = f'BO{c.best_of}'
-            if c.game:
-                format_str = f'{c.game.short_code} {format_str}'
+            format_str = ' '.join(filter(None, [
+                c.game.short_code if c.game else '', f'BO{c.best_of}' if (c.best_of or 1) > 1 else '']))
 
             items.append({
                 'id': str(c.pk),
@@ -1781,7 +1784,7 @@ def _build_match_history_context(team: Team, is_restricted: bool) -> List[Dict[s
                 'maps': map_scores,
                 'tournament_name': getattr(m.tournament, 'name', '') if m.tournament_id else '',
                 'match_type': getattr(m, 'match_type', 'official'),
-                'format': f'BO{getattr(m, "best_of", 1) or 1}',
+                'format': f'BO{m.best_of}' if (m.best_of or 1) > 1 else '',
                 'round_label': f'Round {getattr(m, "round_number", "")}'.strip(),
                 'match_label': f'Match {getattr(m, "match_number", "")}'.strip(),
                 'state_label': m.get_state_display() if hasattr(m, 'get_state_display') else getattr(m, 'state', ''),

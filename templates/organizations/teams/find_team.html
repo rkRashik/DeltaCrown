@@ -149,7 +149,7 @@
       {% if passports %}
       <label>Game ID to show<select name="passport_id">{% for p in passports %}<option value="{{ p.id }}"{% if p.game_slug == game.slug %} selected{% endif %}>{{ p.label }}</option>{% endfor %}</select></label>
       {% else %}
-      <p class="ft-note">Add a public Game ID so teams can see your game and rank. <a href="{% url 'user_profile:profile_settings' %}#game-passports">Add a Game ID</a></p>
+      <p class="ft-note">Add a public Game ID so teams can see your game and rank. <a href="{% url 'user_profile:profile_settings_section' section='game-passports' %}">Add a Game ID</a></p>
       {% endif %}
       <label>Roles you play<input class="ol-input" name="primary_roles" value="{{ career.primary_roles|join:', ' }}" placeholder="Duelist, IGL" maxlength="120" required></label>
       <label>You can also play<input class="ol-input" name="secondary_roles" value="{{ career.secondary_roles|join:', ' }}" placeholder="Optional" maxlength="120"></label>

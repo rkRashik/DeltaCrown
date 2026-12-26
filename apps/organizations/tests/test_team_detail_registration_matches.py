@@ -97,6 +97,8 @@ class TeamDetailRegistrationMatchTests(TestCase):
         self.assertEqual(len(context["match_history"]), 1)
         self.assertEqual(context["match_history"][0]["opponent_name"], self.opponent.name)
         self.assertEqual(context["match_history"][0]["score"], "3-0")
+        self.assertEqual(context["match_history"][0]["format"], "")  # one game: no "BO1"
+        self.assertEqual(context["leaderboard_stats"]["tournaments_played"], 1)
 
     def test_empty_registration_team_does_not_crash(self):
         context = get_team_detail_context(team_slug=self.team.slug)

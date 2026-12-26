@@ -21,6 +21,9 @@
     }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, status: r.status, data: d }; }); });
   }
 
+  function toast(msg, bad) { if (window.DCToast) window.DCToast.show(msg, bad ? "error" : "success"); else window.alert(msg); }
+  function fail(btn, r) { btn.disabled = false; toast((r && (r.data.safe_message || r.data.error)) || "No connection. Try again.", true); }
+
   /* Tabs: the hash keeps a tab shareable and the back button honest. */
   function show(name, push) {
     if (!$('[data-td-panel="' + name + '"]')) name = "overview";
@@ -54,8 +57,8 @@
           });
           var n = $("[data-td-followers]");
           if (n) n.textContent = r.data.follower_count;
-        }
-      }).finally(function () { btn.disabled = false; });
+        } else fail(btn, r);
+      }).catch(function () { fail(btn); }).finally(function () { btn.disabled = false; });
     });
   });
 
@@ -88,12 +91,12 @@
   if (wd) wd.addEventListener("click", function () {
     if (!window.confirm("Withdraw your request to join?")) return;
     wd.disabled = true;
-    post("/api/vnext/teams/" + encodeURIComponent(slug) + "/apply/withdraw/").then(function () { location.reload(); });
+    post("/api/vnext/teams/" + encodeURIComponent(slug) + "/apply/withdraw/").then(function (r) { if (r.ok) location.reload(); else fail(wd, r); }, function () { fail(wd); });
   });
   $$("[data-td-invite]").forEach(function (b) {
     b.addEventListener("click", function () {
       b.disabled = true;
-      post("/api/vnext/teams/invites/membership/" + encodeURIComponent(b.dataset.inviteId) + "/" + b.dataset.tdInvite + "/").then(function () { location.reload(); });
+      post("/api/vnext/teams/invites/membership/" + encodeURIComponent(b.dataset.inviteId) + "/" + b.dataset.tdInvite + "/").then(function (r) { if (r.ok) location.reload(); else fail(b, r); }, function () { fail(b); });
     });
   });
 
@@ -102,9 +105,7 @@
   if (sh) sh.addEventListener("click", function () {
     var data = { title: document.title, url: location.origin + location.pathname };
     if (navigator.share) { navigator.share(data).catch(function () {}); return; }
-    if (navigator.clipboard) navigator.clipboard.writeText(data.url).then(function () {
-      var o = sh.title; sh.title = "Link copied"; setTimeout(function () { sh.title = o; }, 1500);
-    });
+    if (navigator.clipboard) navigator.clipboard.writeText(data.url).then(function () { toast("Link copied"); });
   });
 
   /* Team chat: the same endpoints the Team HQ Discord tab uses. Members and team admins only (the server checks). */
@@ -144,10 +145,9 @@
       var text = box.value.trim(); if (!text) return;
       var b = $("button", form); b.disabled = true;
       post(api + "send/", { content: text }).then(function (r) {
-        b.disabled = false;
-        if (!r.ok) { alert(r.data.error || "Could not send. Try again."); return; }
-        box.value = ""; pull(false);
-      });
+        if (!r.ok) { fail(b, r); return; }
+        b.disabled = false; box.value = ""; pull(false);
+      }, function () { fail(b); });
     });
   }
 })();

@@ -20,6 +20,7 @@ from django.shortcuts import render, redirect
 from django.contrib import messages
 from django.conf import settings
 from apps.common.seo import absolute_url, breadcrumb_schema, build_seo, truncate_meta
+from apps.organizations.constants import DISCORD_BOT_PERMISSIONS
 from apps.organizations.templatetags.org_media import safe_href
 
 logger = logging.getLogger(__name__)
@@ -494,6 +495,7 @@ def team_manage(request, team_slug, org_slug=None):
                     'round_number': m.round_number,
                     'state': m.state,
                     'is_live': m.state == 'live',
+                    'is_overdue': bool(m._stale),
                 })
         except Exception:
             pass
@@ -506,7 +508,7 @@ def team_manage(request, team_slug, org_slug=None):
             if nxt:
                 hq_brief.append({
                     'key': f"match{nxt['match_id']}{nxt['state']}", 'icon': 'swords', 'tone': 'live' if live else 'info',
-                    'title': 'Match live now' if live else 'Next match', 'text': f"vs {nxt['opponent']} · {nxt['tournament_name']}",
+                    'title': 'Match live now' if live else 'Match not played yet' if nxt['is_overdue'] else 'Next match', 'text': f"vs {nxt['opponent']} · {nxt['tournament_name']}",
                     'route': 'competition',
                 })
             if is_admin:
@@ -601,7 +603,7 @@ def team_manage(request, team_slug, org_slug=None):
             'team_tournament_history': team_tournament_history,
             # Discord bot invite URL
             'discord_bot_invite_url': (
-                f'https://discord.com/api/oauth2/authorize?client_id={settings.DISCORD_CLIENT_ID}&permissions=8&scope=bot%20applications.commands'
+                f'https://discord.com/api/oauth2/authorize?client_id={settings.DISCORD_CLIENT_ID}&permissions={DISCORD_BOT_PERMISSIONS}&scope=bot%20applications.commands'
                 if settings.DISCORD_CLIENT_ID else ''
             ),
         }

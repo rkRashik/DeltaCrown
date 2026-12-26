@@ -111,7 +111,7 @@
   .odx-crest--lg { --size: 44px; border-radius: 12px; font-size: 15px; }
   .odx-leader__name { font-size: 16px; }
   .odx-leader__meta { font-size: 13px; }
-  .odx-leader__stats dt { font-size: 11px; }
+  .odx-leader__stats dt { font-size: 12px; }
   .odx-leader__stats div:first-child { display: none; }
 
   .odx-filters { width: 100%; display: grid; grid-template-columns: 1fr auto; }

@@ -78,11 +78,11 @@ class TestOrganizationCreationAPI:
         """Test creating organization with custom slug"""
         response = self.client.post('/api/vnext/organizations/create/', {
             'name': 'Team Liquid',
-            'slug': 'tl',
+            'slug': 'liquid',
         }, format='json')
         
         assert response.status_code == http_status.HTTP_201_CREATED
-        assert response.data['organization_slug'] == 'tl'
+        assert response.data['organization_slug'] == 'liquid'
     
     @override_settings(
         TEAM_VNEXT_ADAPTER_ENABLED=True,

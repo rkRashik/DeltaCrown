@@ -44,6 +44,17 @@ REVIEWED_URL_TAGS = {
         "{% url 'organizations:team_create' %}",
         "{% url 'organizations:org_control_plane' org_slug=organization.slug %}",
     ],
+    # Organization create rebuilt: someone who already owns one gets links to it instead of the form.
+    "templates/organizations/org/org_create.html": [
+        "{% url 'organizations:org_directory' %}",
+        "{% url 'organizations:organization_detail' org_slug=owned_org.slug %}",
+        "{% url 'organizations:org_control_plane' org_slug=owned_org.slug %}",
+    ],
+    # Invitations page rebuilt: links to find a team and to withdraw a join request.
+    "templates/organizations/team/team_invites.html": [
+        "{% url 'organizations:team_find' %}",
+        "{% url 'organizations_api:team_withdraw_application' r.team.slug %}",
+    ],
     # Organization settings rebuilt: public page link and new-team link; everything else posts to /api/vnext/orgs/.
     "templates/organizations/org/org_control_plane.html": [
         "{% url 'organizations:organization_detail' org_slug=organization.slug %}",
