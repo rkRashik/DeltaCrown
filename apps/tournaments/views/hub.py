@@ -6217,8 +6217,9 @@ class HubMatchRescheduleAdminAPIView(LoginRequiredMixin, View):
         emails = [u.email for u in recipients if u.email]
         if emails:
             try:
-                from django.core.mail import send_mail
-                send_mail(title, text + f"\n\nOpen the TOC: {request.build_absolute_uri(url)}", None, emails, fail_silently=True)
+                from django.core.mail import send_mass_mail
+                body = text + f"\n\nOpen the TOC: {request.build_absolute_uri(url)}"
+                send_mass_mail([(title, body, None, [to]) for to in emails], fail_silently=True)
             except Exception:
                 logger.exception('reschedule admin email failed')
         return _json_response({'success': True, 'notified': len(recipients)}, cache_control='no-store')

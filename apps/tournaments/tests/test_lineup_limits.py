@@ -4,6 +4,7 @@ from datetime import timedelta
 
 import pytest
 from django.contrib.auth import get_user_model
+from django.core import mail
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
@@ -91,6 +92,7 @@ def test_a_captain_of_a_big_team_leaves_players_out(client, squad_game):
     client.post(url, {**form, f"member_{members[5].id}_roster_slot": "NOT_PLAYING"})
     entry = Registration.objects.get(tournament=event)
     lineup = entry.lineup_snapshot
+    assert mail.outbox and all(len(m.to) == 1 and "Sign-up received" in m.subject for m in mail.outbox), "one private email each"
     sent = client.get(reverse("tournaments:dynamic_registration_success", kwargs={"tournament_slug": event.slug, "registration_id": entry.id})).content.decode()
     assert "Waiting for approval" in sent and "confirmed" not in sent.split("</title>")[0], "an entry the organizer has not approved"
     assert {entry["username"] for entry in lineup} == {f"squad_{number}" for number in range(5)}

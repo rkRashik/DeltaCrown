@@ -211,9 +211,20 @@ def resolve_participant_lobby_access(
 REMINDER_MARKERS_KEY = "auto_reminder_marks"
 
 
+def split_notes(lobby_info: Dict[str, Any]) -> Dict[str, Any]:
+	"""Keep organizers' private notes in ``staff_notes``; ``notes`` is the room note players see.
+
+	Both used to share ``notes``: a list for organizers, text for the room.
+	"""
+	if isinstance(lobby_info.get("notes"), list):
+		lobby_info["staff_notes"] = lobby_info["notes"] + (lobby_info.get("staff_notes") or [])
+		lobby_info["notes"] = ""
+	return lobby_info
+
+
 def _normalize_lobby_info(raw: Any) -> Dict[str, Any]:
 	if isinstance(raw, dict):
-		return dict(raw)
+		return split_notes(dict(raw))
 	return {}
 
 
@@ -231,13 +242,14 @@ _AUTO_CODE = re.compile(r"^[A-Z0-9]{4}\d{5}[0-9A-F]{4}$")
 
 
 def public_lobby_info(lobby_info: Dict[str, Any]) -> Dict[str, Any]:
-	"""Copy of ``lobby_info`` without the platform's auto-generated match code.
+	"""Copy of ``lobby_info`` without the platform's auto-generated match code or the organizers' private notes.
 
 	``build_match_lobby_code`` makes an internal reference, not the in-game room number the host shares.
 	Players must see a room number only once a host has entered one, so the placeholder is blanked here
 	(stored data is left alone). A code the host typed is kept even if the flag is still set.
 	"""
-	info = dict(lobby_info or {})
+	info = split_notes(dict(lobby_info or {}))
+	info.pop("staff_notes", None)
 	code = str(info.get("lobby_code") or "").strip()
 	if info.get("auto_created") and _AUTO_CODE.match(code):
 		for key in ("lobby_code", "room_number", "code"):

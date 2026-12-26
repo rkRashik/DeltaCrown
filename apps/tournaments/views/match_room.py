@@ -42,6 +42,7 @@ from apps.tournaments.models.dispute import DisputeRecord
 from apps.tournaments.services.match_lobby_service import (
     LOBBY_OPENS_BEFORE_MINUTES,
     public_lobby_info,
+    split_notes,
     resolve_participant_lobby_access,
 )
 from apps.tournaments.services.lobby_policy_profile import (
@@ -1357,7 +1358,7 @@ def _ensure_match_workflow(match: Match, persist: bool = False) -> Tuple[Dict[st
         has_maps=getattr(game, "category", "") != "MOBA",
     )
 
-    lobby_info = _safe_dict(getattr(match, "lobby_info", {}))
+    lobby_info = split_notes(_safe_dict(getattr(match, "lobby_info", {})))
     defaults = _build_default_workflow(
         match=match,
         phase_mode=phase_mode,

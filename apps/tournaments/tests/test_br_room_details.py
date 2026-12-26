@@ -33,7 +33,16 @@ def test_room_details_reach_confirmed_players_only(client, django_user_model):
     assert client.post(url, {**room, 'map_name': 'Purgatory'}, content_type='application/json').json() == {'notified': 0}
     assert list(Notification.objects.filter(title__contains='Lobby 1 is open').values_list('recipient__username', flat=True)) == ['br_in']
 
+    # A private note, the room note, and opening the lobby again: all three used to share one field.
+    match_api = f'/api/toc/{event.slug}/matches/{lobby.id}/'
+    lobby.refresh_from_db()
+    lobby.lobby_info = {**lobby.lobby_info, 'notes': 'Join on time'}
+    lobby.save()
+    assert client.post(f'{match_api}add-note/', {'text': 'Watch this player'}, content_type='application/json').status_code == 200
+    assert [note['text'] for note in client.get(f'{match_api}detail/').json()['notes']] == ['Watch this player']
+
     client.force_login(player)
+    assert 'Watch this player' not in client.get(hub).content.decode()
     seen = client.get(hub).json()['br_lobbies'][0]
     assert (seen['room_code'], seen['room_password'], seen['map_name']) == ('774421', 'gg12', 'Purgatory')
     home, page = reverse('tournaments:tournament_hub', args=[event.slug]), reverse('tournaments:detail', args=[event.slug])
