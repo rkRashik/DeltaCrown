@@ -1,0 +1,25 @@
+{% extends "staffconsole/base.html" %}
+{% block title %}Edit {{ title }}{% endblock %}
+{% block heading %}{{ section.title }}{% endblock %}
+{% block content %}
+<a class="sc-back" href="{% url 'control:section_detail' section.key obj.pk %}"><i class="ph ph-arrow-left"></i>{{ title }}</a>
+<header class="sc-head"><div><h1>Edit {{ title }}</h1><p>Only these details can be changed here. Everything else lives in the TOC{% if request.user.is_superuser %} or the Database{% endif %}.</p></div></header>
+<form method="post" class="sc-card sc-form-wrap sc-edit" novalidate>
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="sc-alert sc-alert--err" role="alert"><i class="ph ph-warning-circle"></i><div>{{ form.non_field_errors|join:" " }}</div></div>{% endif %}
+  {% for field in form %}
+    {% if field.field.widget.input_type == "checkbox" %}
+    <label class="sc-check">{{ field }} {{ field.label }}</label>
+    {% else %}
+    <label class="sc-label" for="{{ field.id_for_label }}">{{ field.label }}{% if not field.field.required %} <small>optional</small>{% endif %}</label>
+    {{ field }}
+    {% endif %}
+    {% if field.help_text %}<p class="sc-note sc-note--flush">{{ field.help_text }}</p>{% endif %}
+    {% for e in field.errors %}<p class="sc-field-error" role="alert">{{ e }}</p>{% endfor %}
+  {% endfor %}
+  <div class="sc-form-foot">
+    <a class="sc-btn" href="{% url 'control:section_detail' section.key obj.pk %}">Cancel</a>
+    <button class="sc-btn sc-btn--gold" type="submit">Save changes</button>
+  </div>
+</form>
+{% endblock %}

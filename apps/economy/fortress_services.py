@@ -261,6 +261,48 @@ def fortress_airdrop(
     }
 
 
+def fortress_clawback(
+    target_username: str,
+    amount_dc: int,
+    note: str,
+    actor: "AbstractUser",
+) -> dict:
+    """Move `amount_dc` DC from a user's wallet back to the Master Treasury (the reverse of an airdrop)."""
+    if amount_dc <= 0:
+        raise FortressError("fortress_clawback: amount_dc must be positive.")
+
+    op_id = uuid.uuid4().hex[:16]
+    with db_transaction.atomic():
+        try:
+            target_wallet = (
+                DeltaCrownWallet.objects.select_for_update().select_related("profile__user")
+                .get(profile__user__username=target_username, is_treasury=False)
+            )
+        except DeltaCrownWallet.DoesNotExist:
+            raise UserWalletNotFound(f"No wallet found for username '{target_username}'.")
+        if int(target_wallet.cached_balance) < amount_dc:
+            raise FortressError(f"{target_username} has only {int(target_wallet.cached_balance)} coins.")
+        treasury = DeltaCrownWallet.objects.select_for_update().get(pk=get_master_treasury().pk)
+
+        user_txn = DeltaCrownTransaction.objects.create(
+            wallet=target_wallet, amount=-amount_dc, reason=DeltaCrownTransaction.Reason.MANUAL_ADJUST,
+            note=f"[FORTRESS CLAWBACK] to Treasury | {note} | by {actor.username}"[:255],
+            created_by=actor, idempotency_key=f"fortress_clawback_user_{op_id}",
+        )
+        target_wallet.recalc_and_save()
+        DeltaCrownTransaction.objects.create(
+            wallet=treasury, amount=amount_dc, reason=DeltaCrownTransaction.Reason.MANUAL_ADJUST,
+            note=f"[FORTRESS CLAWBACK IN] from {target_username} | {note} | by {actor.username}"[:255],
+            created_by=actor, idempotency_key=f"fortress_clawback_treasury_{op_id}",
+        )
+        treasury.recalc_and_save()
+
+    _write_audit("CLAWBACK", actor, note=f"<- {target_username}: {note}", amount=amount_dc,
+                 target_wallet=target_wallet, target_label=target_username)
+    target_wallet.refresh_from_db()
+    return {"user_txn_id": user_txn.pk, "new_user_balance": int(target_wallet.cached_balance)}
+
+
 # ---------------------------------------------------------------------------
 # Task 1c: fortress_approve_topup
 # ---------------------------------------------------------------------------

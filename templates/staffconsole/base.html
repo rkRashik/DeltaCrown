@@ -1,0 +1,54 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>{% block title %}Overview{% endblock %} | OwnLobby Control</title>
+  {% include "partials/ol_theme_boot.html" %}
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/@phosphor-icons/web"></script>
+  <link rel="stylesheet" href="{% static 'staffconsole/staff.css' %}?v={{ STATIC_VERSION }}">
+</head>
+<body class="sc">
+  <input type="checkbox" id="sc-menu" class="sc-menu-toggle" aria-label="Open menu">
+  <aside class="sc-side">
+    <a class="sc-brand" href="{% url 'control:overview' %}">
+      {% include "partials/brand_logo.html" with surface="auto" %}
+      <span class="sc-brand__tag">Control</span>
+    </a>
+    <nav class="sc-nav" aria-label="OwnLobby Control">
+      <a class="sc-nav__item{% if active == 'overview' %} is-active{% endif %}" href="{% url 'control:overview' %}"{% if active == 'overview' %} aria-current="page"{% endif %}><i class="ph ph-squares-four"></i>Overview</a>
+      <a class="sc-nav__item sc-nav__search{% if active == 'search' %} is-active{% endif %}" href="{% url 'control:search' %}"><i class="ph ph-magnifying-glass"></i>Search</a>
+      {% for group, items in nav %}
+        <p class="sc-nav__group">{{ group }}</p>
+        {% for item in items %}<a class="sc-nav__item{% if active == item.key %} is-active{% endif %}" href="{{ item.url }}"{% if active == item.key %} aria-current="page"{% endif %}><i class="ph ph-{{ item.icon }}"></i>{{ item.label }}{% if item.count %}<span class="sc-nav__count" aria-label="{{ item.count }} waiting">{{ item.count }}</span>{% endif %}</a>{% endfor %}
+      {% endfor %}
+    </nav>
+    <div class="sc-side__foot">
+      <a class="sc-nav__item{% if active == 'security' %} is-active{% endif %}" href="{% url 'control:security' %}"><i class="ph ph-lock-key"></i>Your security</a>
+      {% if can_open_database %}<a class="sc-nav__item" href="{% url 'admin_entry' %}?db=1"><i class="ph ph-database"></i>Super admin (Database)</a>{% endif %}
+      <a class="sc-nav__item" href="/"><i class="ph ph-arrow-square-out"></i>Open the site</a>
+      <button type="button" class="sc-nav__item sc-theme" data-click="olToggleTheme"><i class="ph ph-circle-half"></i>Light or dark</button>
+    </div>
+  </aside>
+  <label for="sc-menu" class="sc-scrim" aria-hidden="true"></label>
+  <main class="sc-main">
+    <div class="sc-topbar">
+      <label for="sc-menu" class="sc-burger" aria-label="Menu"><i class="ph ph-list"></i></label>
+      <span class="sc-topbar__title">{% block heading %}Overview{% endblock %}</span>
+      <form class="sc-search sc-search--top" method="get" action="{% url 'control:search' %}" role="search">
+        <i class="ph ph-magnifying-glass" aria-hidden="true"></i>
+        <input type="search" name="q" value="{% if active == 'search' %}{{ q }}{% endif %}" placeholder="Search players, teams, payments" aria-label="Search everything">
+      </form>
+      <span class="sc-user">{{ request.user.username }}</span>{% if can_open_database %}<a class="sc-role sc-role--switch" href="{% url 'admin_entry' %}?db=1" title="Open the full Database, for super admins" aria-label="Super admin: open the Database"><span class="sc-role__text">Super admin</span><i class="ph ph-arrow-up-right sc-role__desk" aria-hidden="true"></i><i class="ph ph-database sc-role__phone" aria-hidden="true"></i></a>{% else %}<span class="sc-role">Staff</span>{% endif %}
+      <form method="post" action="{% url 'account:logout' %}" class="sc-logout">{% csrf_token %}<button type="submit" class="sc-btn sc-btn--quiet" aria-label="Sign out"><i class="ph ph-sign-out"></i><span class="sc-logout__text">Sign out</span></button></form>
+    </div>
+    {% if messages %}<div class="sc-toasts" role="status">{% for m in messages %}<p class="sc-toast sc-toast--{{ m.tags }}"><i class="ph ph-{% if m.level >= 40 %}warning-circle{% else %}check-circle{% endif %}"></i>{{ m }}</p>{% endfor %}</div>{% endif %}
+    {% block content %}{% endblock %}
+  </main>
+  <script src="{% static 'js/csp-delegator.js' %}?v={{ STATIC_VERSION }}"></script>
+</body>
+</html>

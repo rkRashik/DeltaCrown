@@ -1,0 +1,28 @@
+/* OwnLobby staff console: small polish on top of Unfold (loaded on every admin page via UNFOLD["STYLES"]). */
+
+/* Needs-your-attention list on the dashboard. */
+.ol-needs { border: 1px solid var(--color-base-200); border-radius: 14px; background: #fff; overflow: hidden; }
+.dark .ol-needs { border-color: var(--color-base-800); background: var(--color-base-900); }
+.ol-needs__head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 16px 20px 12px; }
+.ol-needs__head h2 { margin: 0; font-size: 15px; font-weight: 600; color: var(--color-base-900); }
+.dark .ol-needs__head h2 { color: var(--color-base-100); }
+.ol-needs__head span { font-size: 13px; color: var(--color-base-500); }
+.ol-needs__list { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); border-top: 1px solid var(--color-base-200); }
+.dark .ol-needs__list { border-color: var(--color-base-800); }
+.ol-need { display: flex; align-items: center; gap: 14px; padding: 14px 20px; text-decoration: none !important; color: inherit; border-bottom: 1px solid var(--color-base-200); border-right: 1px solid var(--color-base-200); transition: background .15s; }
+.dark .ol-need { border-color: var(--color-base-800); }
+.ol-need:hover { background: var(--color-base-50); }
+.dark .ol-need:hover { background: var(--color-base-800); }
+.ol-need .material-symbols-outlined { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 10px; font-size: 20px; color: var(--color-primary-600); background: color-mix(in srgb, var(--color-primary-400) 16%, transparent); }
+.dark .ol-need .material-symbols-outlined { color: var(--color-primary-400); }
+.ol-need__text { min-width: 0; flex: 1; }
+.ol-need__text b { display: block; font-size: 14px; font-weight: 600; color: var(--color-base-900); }
+.dark .ol-need__text b { color: var(--color-base-100); }
+.ol-need__text small { display: block; margin-top: 2px; font-size: 12.5px; color: var(--color-base-500); }
+.ol-need__count { flex: none; min-width: 32px; padding: 3px 10px; border-radius: 999px; text-align: center; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; color: #fff; background: var(--color-primary-600); }
+.ol-needs__clear { display: flex; align-items: center; gap: 10px; padding: 16px 20px; border-top: 1px solid var(--color-base-200); color: var(--color-base-500); font-size: 14px; }
+.dark .ol-needs__clear { border-color: var(--color-base-800); }
+.ol-needs__clear .material-symbols-outlined { color: #16a34a; }
+
+/* Dark mode: antialiased smoothing makes grey text on near-black look soft; subpixel keeps it sharp. */
+.dark body { -webkit-font-smoothing: auto; -moz-osx-font-smoothing: auto; }
