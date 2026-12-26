@@ -240,6 +240,14 @@ class PlacementService:
             except Bracket.DoesNotExist:
                 bracket = None
 
+        # While rounds are still to be played, the latest finished match is not the final.
+        if not result and tournament.status not in (Tournament.COMPLETED, Tournament.ARCHIVED) and (
+            not bracket or BracketNode.objects.filter(
+                bracket=bracket, is_bye=False, winner_id__isnull=True, match__winner_id__isnull=True,
+            ).exclude(bracket_type=BracketNode.THIRD_PLACE).exists()
+        ):
+            return bracket, None
+
         base_filter = Q(tournament=tournament, is_deleted=False)
         # bracket_node covers advancement-created matches saved before they carried the bracket FK
         match_filter = base_filter & (Q(bracket=bracket) | Q(bracket_node__bracket=bracket) if bracket else Q())

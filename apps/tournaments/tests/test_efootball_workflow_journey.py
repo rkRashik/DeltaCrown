@@ -713,6 +713,22 @@ def test_solo_result_record_names_the_real_finalists(world, caplog):
     assert Notification.objects.filter(recipient_id=final.winner_id, title__startswith='Tournament Complete').exists()
 
 
+def test_results_cannot_be_saved_before_the_final_is_played(world):
+    """The last finished match is a semi-final until the final has a winner."""
+    from apps.tournaments.models import TournamentResult
+    from apps.tournaments.services.placement_service import PlacementService
+
+    organizer, _players, _outsider, tournament = world
+    _registrations, round_one = _reach_published_bracket(world)
+    for match in round_one:
+        _play(match, organizer, p1_wins=True)
+    tournament.refresh_from_db()
+    assert PlacementService.build_final_standings(tournament) == []
+    response = _api(organizer).post(f'/api/toc/{tournament.slug}/prizes/publish/', {}, format='json', secure=True)
+    assert response.status_code == 400, response.content
+    assert not TournamentResult.objects.filter(tournament=tournament).exists()
+
+
 def _snapshot(first, final):
     first, final = _get(first), _get(final)
     return (
