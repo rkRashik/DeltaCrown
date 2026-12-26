@@ -7,11 +7,11 @@
 
   function credentialRow(c, label, value) {
     return '<div class="room-credential"><dt>' + c.esc(label) + '</dt><dd>' +
-      c.esc(value || 'Pending') + '</dd></div>';
+      c.esc(value) + '</dd></div>';
   }
 
   window.MatchRoom.registerPhase('live', {
-    label: function () { return 'Live Match'; },
+    label: function () { return 'Live'; },
     narrative: function () { return 'Match is live. Finish gameplay, then move to result declaration.'; },
 
     render: function (c) {
@@ -31,7 +31,7 @@
         if (!key) return '';
         var label = String(row.label || c.credentialLabelForKey(key) || key);
         var value = String(lobby[key] || creds[key] || '');
-        return credentialRow(c, label, value);
+        return value ? credentialRow(c, label, value) : '';
       }).filter(Boolean).join('');
       // No number at all until the host enters the in-game room number.
       var hasRoom = String(lobby.lobby_code || creds.lobby_code || '').trim() !== '';
@@ -41,7 +41,7 @@
       if (isParticipant) {
         var disabled = busy || c.waitingLocked();
         proceed = '<footer class="room-result-action">' +
-          '<div><h4>Finished playing?</h4><p>Return here to report the final score.</p></div>' +
+          '<div><h4>Finished playing?</h4><p>Return here to report the result.</p></div>' +
           '<button type="button" data-action="proceed-to-results" class="room-primary-action"' +
           (disabled ? ' disabled' : '') + '>' +
           (busy ? 'Please wait…' : 'Report score') + '</button></footer>';

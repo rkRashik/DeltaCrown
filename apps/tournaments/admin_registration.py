@@ -65,7 +65,7 @@ class PaymentInline(StackedInline):
             
             if obj.file_type == 'PDF':
                 return format_html(
-                    '<a href="{}" target="_blank">ðŸ“„ View PDF</a>',
+                    '<a href="{}" target="_blank">📄 View PDF</a>',
                     file_url
                 )
             else:  # IMAGE
@@ -149,7 +149,7 @@ class RegistrationAdmin(ModelAdmin):
         """Include soft-deleted registrations in admin."""
         # Use objects manager which includes soft-deleted items in admin
         return Registration.objects.select_related(
-            'tournament', 'user', 'deleted_by'
+            'tournament__game', 'user', 'deleted_by'
         ).prefetch_related('payment')
     
     list_per_page = 25

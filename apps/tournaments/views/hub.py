@@ -13,6 +13,7 @@ with a single, SPA-style page driven by JSON API endpoints for real-time data.
 
 import json
 import logging
+import re
 from datetime import timedelta
 from urllib.parse import urlencode
 
@@ -40,16 +41,16 @@ from apps.tournaments.models import (
     CheckIn,
     TournamentAnnouncement,
     TournamentSponsor,
-    PrizeClaim,
     HubSupportTicket,
     RescheduleRequest,
 )
+from apps.siteui.templatetags.dc_avatar import initials_avatar
 from apps.tournaments.models.staffing import TournamentStaffAssignment
 from apps.notifications.models import Notification
 from apps.tournaments.models.bracket import Bracket, BracketNode
 from apps.tournaments.models.group import Group, GroupStanding
 from apps.tournaments.models.match import Match
-from apps.tournaments.models.prize import PrizeTransaction
+from apps.tournaments.services.lineup_limits import lineup_limits
 from apps.tournaments.services.lobby_service import LobbyService
 from apps.tournaments.views.detail import participant_checkin
 from apps.tournaments.services.rich_text import render_rich_text
@@ -343,10 +344,7 @@ def _resolve_team_ready_state(tournament, registration):
         return False
 
     try:
-        from apps.games.services import game_service
-
-        rl = game_service.get_roster_limits(tournament.game)
-        min_roster = rl.get('min_team_size', 1)
+        min_roster = lineup_limits(tournament)['min_team_size']
     except Exception:
         min_roster = 1
 
@@ -597,9 +595,15 @@ def _forbidden_if_critical_locked(request, tournament, registration, *, roster_r
     return None
 
 
+def _roster_locked(tournament, team):
+    """The lineup is final when the owner locks it, and once the event is over (it is the record of who played)."""
+    return bool(getattr(team, 'roster_locked', False)) or tournament.status in (
+        Tournament.COMPLETED, Tournament.ARCHIVED, Tournament.CANCELLED)
+
+
 def _announcement_visuals_from_text(title, message, is_important=False):
     text = f"{title or ''} {message or ''}".lower()
-    if is_important or any(k in text for k in ('urgent', 'immediate', 'asap', 'critical', 'now')):
+    if is_important or re.search(r'\b(urgent|urgently|immediately|asap|critical)\b', text):
         return {'type': 'urgent', 'icon': 'siren', 'symbol': '🚨'}
     if any(k in text for k in ('draw', 'group draw', 'bracket', 'seed', 'schedule', 'time')):
         return {'type': 'warning', 'icon': 'calendar-clock', 'symbol': '📅'}
@@ -966,7 +970,7 @@ def _is_tournament_post_completion(tournament):
 
 
 def _build_hub_completed_command_center(
-    tournament, registration, participant_ids, *, is_staff_view=False,
+    tournament, registration, *, is_staff_view=False,
 ):
     """
     Build the Command Center payload for a COMPLETED tournament.
@@ -985,56 +989,41 @@ def _build_hub_completed_command_center(
     third = snapshot.get('third_place') or {}
 
     winner_name = (winner.get('team_name') or '').strip()
-    winner_reg_id = winner.get('registration_id')
 
-    is_my_win = bool(
-        winner_reg_id and participant_ids and winner_reg_id in participant_ids
-    )
-    is_runner_up = bool(
-        runner_up.get('registration_id')
-        and participant_ids
-        and runner_up.get('registration_id') in participant_ids
-    )
-    is_third = bool(
-        third.get('registration_id')
-        and participant_ids
-        and third.get('registration_id') in participant_ids
-    )
+    # Results store registration ids. Match ids (team or user) are another number range and can collide.
+    mine = registration.pk if registration else None
+    is_my_win, is_runner_up, is_third = (
+        bool(mine) and place.get('registration_id') == mine for place in (winner, runner_up, third))
 
     if is_my_win:
         badge_label = 'Champion'
-        badge_tone = 'success'
-        title = 'Tournament champion'
-        subtitle = f'You won {tournament.name}. Final standings are now available.'
+        badge_tone = 'gold'
+        title = 'You won'
+        subtitle = f'Champion of {tournament.name}. Congratulations!'
         outcome_state = 'champion'
     elif is_runner_up:
         badge_label = 'Runner-Up'
         badge_tone = 'success'
-        title = 'Runner-up finish'
-        subtitle = f'Top-2 finish in {tournament.name}. Strong run — review the final standings below.'
+        title = 'You finished second'
+        subtitle = f'Runner-up of {tournament.name}. Well played.'
         outcome_state = 'runner_up'
     elif is_third:
         badge_label = 'Third Place'
         badge_tone = 'success'
-        title = 'Third-place finish'
-        subtitle = f'Bronze medal in {tournament.name}. Review your placement and prizes below.'
+        title = 'You finished third'
+        subtitle = f'Third in {tournament.name}. Well played.'
         outcome_state = 'third_place'
     elif finalized and winner_name:
-        badge_label = 'Completed'
-        badge_tone = 'info'
-        title = f'Champion: {winner_name}'
-        subtitle = (
-            f'{tournament.name} is over. Final standings, prizes, and achievements '
-            f'are now available on the Hub.'
-        )
+        badge_label = 'Finished'
+        badge_tone = 'gold'
+        title = f'{winner_name} won'
+        subtitle = f'{tournament.name} is over. The final places and prizes are ready.'
         outcome_state = 'completed'
     else:
-        badge_label = 'Completed'
-        badge_tone = 'info'
-        title = 'Tournament complete'
-        subtitle = (
-            f'{tournament.name} has concluded. Final standings and rewards are being finalized.'
-        )
+        badge_label = 'Finished'
+        badge_tone = 'gold'
+        title = 'All matches are played'
+        subtitle = f'The organizer is checking the final places of {tournament.name}.'
         outcome_state = 'completed'
 
     standings_url = reverse(
@@ -1050,8 +1039,8 @@ def _build_hub_completed_command_center(
         'countdown_label': 'Status',
         'countdown_target': '',
         'countdown_mode': 'static',
-        'countdown_text': 'COMPLETED',
-        'hint': 'View final standings and prizes for this tournament.',
+        'countdown_text': 'Done',
+        'hint': 'See the final places and what each one wins.',
         'cta_label': 'View results',
         'cta_action': 'open_results',
         'cta_url': standings_url,
@@ -1070,7 +1059,7 @@ def _build_hub_completed_command_center(
         'outcome_experience': {},
         'within_priority_window': False,
         'champion_name': winner_name,
-        'champion_registration_id': winner_reg_id,
+        'champion_registration_id': winner.get('registration_id'),
         'runner_up_name': (runner_up.get('team_name') or '').strip() if runner_up else '',
         'third_place_name': (third.get('team_name') or '').strip() if third else '',
         'finalized': finalized,
@@ -1099,7 +1088,7 @@ def _build_hub_operations_command_center(tournament, payload):
     elif waiting:
         title, tone = count(waiting, 'result waiting for confirmation', 'results waiting for confirmation'), 'warning'
     elif unscheduled:
-        title = count(unscheduled, 'match needs a kick-off time', 'matches need a kick-off time')
+        title = count(unscheduled, 'match needs a start time', 'matches need a start time')
     elif total - finished:
         title = count(total - finished, 'match still to play', 'matches still to play')
     elif total:
@@ -1121,6 +1110,42 @@ def _build_hub_operations_command_center(tournament, payload):
         'cta_action': 'open_organizer',
         'cta_url': reverse('toc:hub', kwargs={'slug': tournament.slug}),
     })
+    return payload
+
+
+def _build_hub_lobby_command_center(tournament, payload, now):
+    """Every squad plays every lobby, so the next step is the next lobby and its room details."""
+    from apps.tournaments.services.match_lobby_service import public_lobby_info
+
+    lobbies = list(Match.objects.filter(tournament=tournament, is_deleted=False).exclude(state=Match.CANCELLED)
+                   .order_by(models.F('scheduled_time').asc(nulls_last=True), 'match_number', 'id'))
+    todo = [m for m in lobbies if m.state not in (Match.COMPLETED, Match.FORFEIT)]
+    if not lobbies:
+        return payload
+    if not todo:
+        payload.update(
+            show=True, state_key='result_pending', badge_label='All played', badge_tone='success', title='Every lobby is played',
+            subtitle='The organizer publishes the final places next.', hint='Your points are in the table.',
+            countdown_label='Status', countdown_text='Done', cta_label='See the table', cta_action='open_standings')
+        return payload
+    lobby = next((m for m in todo if m.state == Match.LIVE), todo[0])
+    room = public_lobby_info(lobby.lobby_info)
+    code, password, live = room.get('lobby_code'), room.get('password'), lobby.state == Match.LIVE
+    ahead = bool(lobby.scheduled_time and lobby.scheduled_time > now)
+    payload.update(
+        show=True,
+        state_key='live' if live else 'ready' if code else 'scheduled' if lobby.scheduled_time else 'awaiting_schedule',
+        badge_label='Live' if live else 'Room open' if code else 'Next lobby',
+        badge_tone='danger' if live else 'success' if code else 'info',
+        title=' · '.join(x for x in (f"Lobby {room.get('session_number') or lobby.match_number}", room.get('map_name')) if x),
+        subtitle=(f"Room ID {code}{f', password {password}' if password else ''}. Open the game and join." if code
+                  else 'The room ID and password appear here when the organizer opens the lobby.'),
+        hint=f'{len(lobbies) - len(todo)} of {len(lobbies)} lobbies played.',
+        countdown_label='Starts in' if ahead else 'Status', countdown_target=lobby.scheduled_time.isoformat() if ahead else '',
+        countdown_mode='live' if live else 'countdown' if ahead else 'static',
+        countdown_text='' if ahead else 'Now' if lobby.scheduled_time else 'Time not set',
+        scheduled_at=lobby.scheduled_time.isoformat() if lobby.scheduled_time else None,
+        cta_label='Open lobbies', cta_action='open_matches')
     return payload
 
 
@@ -1176,7 +1201,6 @@ def _resolve_hub_command_center_core(
         return _build_hub_completed_command_center(
             tournament,
             registration,
-            participant_ids,
             is_staff_view=is_staff_view,
         )
 
@@ -1185,6 +1209,8 @@ def _resolve_hub_command_center_core(
     if (tournament.status == Tournament.CANCELLED or not participant_ids
             or getattr(registration, 'status', None) not in (Registration.CONFIRMED, Registration.AUTO_APPROVED)):
         return payload
+    if tournament.format == Tournament.BATTLE_ROYALE:
+        return _build_hub_lobby_command_center(tournament, payload, now)
 
     terminal_states = {
         Match.COMPLETED,
@@ -1545,9 +1571,9 @@ def _resolve_hub_command_center_core(
     countdown_text = '--:--' if countdown_target else 'Awaiting schedule'
     if opponent_known and not scheduled_at:  # "scheduled" is only true once there is a kick-off time
         state_key = 'awaiting_schedule'
-        subtitle = 'Your opponent is set. The organizer has not set a kick-off time yet.'
+        subtitle = 'Your opponent is set. The organizer has not set a start time yet.'
         hint = 'The time appears here as soon as the organizer sets it.'
-        countdown_label = 'Kick-off'
+        countdown_label = 'Start'
         countdown_text = 'Not set yet'
 
     if target_reschedule:
@@ -1754,12 +1780,14 @@ def _resolve_hub_command_center(*args, **kwargs):
         else:
             payload['state_key'] = 'no_match'
     payload.setdefault('opponent_known', False)
-    payload['steps'] = _match_day_steps(payload['state_key']) if payload.get('show') else []
+    lobbies = args[0].format == Tournament.BATTLE_ROYALE  # no per-match check-in or result to send
+    payload['steps'] = _match_day_steps(payload['state_key']) if payload.get('show') and not lobbies else []
 
     # Attendance check-in usually opens before any match exists; it is then the player's next step.
     registration = args[1] if len(args) > 1 else kwargs.get('registration')
     record = kwargs.get('check_in')
-    if (payload['state_key'] == 'no_match' and kwargs.get('check_in_status') == 'open'
+    if ((payload['state_key'] == 'no_match' or lobbies and payload['state_key'] in ('scheduled', 'awaiting_schedule'))
+            and kwargs.get('check_in_status') == 'open'
             and not kwargs.get('is_staff_view')
             and getattr(registration, 'status', '') in (Registration.CONFIRMED, Registration.AUTO_APPROVED)
             and not (record and record.is_checked_in)):
@@ -1826,7 +1854,8 @@ def _build_hub_lifecycle_pipeline(tournament, *, command_center=None, completion
             active_key = 'registered'
 
     # A registrant who is in no drawn match has not been drawn yet, whatever the field looks like.
-    if participant_ids and has_matches and not is_completed and active_key in {'drawn', 'scheduled'}:
+    if (participant_ids and has_matches and not is_completed and active_key in {'drawn', 'scheduled'}
+            and tournament.format != Tournament.BATTLE_ROYALE):
         in_draw = Match.objects.filter(tournament=tournament, is_deleted=False).filter(
             Q(participant1_id__in=participant_ids) | Q(participant2_id__in=participant_ids)
         ).exists()
@@ -1881,14 +1910,13 @@ def _build_hub_lifecycle_pipeline(tournament, *, command_center=None, completion
 
 def _battle_royale_lobbies_payload(tournament, registration):
     """Battle Royale has no bracket: show each lobby with its persisted placements and kills (never TBD-vs-TBD cards)."""
-    from apps.organizations.models import Team
+    from apps.tournaments.services.participant_identity import ParticipantIdentityService
 
     lobbies = [m for m in Match.objects.filter(tournament=tournament, is_deleted=False).order_by('match_number', 'id')
                if (m.lobby_info or {}).get('br_session')]
     rows_by_lobby = {m.id: sorted(((m.game_scores or {}).get('br_results') or []), key=lambda r: int(r.get('placement') or 99))
                      for m in lobbies}
-    team_ids = {int(r['participant_id']) for rows in rows_by_lobby.values() for r in rows if r.get('participant_id')}
-    names = dict(Team.objects.filter(id__in=team_ids).values_list('id', 'name')) if team_ids else {}
+    names = ParticipantIdentityService.names(tournament, {r.get('participant_id') for rows in rows_by_lobby.values() for r in rows})
     my_id = getattr(registration, 'team_id', None) or getattr(registration, 'user_id', None)
     return {
         'generated': True, 'generated_mode': 'lobbies', 'format': tournament.format,
@@ -2107,13 +2135,8 @@ def _build_hub_context(request, tournament, registration, query_suffix='', is_st
                 game_id = entry.get('game_id', '')
                 if user_obj and tournament.game:
                     passport = _passport_map.get(user_id)
-                    if passport and passport.ign:
-                        game_id = passport.ign
-                        if passport.discriminator:
-                            d = passport.discriminator
-                            if not d.startswith('#') and not d.startswith('-'):
-                                d = f'#{d}'
-                            game_id = f"{passport.ign}{d}"
+                    if passport and passport.player_id:
+                        game_id = passport.player_id
                     else:
                         has_passport = False
                 elif not game_id:
@@ -2146,13 +2169,8 @@ def _build_hub_context(request, tournament, registration, query_suffix='', is_st
                 has_passport = True
                 game_id = ''
                 passport = _passport_map.get(m.user_id)
-                if passport and passport.ign:
-                    game_id = passport.ign
-                    if passport.discriminator:
-                        d = passport.discriminator
-                        if not d.startswith('#') and not d.startswith('-'):
-                            d = f'#{d}'
-                        game_id = f"{passport.ign}{d}"
+                if passport and passport.player_id:
+                    game_id = passport.player_id
                 else:
                     has_passport = False
 
@@ -2193,9 +2211,9 @@ def _build_hub_context(request, tournament, registration, query_suffix='', is_st
 
     # ── Roster limits ────────────────────────────────────
     try:
-        rl = game_service.get_roster_limits(tournament.game)
-        min_roster = rl.get('min_team_size', 1)
-        max_roster = rl.get('max_roster_size', 20)
+        rl = lineup_limits(tournament)
+        min_roster = rl['min_team_size']
+        max_roster = rl['max_roster_size']
     except Exception:
         min_roster = 1
         max_roster = 20
@@ -2451,7 +2469,7 @@ def _build_hub_context(request, tournament, registration, query_suffix='', is_st
             team_tag = team.tag or team.name[:3].upper()
             if hasattr(team, 'logo') and team.logo:
                 team_logo_url = _normalize_media_url(team.logo.url)
-            roster_locked = getattr(team, 'roster_locked', False)
+            roster_locked = _roster_locked(tournament, team)
             team_detail_url = f'/teams/{team.slug}/' if hasattr(team, 'slug') and team.slug else ''
         except Exception:
             pass
@@ -2521,9 +2539,9 @@ def _build_hub_context(request, tournament, registration, query_suffix='', is_st
                 registration=registration,
             )
             hub_has_claimable_prize = any(
-                bool(item.get('claimable'))
+                item['can_fill_in'] and item['hand_state'] != 'ready'
                 for item in (hub_rewards_preview.get('your_prizes') or [])
-            ) or bool((hub_rewards_preview.get('your_result') or {}).get('claimable'))
+            )
         except Exception:
             hub_has_claimable_prize = False
 
@@ -2971,7 +2989,7 @@ def _build_hub_participation(tournament, registration, user, *, check_in=None):
 
     if _is_tournament_post_completion(tournament):
         return state('completed', 'info', 'Finished', 'Tournament complete', 'See the results and rewards available for this event.', '',
-                     ('See results', 'results-achievements'))
+                     ('See results', 'prizes'))
     if tournament.status == Tournament.CANCELLED:
         return state('cancelled', 'warning', 'Cancelled', 'Tournament cancelled',
                      'Check organizer announcements for details.', '', ('Read announcements', 'announcements'))
@@ -3160,15 +3178,14 @@ def _get_avatar_url(user):
     placeholder when the user is missing.
     """
     if not user:
-        return "https://ui-avatars.com/api/?name=%3F%3F&background=0A0A0E&color=fff&size=64"
+        return initials_avatar('?')
     try:
         avatar = user.profile.get_avatar_url()
         if avatar:
             return _normalize_media_url(avatar)
     except Exception:
         pass
-    initials = (getattr(user, 'username', '') or '??')[:2]
-    return f"https://ui-avatars.com/api/?name={initials}&background=0A0A0E&color=fff&size=64"
+    return initials_avatar(user.username)
 
 
 def _build_participant_media_map(tournament, participant_ids):
@@ -3830,7 +3847,7 @@ class HubSquadAPIView(LoginRequiredMixin, View):
         # Check roster lock
         try:
             team = Team.objects.get(id=registration.team_id)
-            if getattr(team, 'roster_locked', False):
+            if _roster_locked(tournament, team):
                 return JsonResponse({'error': 'Roster is locked. Changes are not allowed.'}, status=400)
         except Team.DoesNotExist:
             return JsonResponse({'error': 'Team not found'}, status=404)
@@ -3977,7 +3994,7 @@ class HubSquadSetCaptainAPIView(LoginRequiredMixin, View):
         # Roster lock guard
         try:
             team = Team.objects.get(id=registration.team_id)
-            if getattr(team, 'roster_locked', False):
+            if _roster_locked(tournament, team):
                 return JsonResponse({'error': 'Roster is locked. Changes are not allowed.'}, status=400)
         except Team.DoesNotExist:
             return JsonResponse({'error': 'Team not found'}, status=404)
@@ -4308,8 +4325,8 @@ class HubResourcesAPIView(LoginRequiredMixin, View):
 @method_decorator(csrf_protect, name='dispatch')
 class HubPrizeClaimAPIView(LoginRequiredMixin, View):
     """
-    GET:  Returns the user's prize transactions + claim status for this tournament.
-    POST: Creates a PrizeClaim for an unclaimed PrizeTransaction.
+    GET:  The prizes of this event, and the player's own with how far each one is.
+    POST: Where to send the player's money or item, or action=received once it arrived.
     """
 
     def get(self, request, slug):
@@ -4327,158 +4344,36 @@ class HubPrizeClaimAPIView(LoginRequiredMixin, View):
             user=request.user,
             registration=registration,
         )
-        payload['claim_actions_locked'] = _critical_actions_locked(
-            request.user,
-            tournament,
-            registration,
-        )
-        if payload['claim_actions_locked']:
-            payload['claim_lock_reason'] = _critical_lock_reason(registration, tournament)
-
         return _json_response(payload, cache_control='no-store')
 
-        # ── Prize Pool Info ────────────────────────────
-        # ── User's prize transactions ─────────────────
-        # ── Tournament prizes overview (all placements) ──
     def post(self, request, slug):
         tournament = get_object_or_404(Tournament, slug=slug)
         registration = _get_user_registration(request.user, tournament)
         if not registration and not _is_tournament_staff_or_organizer(request.user, tournament):
             return JsonResponse({'error': 'not_registered'}, status=403)
 
-        lock_resp = _forbidden_if_critical_locked(request, tournament, registration)
-        if lock_resp:
-            return lock_resp
+        from apps.tournaments.services import prize_delivery
+        from apps.tournaments.services.rewards_read_model import TournamentRewardsReadModel
 
         try:
             body = json.loads(request.body)
-            transaction_id = body.get('transaction_id')
-            payout_method = str(body.get('payout_method') or 'bkash').strip().lower()
-            payout_destination = str(body.get('payout_destination') or '').strip()
-            claim_details = body.get('claim_details') if isinstance(body.get('claim_details'), dict) else {}
-        except (json.JSONDecodeError, AttributeError):
-            return JsonResponse({'error': 'Invalid JSON'}, status=400)
-
-        if not transaction_id:
-            return JsonResponse({'error': 'transaction_id is required'}, status=400)
-
-        from apps.tournaments.services.rewards_read_model import TournamentRewardsReadModel
-
-        # Completed tournaments may not have historic PrizeTransaction rows.
-        # The read model creates the missing manual-payout intents
-        # idempotently before we validate the submitted transaction id.
-        TournamentRewardsReadModel.hub_payload(
-            tournament,
-            user=request.user,
-            registration=registration,
-        )
-
-        # Validate payout method
-        valid_methods = [c[0] for c in PrizeClaim.PAYOUT_METHOD_CHOICES]
-        if payout_method not in valid_methods:
-            return JsonResponse({
-                'error': f'Invalid payout method. Must be one of: {", ".join(valid_methods)}'
-            }, status=400)
-
-        def _clean(value, limit=240):
-            return str(value or '').strip()[:limit]
-
-        payout_number = _clean(
-            claim_details.get('payout_number') or body.get('payout_number'),
-            80,
-        )
-        account_name = _clean(
-            claim_details.get('account_name') or body.get('account_name'),
-            120,
-        )
-        payout_note = _clean(
-            claim_details.get('payout_note') or body.get('payout_note'),
-            500,
-        )
-        courier = claim_details.get('courier') if isinstance(claim_details.get('courier'), dict) else {}
-        courier_details = {
-            'full_name': _clean(courier.get('full_name') or body.get('courier_full_name'), 120),
-            'phone': _clean(courier.get('phone') or body.get('courier_phone'), 80),
-            'address': _clean(courier.get('address') or body.get('courier_address'), 500),
-            'district': _clean(courier.get('district') or body.get('courier_district'), 120),
-            'notes': _clean(courier.get('notes') or body.get('courier_notes'), 500),
-        }
-        has_courier_details = any(courier_details.values())
-
-        if payout_method in {
-            PrizeClaim.PAYOUT_BKASH,
-            PrizeClaim.PAYOUT_NAGAD,
-            PrizeClaim.PAYOUT_ROCKET,
-        } and not payout_number:
-            return JsonResponse({'error': 'Payout number is required for mobile wallet claims.'}, status=400)
-        if payout_method == PrizeClaim.PAYOUT_BANK and not (payout_number and account_name):
-            return JsonResponse({'error': 'Bank account number and account name are required.'}, status=400)
-        if payout_method == PrizeClaim.PAYOUT_OTHER and not (payout_number or account_name or payout_note or has_courier_details):
-            return JsonResponse({'error': 'Enter payout or courier details before submitting.'}, status=400)
-
-        # Verify the PrizeTransaction belongs to this user and tournament
+            row_id = int(body.get('prize_id'))
+        except (ValueError, TypeError, AttributeError):
+            return JsonResponse({'error': 'Choose a prize first.'}, status=400)
+        if not registration:
+            return JsonResponse({'error': 'Only the winner can do this.'}, status=403)
         try:
-            pt = PrizeTransaction.objects.get(
-                id=transaction_id,
-                tournament=tournament,
-                participant=registration,
-            )
-        except PrizeTransaction.DoesNotExist:
-            return JsonResponse({'error': 'Prize transaction not found'}, status=404)
-
-        # Check not already claimed
-        if hasattr(pt, 'claim'):
-            return JsonResponse({
-                'error': 'This prize has already been claimed',
-                'claim_status': pt.claim.status,
-            }, status=409)
-
-        # Check transaction is in a claimable state
-        if pt.status not in ('pending', 'completed'):
-            return JsonResponse({
-                'error': f'Prize transaction is {pt.status} and cannot be claimed'
-            }, status=400)
-
-        method_label = dict(PrizeClaim.PAYOUT_METHOD_CHOICES).get(payout_method, payout_method.title())
-        visible_tail = payout_number[-4:] if payout_number else ''
-        destination_summary = (
-            f'{method_label} ending {visible_tail}' if visible_tail else method_label
-        )[:100]
-        structured_details = {
-            'payout': {
-                'method': payout_method,
-                'method_label': method_label,
-                'payout_number': payout_number,
-                'account_name': account_name,
-                'note': payout_note,
-            },
-            'courier': courier_details,
-            'submitted_from': 'hub_results_achievements',
-        }
-
-        # Create claim
-        claim = PrizeClaim.objects.create(
-            prize_transaction=pt,
-            claimed_by=request.user,
-            payout_method=payout_method,
-            payout_destination=payout_destination[:100] or destination_summary,
-            claim_details=structured_details,
-        )
-
-        logger.info(
-            "Hub prize claim submitted: user=%s tournament=%s tx=%d method=%s courier=%s",
-            request.user.username, slug, transaction_id, payout_method, has_courier_details,
-        )
+            if body.get('action') == 'received':
+                prize_delivery.confirm_received(tournament, request.user, registration, row_id)
+            else:
+                prize_delivery.give_details(tournament, request.user, registration, row_id, body)
+        except prize_delivery.PrizeError as e:
+            return JsonResponse({'error': str(e)}, status=400)
         cache.delete(f'public_prize_overview_v1_{tournament.id}')
         cache.delete(f'public_prize_overview_v2_{tournament.id}')
-
-        return JsonResponse({
-            'success': True,
-            'claim_id': claim.id,
-            'status': claim.status,
-            'message': 'Prize claim submitted. Organizer review and manual payout are required.',
-            'claimed_at': claim.claimed_at.isoformat() if claim.claimed_at else None,
-        }, status=201)
+        return _json_response(
+            TournamentRewardsReadModel.hub_payload(tournament, user=request.user, registration=registration),
+            cache_control='no-store')
 
 
 # ────────────────────────────────────────────────────────────
@@ -5257,6 +5152,11 @@ class HubStandingsAPIView(LoginRequiredMixin, View):
             play_in_active = is_play_in_enabled(tournament)
             play_in_cfg = get_play_in_config(tournament)
 
+            from apps.tournaments.services.placement_service import PlacementService
+            from apps.tournaments.views.detail_page import KIND_TERMS, tournament_kind
+            kind = tournament_kind(tournament)
+            last_stage = tournament.format in PlacementService.TABLE_FORMATS  # nobody goes through to anything
+
             groups_data = []
             for group in groups:
                 g_is_play_in = is_play_in_group(group)
@@ -5378,8 +5278,9 @@ class HubStandingsAPIView(LoginRequiredMixin, View):
                         'lost': s.matches_lost,
                         'points': pts_str,
                         'goal_difference': s.goal_difference,
-                        'rounds_won': s.rounds_won,
-                        'rounds_lost': s.rounds_lost,
+                        'diff': s.total_kills if kind == 'br' else s.goal_difference or s.round_difference,
+                        'goals_for': s.goals_for or s.rounds_won,
+                        'goals_against': s.goals_against or s.rounds_lost,
                         'form': form,
                     })
 
@@ -5389,7 +5290,7 @@ class HubStandingsAPIView(LoginRequiredMixin, View):
                 groups_data.append({
                     'name': group.name,
                     'stage_role': 'play_in' if g_is_play_in else 'primary',
-                    'advancement_count': group.advancement_count,
+                    'advancement_count': 0 if last_stage else group.advancement_count,
                     'play_in_source_rank': play_in_cfg['source_rank'] if (play_in_active and not g_is_play_in) else None,
                     'standings': rows,
                 })
@@ -5402,6 +5303,9 @@ class HubStandingsAPIView(LoginRequiredMixin, View):
             return _json_response({
                 'has_standings': True,
                 'standings_type': 'groups',
+                'kind': kind,
+                'diff_label': KIND_TERMS[kind]['diff'],
+                'entrant': 'Team' if is_team else 'Player',
                 'groups': groups_data,
                 'playoff_cross_group': playoff_cg_active,
                 'play_in_enabled': play_in_active,
@@ -5464,8 +5368,8 @@ class HubStandingsAPIView(LoginRequiredMixin, View):
                     raw_gs = []
                 for g in raw_gs:
                     is_p1 = (pid == m.participant1_id)
-                    rw = g.get('team1_rounds', 0) if is_p1 else g.get('team2_rounds', 0)
-                    rl = g.get('team2_rounds', 0) if is_p1 else g.get('team1_rounds', 0)
+                    r1, r2 = g.get('team1_rounds', g.get('p1', 0)), g.get('team2_rounds', g.get('p2', 0))
+                    rw, rl = (r1, r2) if is_p1 else (r2, r1)
                     entry['round_wins'] += rw or 0
                     entry['round_losses'] += rl or 0
 
@@ -5493,7 +5397,13 @@ class HubStandingsAPIView(LoginRequiredMixin, View):
                 'round_losses': s['round_losses'],
             })
 
-        rows.sort(key=lambda r: (-r['points'], -r['wins'], -r['map_diff'], -r['round_diff']))
+        from apps.tournaments.services.swiss_service import SwissService
+        swiss = SwissService.table(tournament)
+        for r in rows:
+            place = swiss.get(r['participant_id'])
+            if place:  # a round of rest counts as a win, and a win is one point
+                r.update(wins=place['wins'], losses=place['losses'], points=place['wins'])
+        rows.sort(key=lambda r: (swiss.get(r['participant_id'], {}).get('rank', 0), -r['points'], -r['wins'], -r['map_diff'], -r['round_diff']))
         for i, r in enumerate(rows, 1):
             r['rank'] = i
 
@@ -5641,10 +5551,12 @@ class HubMatchesAPIView(LoginRequiredMixin, View):
         if tournament.format == Tournament.BATTLE_ROYALE:
             # Every squad plays every lobby session: these are placement lobbies, not two-sided matches.
             lobbies = _battle_royale_lobbies_payload(tournament, registration)['lobbies']
-            codes = {m.id: ((m.lobby_info or {}).get('lobby_code') or '') for m in Match.objects.filter(
-                id__in=[l['id'] for l in lobbies])} if registration else {}
+            confirmed = registration and registration.status in (Registration.CONFIRMED, Registration.AUTO_APPROVED)
+            rooms = {m.id: public_lobby_info(m.lobby_info) for m in Match.objects.filter(
+                id__in=[l['id'] for l in lobbies])} if confirmed or is_staff_view else {}
             for lobby in lobbies:
-                lobby['room_code'] = codes.get(lobby['id'], '')
+                room = rooms.get(lobby['id'], {})
+                lobby['room_code'], lobby['room_password'] = room.get('lobby_code') or '', room.get('password') or ''
                 lobby['my_result'] = next((r for r in lobby['results'] if r['is_mine']), None)
                 lobby['room_url'] = reverse('tournaments:match_room', kwargs={'slug': tournament.slug, 'match_id': lobby['id']}) if registration or is_staff_view else ''
             return _json_response({
@@ -6305,8 +6217,9 @@ class HubMatchRescheduleAdminAPIView(LoginRequiredMixin, View):
         emails = [u.email for u in recipients if u.email]
         if emails:
             try:
-                from django.core.mail import send_mail
-                send_mail(title, text + f"\n\nOpen the TOC: {request.build_absolute_uri(url)}", None, emails, fail_silently=True)
+                from django.core.mail import send_mass_mail
+                body = text + f"\n\nOpen the TOC: {request.build_absolute_uri(url)}"
+                send_mass_mail([(title, body, None, [to]) for to in emails], fail_silently=True)
             except Exception:
                 logger.exception('reschedule admin email failed')
         return _json_response({'success': True, 'notified': len(recipients)}, cache_control='no-store')
@@ -6721,7 +6634,7 @@ class HubParticipantsAPIView(LoginRequiredMixin, View):
                 logo_url = ''
                 if hasattr(team, 'logo') and team.logo:
                     logo_url = _normalize_media_url(team.logo.url)
-                user_avatar = _get_avatar_url(reg.user) if include_profile_avatars else ''
+                user_avatar = _get_avatar_url(reg.user) if include_profile_avatars and reg.user else ''
                 team_detail_url = f'/teams/{team.slug}/' if hasattr(team, 'slug') and team.slug else ''
 
                 member_avatars = prefetch.get('team_member_avatars', {}).get(reg.team_id, [])

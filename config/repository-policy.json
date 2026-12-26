@@ -29,7 +29,8 @@
     "schema.yml",
     "start.sh",
     "start_dev.ps1",
-    "tailwind.config.js"
+    "tailwind.config.js",
+    "tailwind.toc.config.js"
   ],
   "active_documents": [
     "README.md",

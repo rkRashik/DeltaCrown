@@ -1,0 +1,66 @@
+{% extends "staffconsole/base.html" %}
+{% block title %}Staff and roles{% endblock %}
+{% block heading %}Staff and roles{% endblock %}
+{% block content %}
+<header class="sc-head">
+  <div>
+    <h1>Staff and roles</h1>
+    <p>A role decides which parts of Control a person can open. Give each person only the role they need.</p>
+  </div>
+</header>
+
+<form method="post" class="sc-card sc-addrole">
+  {% csrf_token %}
+  <h2>Give someone a role</h2>
+  <div class="sc-addrole__row">
+    <label class="sc-label">Username<input class="sc-input" name="username" placeholder="their OwnLobby username" autocomplete="off" required></label>
+    <label class="sc-label">Role
+      <select class="sc-input" name="role" required>{% for r in roles %}<option value="{{ r.name }}">{{ r.name }}</option>{% endfor %}</select>
+    </label>
+    <button class="sc-btn sc-btn--gold" type="submit"><i class="ph ph-user-plus"></i>Give role</button>
+  </div>
+  <p class="sc-note sc-note--flush">They sign in as usual and open /admin/. Removing their last role takes their staff access away straight away.</p>
+</form>
+
+<div class="sc-roles">
+  {% for r in roles %}
+  <section class="sc-card sc-role-card">
+    <div class="sc-card__head"><h2>{{ r.name }}</h2><span class="sc-pill">{{ r.members|length }}</span></div>
+    <p class="sc-role-card__summary">{{ r.summary }}</p>
+    <p class="sc-role-card__opens"><span>Opens</span>{% for t in r.opens %}<em>{{ t }}</em>{% empty %}<em>Nothing yet</em>{% endfor %}</p>
+    {% if r.members %}
+    <ul class="sc-rows sc-rows--tight">
+      {% for m in r.members %}
+      <li>
+        <span class="sc-avatar">{{ m.username|first|upper }}</span>
+        <a class="sc-rows__main" href="{% url 'control:section_detail' 'users' m.pk %}"><strong>{{ m.username }}</strong></a>
+        <form method="post" class="sc-inline">{% csrf_token %}<input type="hidden" name="username" value="{{ m.username }}"><input type="hidden" name="role" value="{{ r.name }}"><button class="sc-btn sc-btn--sm sc-btn--danger" name="do" value="remove" type="submit">Remove</button></form>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}<p class="sc-empty"><i class="ph ph-user-circle-dashed"></i>No one has this role.</p>{% endif %}
+  </section>
+  {% endfor %}
+</div>
+
+{% if legacy %}
+<section class="sc-card sc-legacy">
+  <h2>Old roles</h2>
+  <p class="sc-note sc-note--flush">These people still have a role from before Control. Give them a new role above, then remove the old one.</p>
+  <ul class="sc-rows sc-rows--tight">
+    {% for g in legacy %}{% for m in g.members %}
+    <li><a class="sc-rows__main" href="{% url 'control:section_detail' 'users' m.pk %}"><strong>{{ m.username }}</strong><small>{{ g.name }}</small></a>
+      <form method="post" class="sc-inline">{% csrf_token %}<input type="hidden" name="username" value="{{ m.username }}"><input type="hidden" name="role" value="{{ g.name }}"><button class="sc-btn sc-btn--sm sc-btn--danger" name="do" value="remove" type="submit">Remove</button></form></li>
+    {% endfor %}{% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+<section class="sc-card sc-legacy">
+  <div class="sc-card__head"><h2>Super admins</h2><span class="sc-pill">{{ superusers|length }}</span></div>
+  <p class="sc-note sc-note--flush">They see everything, including the Database. Make someone a super admin only in the Database, and keep this list short.</p>
+  <ul class="sc-rows sc-rows--tight">
+    {% for u in superusers %}<li><span class="sc-avatar">{{ u.username|first|upper }}</span><span class="sc-rows__main"><strong>{{ u.username }}</strong><small>{% if u.last_login %}Last signed in {{ u.last_login|timesince }} ago{% else %}Never signed in{% endif %}</small></span></li>{% endfor %}
+  </ul>
+</section>
+{% endblock %}

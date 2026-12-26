@@ -23,6 +23,7 @@ from typing import Any
 from django.db.models import Q
 
 from apps.tournaments.models import Registration
+from apps.tournaments.services.lineup_limits import lineup_limits
 
 try:
     from apps.user_profile.models import GameProfile as _GameProfile
@@ -58,12 +59,7 @@ class RegistrationVerificationService:
         user_game_ids: dict[int, str] = {}
         if _GameProfile is not None:
             try:
-                game_dn = getattr(getattr(tournament, 'game', None), 'display_name', '') or ''
-                if game_dn:
-                    gp_qs = _GameProfile.objects.filter(
-                        game_display_name__iexact=game_dn
-                    ).exclude(ign='').values('user_id', 'ign')
-                    user_game_ids = {gp['user_id']: gp['ign'] for gp in gp_qs}
+                user_game_ids = {gp.user_id: gp.player_id for gp in _GameProfile.objects.filter(game=tournament.game)}
             except Exception:
                 pass
 
@@ -74,6 +70,7 @@ class RegistrationVerificationService:
         game_id_map = defaultdict(list)  # game_id -> [(reg_id, display_name)]
         user_team_map = defaultdict(list)  # user_id -> [(reg_id, team_id)]
 
+        limits = lineup_limits(tournament)
         for reg in registrations:
             reg_flags = []
             snapshot = reg.lineup_snapshot or []
@@ -109,7 +106,7 @@ class RegistrationVerificationService:
                     user_team_map[uid].append((reg.id, reg.team_id))
 
                 # Track game IDs for duplicates.
-                # Snapshot rarely has game_id directly — fall back to GameProfile.ign.
+                # Snapshot rarely has game_id directly — fall back to the saved Game ID.
                 effective_gid = gid_val or (user_game_ids.get(uid, '') if uid else '')
                 if effective_gid:
                     game_id_map[effective_gid.lower()].append((reg.id, name))
@@ -145,14 +142,8 @@ class RegistrationVerificationService:
                 ))
 
             # Roster size check
-            try:
-                from apps.games.services.game_service import GameService
-                rl = GameService.get_roster_limits(tournament.game)
-                min_size = rl.get('min_team_size', 1)
-                max_size = rl.get('max_roster_size', 20)
-            except Exception:
-                min_size = 1
-                max_size = 20
+            min_size = limits['min_team_size']
+            max_size = limits['max_roster_size']
 
             total = starters + subs
             if starters < min_size:
@@ -182,10 +173,7 @@ class RegistrationVerificationService:
                 ))
 
             # Substitute count cap
-            try:
-                max_subs = rl.get('max_substitutes', 5)
-            except NameError:
-                max_subs = 5
+            max_subs = limits['max_substitutes']
             if subs > max_subs:
                 reg_flags.append(cls._flag(
                     reg.id, cls.SEVERITY_WARNING, 'too_many_subs',

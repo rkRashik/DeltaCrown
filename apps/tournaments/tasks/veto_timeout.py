@@ -40,6 +40,8 @@ from celery import shared_task
 from django.db import transaction
 from django.utils import timezone
 
+from apps.tournaments.services import map_veto
+
 logger = logging.getLogger(__name__)
 
 # Workflow JSON key — must match WORKFLOW_KEY in match_room.py.
@@ -120,8 +122,6 @@ def _auto_execute_one_step(match, workflow: Dict[str, Any]) -> Optional[str]:
         bans.append(chosen)
     else:
         picks.append(chosen)
-        if not veto.get("selected_map"):
-            veto["selected_map"] = chosen
 
     veto["bans"] = bans
     veto["picks"] = picks
@@ -134,16 +134,6 @@ def _auto_execute_one_step(match, workflow: Dict[str, Any]) -> Optional[str]:
         "auto": True,
     }
 
-    # Decider auto-pick: if the sequence is now complete and no map was
-    # picked through the sequence itself, take the first remaining map.
-    if veto["step"] >= len(sequence) and not veto.get("selected_map"):
-        remaining = [m for m in pool if m not in set(bans + picks)]
-        if remaining:
-            veto["selected_map"] = remaining[0]
-            if remaining[0] not in picks:
-                picks.append(remaining[0])
-                veto["picks"] = picks
-
     # Reprime or clear the next step's timer.
     if veto["step"] < len(sequence) and bool(veto.get("auto_random_on_timeout", True)):
         veto["step_expires_at"] = (
@@ -154,16 +144,7 @@ def _auto_execute_one_step(match, workflow: Dict[str, Any]) -> Optional[str]:
 
     workflow["veto"] = veto
 
-    # If a map is now selected, advance the phase to lobby_setup (same as
-    # the HTTP handler does) so participants see the right phase.
-    if veto.get("selected_map"):
-        phase_order = workflow.get("phase_order") or []
-        if "lobby_setup" in phase_order:
-            workflow["phase"] = "lobby_setup"
-        creds = workflow.get("credentials") or {}
-        if not creds.get("map"):
-            creds["map"] = veto["selected_map"]
-        workflow["credentials"] = creds
+    map_veto.settle(workflow, int(match.best_of or 1))
 
     return f"auto-{expected_action}: side {expected_side} → {chosen}"
 
@@ -268,6 +249,8 @@ def sweep_veto_timeouts(self) -> Dict[str, int]:
                     continue
 
                 lobby_info[_WORKFLOW_KEY] = workflow
+                if workflow["veto"].get("selected_map"):
+                    lobby_info["map"] = workflow["credentials"]["map"]
                 match.lobby_info = lobby_info
                 match.save(update_fields=["lobby_info"])
 

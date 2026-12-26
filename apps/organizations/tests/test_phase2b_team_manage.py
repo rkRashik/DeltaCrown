@@ -37,10 +37,10 @@ class TeamManagePhase2BApiTests(TestCase):
         TeamMembershipFactory(team=team, user=owner, role=MembershipRole.OWNER)
         return team, owner
 
-    def _add_member_payload(self, user, role=MembershipRole.PLAYER):
-        return _json({"identifier": user.username, "role": role})
+    def _invite_payload(self, user, role=MembershipRole.PLAYER):
+        return _json({"username_or_email": user.username, "role": role})
 
-    def test_coach_can_get_bootstrap_but_cannot_add_or_remove_member(self):
+    def test_coach_can_get_bootstrap_but_cannot_invite_or_remove(self):
         team, owner = self._independent_team("Phase 2B Coach Team")
         coach = UserFactory(username="phase2b_coach")
         target = UserFactory(username="phase2b_target")
@@ -51,8 +51,8 @@ class TeamManagePhase2BApiTests(TestCase):
         self.client.force_login(coach)
         self.assertEqual(self.client.get(api_url("team_manage_detail", slug=team.slug)).status_code, 200)
         add_response = self.client.post(
-            api_url("team_manage_add_member", slug=team.slug),
-            data=self._add_member_payload(candidate),
+            api_url("team_manage_send_invite", slug=team.slug),
+            data=self._invite_payload(candidate),
             content_type="application/json",
         )
         self.assertEqual(add_response.status_code, 403)
@@ -61,14 +61,14 @@ class TeamManagePhase2BApiTests(TestCase):
         )
         self.assertEqual(remove_response.status_code, 403)
 
-    def test_owner_can_add_member_and_update_profile(self):
+    def test_owner_can_invite_and_update_profile(self):
         team, owner = self._independent_team("Phase 2B Owner Team")
         candidate = UserFactory(username="phase2b_owner_candidate")
 
         self.client.force_login(owner)
         add_response = self.client.post(
-            api_url("team_manage_add_member", slug=team.slug),
-            data=self._add_member_payload(candidate),
+            api_url("team_manage_send_invite", slug=team.slug),
+            data=self._invite_payload(candidate),
             content_type="application/json",
         )
         self.assertEqual(add_response.status_code, 200)
@@ -79,7 +79,7 @@ class TeamManagePhase2BApiTests(TestCase):
         )
         self.assertEqual(profile_response.status_code, 200)
 
-    def test_manager_can_add_member_and_update_profile_and_settings(self):
+    def test_manager_can_invite_and_update_profile_and_settings(self):
         team, _owner = self._independent_team("Phase 2B Manager Team")
         manager = UserFactory(username="phase2b_manager")
         candidate = UserFactory(username="phase2b_manager_candidate")
@@ -87,8 +87,8 @@ class TeamManagePhase2BApiTests(TestCase):
 
         self.client.force_login(manager)
         add_response = self.client.post(
-            api_url("team_manage_add_member", slug=team.slug),
-            data=self._add_member_payload(candidate),
+            api_url("team_manage_send_invite", slug=team.slug),
+            data=self._invite_payload(candidate),
             content_type="application/json",
         )
         self.assertEqual(add_response.status_code, 200)
@@ -105,7 +105,7 @@ class TeamManagePhase2BApiTests(TestCase):
         )
         self.assertEqual(settings_response.status_code, 200)
 
-    def test_org_ceo_and_manager_can_add_member_to_org_team(self):
+    def test_org_ceo_and_manager_can_invite_to_org_team(self):
         ceo = UserFactory(username="phase2b_org_ceo")
         org_manager = UserFactory(username="phase2b_org_manager")
         org = OrganizationFactory(ceo=ceo)
@@ -116,8 +116,8 @@ class TeamManagePhase2BApiTests(TestCase):
             candidate = UserFactory(username=username)
             self.client.force_login(user)
             response = self.client.post(
-                api_url("team_manage_add_member", slug=team.slug),
-                data=self._add_member_payload(candidate),
+                api_url("team_manage_send_invite", slug=team.slug),
+                data=self._invite_payload(candidate),
                 content_type="application/json",
             )
             self.assertEqual(response.status_code, 200)

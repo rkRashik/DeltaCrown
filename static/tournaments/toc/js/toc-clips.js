@@ -1,670 +1,321 @@
 /**
- * TOC Media Submissions (Share Clips) Module
- * Manages organizer Google Drive OAuth, destination folder, limits, Messenger guest links, and clip review queue.
+ * TOC Media: the videos players send. Check one, pick its match, publish it. Also the upload link and Google Drive.
+ * Data: GET /api/toc/<slug>/clips/?queue=&kind=&match=&group=&source=&sort=&q=&page=
  */
 ;(function () {
   'use strict';
 
-  const API = window.TOC && window.TOC.api;
-  const slug = window.TOC && window.TOC.slug;
-  if (!API || !slug) return;
+  const TOC = window.TOC;
+  const { api, esc, act } = TOC;
+  const $ = (id) => document.getElementById(id);
+  if (!$('view-clips')) return;
 
-  const $ = (sel) => document.querySelector(sel);
-  function toast(msg, type) { if (window.TOC && window.TOC.toast) window.TOC.toast(msg, type); }
-  function esc(s) { const d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML.replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
-  function refreshIcons() { if (typeof lucide !== 'undefined') lucide.createIcons(); }
+  const KIND = { clip: ['Short clip', 'zap'], highlight: ['Highlight', 'sparkles'], full_match: ['Full match', 'monitor-play'] };
+  const SOURCE = { hub: 'the tournament hub', match_room: 'the match room', guest_link: 'the upload link', organizer_import: 'the organizer' };
+  const canSetUp = TOC.can('edit_settings');
+  const canReview = canSetUp || TOC.can('manage_media');
+  const dialog = $('clip-review');
+  const filters = $('clips-filters');
+  let data = null;
+  let queue = 'needs_review';
+  let page = 1;
+  let asked = 0;         // the list asked for last wins when two answers cross
+  let current = null;    // the video in the review window
+  let unsaved = false;
+  let timer;
 
-  let dashData = null;
-  let inflightPromise = null;
-  let lastFetchedAt = 0;
-  const CACHE_TTL_MS = 15000;
+  const option = (value, label, chosen) => `<option value="${value}" ${String(value) === String(chosen) ? 'selected' : ''}>${esc(label)}</option>`;
+  const title = (video) => video.display_title || video.original_filename || video.drive_filename || 'Untitled video';
+  const matchOf = (video) => data.matches.find((match) => match.id === video.match_id)?.label || video.match_label;
+  const sender = (video) => (video.submitted_by ? `@${video.submitted_by}` : 'A guest');
+  const finished = () => data.submissions.filter((video) => video.status === 'completed');
+  const path = (video, action = '') => `clips/submissions/${video.session_uuid}/${action}`;
 
-  function formatBytes(bytes) {
-    const n = Number(bytes || 0);
-    if (n <= 0) return '0 B';
-    const units = ['B', 'KB', 'MB', 'GB', 'TB'];
-    const i = Math.min(units.length - 1, Math.floor(Math.log(n) / Math.log(1024)));
-    return `${(n / Math.pow(1024, i)).toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
+  function size(bytes) {
+    const step = bytes > 0 ? Math.min(3, Math.floor(Math.log(bytes) / Math.log(1024))) : 0;
+    return `${(bytes / 1024 ** step).toFixed(step > 2 ? 1 : 0)} ${['B', 'KB', 'MB', 'GB'][step]}`;
+  }
+  function clock(total) {
+    const parts = [Math.floor(total / 3600), Math.floor(total / 60) % 60, Math.floor(total) % 60];
+    if (!parts[0]) parts.shift();
+    return parts.map((part, index) => (index ? String(part).padStart(2, '0') : part)).join(':');
+  }
+  /** "1:05", "65" or "1:02:03" to seconds. Empty gives null, anything else NaN. */
+  function seconds(text) {
+    if (!text.trim()) return null;
+    return /^\d{1,5}(:\d{1,2}){0,2}$/.test(text.trim()) ? text.trim().split(':').reduce((sum, part) => sum * 60 + Number(part), 0) : NaN;
+  }
+  function state(video) {
+    if (video.is_published) return ['Published', 'is-good'];
+    if (video.status === 'completed') return video.reviewed_at ? ['Not published', ''] : ['Needs review', 'is-warn'];
+    return { failed: ['Upload failed', 'is-bad'], expired: ['Upload ran out of time', 'is-bad'], cancelled: ['Cancelled', 'is-bad'] }[video.status] || ['Uploading', ''];
   }
 
-  function setErrorBanner(message) {
-    const el = $('#clips-error-banner');
-    if (!el) return;
-    if (!message) {
-      el.classList.add('hidden');
-      el.innerHTML = '';
-      return;
-    }
-    el.classList.remove('hidden');
-    el.innerHTML = `<p class="text-xs font-bold text-dc-danger">${esc(message)}</p>`;
-  }
+  // ── The list ──────────────────────────────────────────────
 
-  function setSyncStatus(note, isErr) {
-    const el = $('#clips-sync-status');
-    if (!el) return;
-    el.className = `text-[10px] font-mono mt-1 ${isErr ? 'text-dc-danger' : 'text-dc-text'}`;
-    el.textContent = note;
-  }
-
-  function renderSetup(drive, s, link, ready) {
-    const el = $('#clips-setup');
-    if (!el) return;
-    const steps = [
-      [drive.connected, 'Connect Drive'],
-      [Boolean(s.drive_folder_id) && drive.connected, 'Make a folder'],
-      [Boolean(s.enabled) && ready, 'Accept uploads'],
-      [Boolean(link.active), 'Share the link'],
-    ];
-    const firstOpen = steps.findIndex((x) => !x[0]);
-    el.innerHTML = steps.map(([ok, label], i) => {
-      const cls = ok
-        ? 'border-dc-success/30 text-dc-success'
-        : (i === firstOpen ? 'border-theme/50 text-white' : 'border-dc-border text-dc-text');
-      const mark = ok ? '✓' : String(i + 1);
-      return `<li class="flex items-center gap-2 rounded-lg border ${cls} px-3 py-2 text-xs font-semibold">
-        <span class="inline-flex w-5 h-5 items-center justify-center rounded-full border border-current text-[10px]">${mark}</span>${esc(label)}</li>`;
-    }).join('');
-  }
-
-  const armed = new Map();
-  /** Destructive buttons ask for a second tap instead of a browser dialog. */
-  function confirmTap(key, button, armedLabel) {
-    if (armed.has(key)) { clearTimeout(armed.get(key).t); const prev = armed.get(key); armed.delete(key); if (prev.restore) prev.restore(); return true; }
-    const label = button && button.querySelector('span') ? button.querySelector('span') : button;
-    const original = label ? label.textContent : '';
-    if (label) label.textContent = armedLabel;
-    const restore = () => { if (label) label.textContent = original; armed.delete(key); };
-    armed.set(key, { t: setTimeout(restore, 4000), restore: () => { if (label) label.textContent = original; } });
-    return false;
-  }
-
-  function renderDashboard(data) {
-    dashData = data || {};
-    const stats = dashData.stats || {};
-    const quota = dashData.quota || {};
-    const s = dashData.settings || {};
-    const drive = dashData.drive_connection || {};
-    const link = dashData.guest_link || {};
-
-    const setTxt = (id, val) => { const el = $(id); if (el) el.textContent = val; };
-    setTxt('#clips-stat-completed', String(stats.completed || 0));
-    setTxt('#clips-stat-unassigned', String(stats.needs_review || 0));
-    setTxt('#clips-stat-active', String(stats.active || 0));
-    setTxt('#clips-stat-failed', String(stats.failed || 0));
-    setTxt('#clips-stat-quota', `${formatBytes(quota.used_bytes || 0)} / ${s.tournament_quota_gb || 50} GB`);
-
-    libraryPage = data.page || 1;
-    $('#clips-page').textContent = `Page ${libraryPage} of ${data.pages || 1}`;
-    $('#clips-back').disabled = libraryPage <= 1;
-    $('#clips-forward').disabled = libraryPage >= (data.pages || 1);
-    for (const button of document.querySelectorAll('[data-clip-queue]')) {
-      button.querySelector('b').textContent = stats[button.dataset.clipQueue || 'total'] || 0;
-    }
-    const group = $('#clips-group');
-    const previousGroup = group.value;
-    group.innerHTML = opts((data.groups || []).map(({id, name}) => ({id, label: name})), 'All groups', Number(previousGroup));
-    $('#clips-group-field').hidden = !data.groups?.length;
-    renderSetup(drive, s, link, Boolean(dashData.ready));
-
-    // Drive connection card
-    const driveBadge = $('#clips-drive-badge');
-    const driveBox = $('#clips-drive-account-box');
-    const driveActions = $('#clips-drive-actions');
-    if (driveBadge) {
-      if (drive.connected) {
-        driveBadge.className = 'px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-dc-successBg text-dc-success border border-dc-success/30';
-        driveBadge.textContent = 'Connected';
-      } else {
-        driveBadge.className = 'px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-dc-warningBg text-dc-warning border border-dc-warning/30';
-        driveBadge.textContent = 'Not Connected';
-      }
-    }
-    if (driveBox) {
-      if (drive.connected) {
-        driveBox.innerHTML = `<div class="flex items-center justify-between gap-2 flex-wrap">
-          <span>Authorized account: <strong class="text-white">${esc(drive.google_email || 'Google Account')}</strong></span>
-          <span class="font-mono text-[10px] text-dc-success">Scope: drive.file</span>
-        </div>`;
-      } else {
-        driveBox.innerHTML = `<p class="text-dc-text">${esc(drive.last_error || 'No organizer Google Drive connected yet. Authorize Google Drive to accept video uploads.')}</p>`;
-      }
-    }
-    if (driveActions) {
-      if (drive.can_authorize_oauth && drive.oauth_start_url) {
-        driveActions.innerHTML = `
-          <a href="${esc(drive.oauth_start_url)}"
-             class="px-3.5 py-2 rounded-lg bg-theme text-black text-xs font-bold hover:opacity-90 transition-opacity inline-flex items-center gap-1.5">
-            <i data-lucide="key-round" class="w-3.5 h-3.5"></i>
-            <span>${drive.connected ? 'Reconnect Google Drive' : 'Authorize Google Drive'}</span>
-          </a>
-          ${drive.connected ? `<button type="button" data-click="TOC.clips.disconnectDrive" class="px-3 py-2 rounded-lg border border-dc-danger/40 text-dc-danger text-xs font-bold hover:bg-dc-danger/10 transition-colors">Disconnect</button>` : ''}`;
-      } else {
-        driveActions.innerHTML = '<span class="text-xs text-dc-text">Only the primary tournament organizer can authorize Google Drive OAuth.</span>';
-      }
-    }
-
-    // Guest link card
-    const linkBadge = $('#clips-link-badge');
-    const urlInput = $('#clips-guest-url-input');
-    const copyBtn = $('#clips-copy-link-btn');
-    const genLabel = $('#clips-generate-link-label');
-    const revokeBtn = $('#clips-revoke-link-btn');
-    const openBtn = $('#clips-open-link-btn');
-
-    if (linkBadge) {
-      linkBadge.className = link.active
-        ? 'px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-dc-successBg text-dc-success border border-dc-success/30'
-        : 'px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-white/5 text-dc-text border border-dc-border';
-      linkBadge.textContent = link.active ? 'Active' : 'Inactive';
-    }
-    if (urlInput) urlInput.value = link.url || '';
-    if (copyBtn) copyBtn.disabled = !link.url;
-    if (genLabel) genLabel.textContent = link.active ? 'Make a new link' : 'Create link';
-    if (revokeBtn) revokeBtn.classList.toggle('hidden', !link.active);
-    if (openBtn) {
-      openBtn.classList.toggle('hidden', !link.url);
-      if (link.url) openBtn.href = link.url;
-    }
-
-    // Settings form
-    const enabledEl = $('#clips-enabled-toggle');
-    if (enabledEl) {
-      enabledEl.checked = Boolean(s.enabled);
-      enabledEl.disabled = !dashData.ready && !s.enabled;
-    }
-    const readyHint = $('#clips-ready-hint');
-    if (readyHint) {
-      readyHint.classList.toggle('hidden', Boolean(dashData.ready));
-      readyHint.textContent = dashData.ready ? '' : 'Connect Google Drive and make a folder before accepting uploads.';
-    }
-    const accessEl = $('#clips-access-policy');
-    if (accessEl) accessEl.value = s.access_policy || 'anyone_with_link';
-    const setVal = (id, v) => { const el = $(id); if (el) el.value = v == null ? '' : String(v); };
-    setVal('#clips-folder-id', s.drive_folder_id || '');
-    setVal('#clips-max-size-mb', s.max_file_size_mb || 500);
-    setVal('#clips-quota-gb', s.tournament_quota_gb || 50);
-    setVal('#clips-max-files', s.max_files_per_session || 10);
-    setVal('#clips-rate-limit', s.max_submissions_per_hour || 20);
-    setVal('#clips-extensions', Array.isArray(s.allowed_extensions) ? s.allowed_extensions.join(', ') : 'mp4, mov, webm, mkv');
-    setVal('#clips-notice', s.publication_notice || '');
-
-    const folderHint = $('#clips-folder-name-hint');
-    if (folderHint) {
-      folderHint.textContent = s.drive_folder_name
-        ? `Saving to “${s.drive_folder_name}” in your Drive. It is private to you.`
-        : (s.drive_folder_id ? 'Folder saved. Press Verify to check it.' : 'No folder yet.');
-    }
-
-    renderSubmissions(
-      Array.isArray(dashData.submissions) ? dashData.submissions : [],
-      Array.isArray(dashData.matches) ? dashData.matches : [],
-      Array.isArray(dashData.participants) ? dashData.participants : []
-    );
-    setErrorBanner('');
-    setSyncStatus(`Synced ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`);
-    refreshIcons();
-  }
-
-  function statusPill(st) {
-    const map = {
-      completed: 'bg-dc-successBg text-dc-success border-dc-success/30',
-      uploading: 'bg-theme-surface text-theme border-theme/30',
-      verifying: 'bg-theme-surface text-theme border-theme/30',
-      initiated: 'bg-white/5 text-dc-text border-dc-border',
-      failed: 'bg-dc-dangerBg text-dc-danger border-dc-danger/30',
-      expired: 'bg-dc-warningBg text-dc-warning border-dc-warning/30',
-      cancelled: 'bg-white/5 text-dc-text border-dc-border',
-    };
-    const cls = map[st] || 'bg-white/5 text-dc-text border-dc-border';
-    return `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase border ${cls}">${esc(st)}</span>`;
-  }
-
-  const KIND = { clip: 'Short clip', highlight: 'Highlight', full_match: 'Full match' };
-  let rows = [];
-  let matchList = [];
-  let playerList = [];
-  let kindFilter = '';
-  let cur = -1;
-
-  const matchLabel = (id) => (matchList.find((m) => m.id === id) || {}).label || '';
-  const opts = (list, none, sel) => [`<option value="">${none}</option>`]
-    .concat(sel && !list.some((item) => item.id === sel) ? [`<option selected value="${Number(sel)}">Current selection #${Number(sel)}</option>`] : [])
-    .concat(list.map((x) => `<option value="${x.id}"${x.id === sel ? ' selected' : ''}>${esc(x.label)}</option>`)).join('');
-
-  function clipTitle(row) {
-    return row.display_title || row.drive_filename || row.original_filename;
-  }
-
-  function renderSubmissions(list, matches, participants) {
-    rows = list; matchList = matches; playerList = participants;
-    const grid = $('#clips-grid');
-    if (!grid) return;
-    const k = (dashData && dashData.stats && dashData.stats.kinds) || {};
-    const total = Object.values(k).reduce((n, v) => n + v, 0);
-    const setN = (id, v) => { const el = $(id); if (el) el.textContent = v; };
-    setN('#clips-kc-all', total);
-    Object.keys(KIND).forEach((key) => setN(`#clips-kc-${key}`, k[key] || 0));
-    const mf = $('#clips-filter-match');
-    if (mf) {
-      const keep = mf.value;
-      mf.innerHTML = '<option value="all">All matches</option><option value="none">No match yet</option>'
-        + matches.map((m) => `<option value="${m.id}">${esc(m.label)}</option>`).join('');
-      mf.value = [...mf.options].some((o) => o.value === keep) ? keep : 'all';
-    }
-    if (!list.length) {
-      grid.innerHTML = '<p class="text-xs text-dc-text py-10 col-span-full text-center">No videos here yet. Try another queue or filter.</p>';
-      return;
-    }
-    grid.innerHTML = list.map((r, i) => {
-      const done = r.status === 'completed';
-      const assigned = r.match_id ? `<p class="text-[11px] font-semibold text-dc-success truncate" title="${esc(matchLabel(r.match_id) || r.match_label)}">${esc(matchLabel(r.match_id) || r.match_label)}</p>`
-        : '<p class="text-[11px] font-bold text-dc-warning">Needs a match</p>';
-      const sug = !r.match_id && done ? (r.suggested_match_ids || []).map((id) =>
-        `<button type="button" class="mlib-sug" data-act="quick" data-i="${i}" data-m="${id}" title="Link to ${esc(matchLabel(id))}">&rarr; ${esc(matchLabel(id).split(':')[0])}</button>`).join('') : '';
-      const thumb = done
-        ? `<button type="button" class="mlib-thumb" data-kind="${esc(r.kind)}" data-act="open" data-i="${i}" aria-label="Play ${esc(clipTitle(r))}"><span class="mlib-tag">${esc(KIND[r.kind] || 'Clip')}${r.is_published ? ' · Published' : ''}</span><span class="mlib-play"><i data-lucide="play" class="w-5 h-5"></i></span><span class="mlib-size">${formatBytes(r.file_size_bytes)}</span></button>`
-        : `<div class="mlib-thumb" data-kind="${esc(r.kind)}" style="cursor:default"><span class="mlib-tag">${esc(r.status)}</span><i data-lucide="${r.status === 'failed' || r.status === 'expired' ? 'alert-triangle' : 'upload-cloud'}" class="w-6 h-6 opacity-60"></i></div>`;
-      return `<article class="mlib-card">${thumb}<div class="p-3 space-y-1.5">
-        <p class="text-xs font-bold text-white truncate" title="${esc(r.original_filename)}">${esc(clipTitle(r))}</p>
-        ${r.drive_filename ? `<p class="text-[11px] text-dc-text truncate" title="${esc(r.drive_filename)}">Drive: ${esc(r.drive_filename)}</p>` : ''}
-        <p class="text-[11px] text-dc-text truncate">${r.submitted_by ? '@' + esc(r.submitted_by) : 'Guest'}${r.client_note ? ' · ' + esc(r.client_note) : ''}</p>
-        ${done ? `<p class="text-[11px] text-dc-text">${r.reviewed_at ? 'Reviewed' : 'Needs Review'}</p>` : ''}
-        ${done ? `<button type="button" class="mlib-sug" data-act="open" data-i="${i}">${r.reviewed_at ? 'Edit review' : 'Review video'}</button>` : ''}${done ? assigned : ''}${sug ? `<div class="flex flex-wrap gap-1.5">${sug}</div>` : ''}</div></article>`;
-    }).join('');
-  }
-
-  function showDriveDetails(r) {
-    const seconds = Math.floor(r.duration_ms / 1000);
-    const duration = r.duration_ms == null ? 'Duration unavailable' : Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
-    $('#clips-drive-name').textContent = 'Drive: ' + (r.drive_filename || 'Filename unavailable');
-    $('#clips-drive-meta').textContent = [duration, ({hub: 'Tournament hub', match_room: 'Match room', guest_link: 'Guest link', organizer_import: 'Organizer import'})[r.source] || r.source, new Date(r.completed_at || r.created_at).toLocaleDateString()].join(' ? ');
-  }
-
-  function fillPlayer() {
-    const r = rows[cur];
-    if (!r) return;
-    $('#clips-pl-frame').src = r.drive_file_id ? `https://drive.google.com/file/d/${encodeURIComponent(r.drive_file_id)}/preview` : 'about:blank';
-    $('#clips-pl-name').textContent = 'Original: ' + r.original_filename;
-    showDriveDetails(r);
-    $('#clips-pl-meta').textContent = `${r.submitted_by ? '@' + r.submitted_by : 'Guest'} · ${formatBytes(r.file_size_bytes)} · ${cur + 1}/${rows.length}`;
-    $('#clips-pl-note').textContent = r.client_note || '';
-    $('#clips-pl-title').value = r.display_title || '';
-    $('#clips-pl-youtube').value = r.youtube_url || '';
-    $('#clips-pl-youtube').readOnly = r.is_published;
-    $('#clips-pl-match').innerHTML = opts(matchList, 'No match', r.match_id);
-    syncPublic();
-    $('#clips-pl-player').innerHTML = opts(playerList, 'No player', r.registration_id);
-    $('#clips-pl-sug').innerHTML = (r.suggested_match_ids || []).map((id) =>
-      `<button type="button" class="mlib-sug" data-act="pick" data-m="${id}">Suggested: ${esc(matchLabel(id).split(':')[0])}</button>`).join('');
-    document.querySelectorAll('#clips-pl-kind button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === r.kind)));
-    const d = $('#clips-pl-drive');
-    d.href = r.drive_file_id ? `https://drive.google.com/file/d/${encodeURIComponent(r.drive_file_id)}/view` : '#';
-    d.classList.toggle('hidden', !r.drive_file_id);
-  }
-
-  function syncPublic() {
-    const button = $('#clips-pl-public');
-    const row = rows[cur];
-    button.textContent = row.is_published ? 'Unpublish video' : 'Publish on match page';
-    button.disabled = !row.is_published && !row.match_id;
-  }
-
-  function openPlayer(i) {
-    cur = i;
-    const dlg = $('#clips-player');
-    fillPlayer();
-    if (!dlg.open) dlg.showModal();
-  }
-
-  function step(dir) {
-    const n = rows.length;
-    for (let k = 1; k <= n; k++) {
-      const j = (cur + dir * k + n * k) % n;
-      if (rows[j].status === 'completed') { cur = j; fillPlayer(); return; }
-    }
-  }
-
-  async function post(uuid, body) {
-    return API.post(`clips/submissions/${uuid}/assign/`, body);
-  }
-
-  async function savePlayer() {
-    const r = rows[cur];
-    if (!r) return;
-    const kind = document.querySelector('#clips-pl-kind [aria-pressed="true"]')?.dataset.v || r.kind;
-    const match = $('#clips-pl-match').value || null;
-    const changing = r.match_id && String(r.match_id) !== String(match);
-    if (changing && r.is_published) { toast('Unpublish the video before changing its match.', 'error'); return; }
-    if (changing && !window.confirm('Change the existing match assignment?')) return;
-    try {
-      await post(r.session_uuid, {
-        confirmed_previous_match: changing ? r.match_id : null,
-        display_title: $('#clips-pl-title').value,
-        youtube_url: $('#clips-pl-youtube').value,
-        confirm_review: true,
-        match_id: $('#clips-pl-match').value || null,
-        registration_id: $('#clips-pl-player').value || null,
-        kind,
-
-      });
-      toast('Saved.', 'success');
-      // go to the next video that still needs a match, else just the next one
-      const after = rows.slice(cur + 1).concat(rows.slice(0, cur));
-      const nxt = after.find((x) => x.status === 'completed' && !x.match_id) || after.find((x) => x.status === 'completed');
-      await refresh({ force: true });
-      const j = nxt ? rows.findIndex((x) => x.session_uuid === nxt.session_uuid) : -1;
-      if (j >= 0) { cur = j; fillPlayer(); } else { $('#clips-player').close(); }
-    } catch (e) {
-      toast((e && e.message) || 'Could not save.', 'error');
-    }
-  }
-
-  async function removePlayer() {
-    const r = rows[cur];
-    if (!r || !confirmTap('rm', document.querySelector('#clips-player [data-act="remove"]'), 'Tap again to remove')) return;
-    await deleteSubmission(r.session_uuid);
-    $('#clips-player').close();
-  }
-
-  document.addEventListener('click', async (ev) => {
-    const kc = ev.target.closest('#clips-kind-chips .mlib-chip');
-    if (kc) {
-      libraryPage = 1;
-      kindFilter = kc.dataset.kind;
-      document.querySelectorAll('#clips-kind-chips .mlib-chip').forEach((b) => b.setAttribute('aria-pressed', String(b === kc)));
-      refresh({ force: true });
-      return;
-    }
-    const el = ev.target.closest('#clips-grid [data-act], #clips-player [data-act], #clips-pl-kind button');
-    if (!el) return;
-    if (el.parentElement && el.parentElement.id === 'clips-pl-kind') {
-      el.parentElement.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b === el)));
-      return;
-    }
-    const act = el.dataset.act;
-    if (act === 'open') openPlayer(Number(el.dataset.i));
-    else if (act === 'quick') {
-      const r = rows[Number(el.dataset.i)];
-      try { await post(r.session_uuid, { match_id: el.dataset.m }); toast('Linked to match.', 'success'); refresh({ force: true }); }
-      catch (e) { toast((e && e.message) || 'Could not link.', 'error'); }
-    } else if (act === 'pick') { $('#clips-pl-match').value = el.dataset.m; syncPublic(); }
-    else if (act === 'publish') {
-      const row = rows[cur];
-      if (!row || el.disabled) return;
-      if (!row.is_published && !row.match_id) { toast('Save the match assignment first.', 'error'); return; }
-      if (!window.confirm(row.is_published ? 'Hide this video from the public match page?' : 'Publish this video on the public match page?')) return;
-      el.disabled = true;
-      try {
-        const result = await post(row.session_uuid, {published: !row.is_published});
-        row.is_published = result.submission.is_published;
-        await refresh({ force: true });
-        if ($('#clips-player').open) $('#clips-player').close();
-        toast(row.is_published ? 'Video published.' : 'Video unpublished.', 'success');
-      } catch (error) { toast(error.message || 'Publication change failed.', 'error'); }
-      finally { if (rows[cur]) syncPublic(); }
-    }
-    else if (act === 'metadata') {
-      const row = rows[cur];
-      el.disabled = true;
-      try {
-        Object.assign(row, await API.post(`clips/submissions/${row.session_uuid}/metadata/`, {}));
-        if (rows[cur] === row) showDriveDetails(row);
-      } catch (error) { toast(error.message || 'Could not refresh metadata.', 'error'); }
-      finally { el.disabled = false; }
-    }
-    else if (act === 'save') savePlayer();
-    else if (act === 'prev') step(-1);
-    else if (act === 'next') step(1);
-    else if (act === 'remove') removePlayer();
-    else if (act === 'close') $('#clips-player').close();
-  });
-
-  document.addEventListener('change', (ev) => { if (ev.target.id === 'clips-pl-match') syncPublic(); });
-
-  document.addEventListener('keydown', (ev) => {
-    const dlg = $('#clips-player');
-    if (!dlg || !dlg.open || ev.target.closest('select,input,textarea')) return;
-    if (ev.key === 'ArrowRight') step(1);
-    else if (ev.key === 'ArrowLeft') step(-1);
-  });
-
-  // stop playback when closed
-  document.addEventListener('close', (ev) => {
-    if (ev.target && ev.target.id === 'clips-player') $('#clips-pl-frame').src = 'about:blank';
-  }, true);
-
-  document.addEventListener('click', async (event) => {
-    const button = event.target.closest('#clips-refresh-metadata');
-    if (!button) return;
-    const ids = rows.filter((item) => item.status === 'completed' && item.drive_file_id).map((item) => item.session_uuid);
-    if (!ids.length) { toast('There are no Drive videos on this page.', 'error'); return; }
-    button.disabled = true;
-    try {
-      const {refreshed, failed, more} = await API.post('clips/metadata/', {clips: ids});
-      await refresh({force: true});
-      const message = refreshed || failed ? `Drive details refreshed: ${refreshed}. Unavailable: ${failed}.` : 'Drive details were checked recently.';
-      toast(message + (more ? ' More videos can be checked in one minute.' : ''), failed ? 'error' : 'success');
-    } catch (error) { toast(error.message || 'Could not refresh Drive details.', 'error'); }
-    finally { button.disabled = false; }
-  });
-  let libraryPage = 1;
-  let libraryQueue = 'needs_review';
-  let filterTimer;
-  let requestVersion = 0;
-  function selectQueue(value) {
-    libraryQueue = value;
-    libraryPage = 1;
-    const panel = $('#clips-results');
-    panel.hidden = value === null;
-    for (const button of document.querySelectorAll('[data-clip-queue]')) {
-      const active = button.dataset.clipQueue === value;
-      button.setAttribute('aria-expanded', String(active));
-      if (active) panel.setAttribute('aria-label', button.firstChild.textContent.trim());
-    }
-    if (value !== null) refresh({ force: true });
-  }
-  function setLayout(value) {
-    $('#clips-grid').classList.toggle('compact', value === 'list');
-    $('#clips-layout').value = value;
-  }
-  try { setLayout(localStorage.getItem('toc.clipLayout') === 'list' ? 'list' : 'grid'); } catch (_) {}
-  document.addEventListener('change', (event) => {
-    if (event.target.id !== 'clips-layout') return;
-    setLayout(event.target.value);
-    try { localStorage.setItem('toc.clipLayout', event.target.value); } catch (_) {}
-  });
-  document.addEventListener('change', (event) => {
-    if (event.target.id === 'clips-sort') {
-      libraryPage = 1;
-      refresh({ force: true });
-    }
-  });
-  document.addEventListener('click', (event) => {
-    const queue = event.target.closest('[data-clip-queue]');
-    if (queue) {
-      selectQueue(libraryQueue === queue.dataset.clipQueue ? null : queue.dataset.clipQueue);
-      return;
-    }
-    const button = event.target.closest('[data-library-step]');
-    if (!button) return;
-    libraryPage += Number(button.dataset.libraryStep);
-    refresh({ force: true });
-  });
-  function buildFilterQuery() {
-    const params = new URLSearchParams({page: libraryPage, queue: libraryQueue || "", sort: $("#clips-sort").value});
-    const st = $('#clips-filter-status')?.value || 'all';
-    const asg = $('#clips-filter-assignment')?.value || 'all';
-    const q = $('#clips-filter-search')?.value.trim() || '';
-    if (st && st !== 'all') params.set('status', st);
-    if (asg && asg !== 'all') params.set('assignment', asg);
-    if (q) params.set('q', q);
-    const mt = $('#clips-filter-match')?.value || 'all';
-    if (mt !== 'all') params.set('match', mt);
-    if ($('#clips-group').value) params.set('group', $('#clips-group').value);
-    if ($('#clips-source').value) params.set('source', $('#clips-source').value);
-    if (kindFilter) params.set('kind', kindFilter);
-    const qs = params.toString();
-    return qs ? `clips/?${qs}` : 'clips/';
-  }
-
-  async function refresh(options) {
-    const opts = options || {};
-    const force = opts.force === true;
-    if (dashData && !force && (Date.now() - lastFetchedAt) < CACHE_TTL_MS) {
-      renderDashboard(dashData);
-      return dashData;
-    }
-    if (inflightPromise && !force) return inflightPromise;
-
-    setSyncStatus('Syncing Media Submissions...', false);
-    const version = ++requestVersion;
-    inflightPromise = (async () => {
-      try {
-        const data = await API.get(buildFilterQuery());
-        if (version !== requestVersion) return dashData;
-        lastFetchedAt = Date.now();
-        renderDashboard(data);
-        return data;
-      } catch (e) {
-        if (version !== requestVersion) return dashData;
-        const msg = (e && e.message) ? String(e.message) : 'Failed to load Media Submissions';
-        setErrorBanner(msg);
-        setSyncStatus('Sync failed', true);
-        return dashData;
-      } finally {
-        if (version === requestVersion) inflightPromise = null;
-      }
-    })();
-    return inflightPromise;
-  }
-
-  async function saveSettings() {
-    try {
-      const payload = {
-        enabled: Boolean($('#clips-enabled-toggle')?.checked),
-        access_policy: $('#clips-access-policy')?.value || 'anyone_with_link',
-        drive_folder_id: $('#clips-folder-id')?.value.trim() || '',
-        max_file_size_mb: Number($('#clips-max-size-mb')?.value || 500),
-        tournament_quota_gb: Number($('#clips-quota-gb')?.value || 50),
-        max_files_per_session: Number($('#clips-max-files')?.value || 10),
-        max_submissions_per_hour: Number($('#clips-rate-limit')?.value || 20),
-        allowed_extensions: $('#clips-extensions')?.value || '',
-        publication_notice: $('#clips-notice')?.value || '',
-      };
-      await API.post('clips/settings/', payload);
-      await refresh({ force: true });
-      toast('Media Submissions settings saved.', 'success');
-    } catch (e) {
-      toast((e && e.message) || 'Failed to save Media Submissions settings.', 'error');
-    }
-  }
-
-  async function verifyFolder() {
-    try {
-      const folderId = $('#clips-folder-id')?.value.trim() || '';
-      const data = await API.post('clips/folder/', { action: 'verify', drive_folder_id: folderId });
-      await refresh({ force: true });
-      toast(`Folder verified: ${data.folder?.name || 'OK'}`, 'success');
-    } catch (e) {
-      toast((e && e.message) || 'Folder verification failed.', 'error');
-    }
-  }
-
-  async function createFolder() {
-    try {
-      const parentId = $('#clips-folder-id')?.value.trim() || '';
-      const data = await API.post('clips/folder/', { action: 'create', parent_folder_id: parentId });
-      await refresh({ force: true });
-      toast(`Created Drive folder: ${data.folder?.name || 'OwnLobby Clips'}`, 'success');
-    } catch (e) {
-      toast((e && e.message) || 'Could not create Drive folder.', 'error');
-    }
-  }
-
-  async function generateGuestLink() {
-    if (dashData && dashData.guest_link && dashData.guest_link.active
-        && !confirmTap('regen', $('#clips-generate-link-btn'), 'Tap again: old link stops')) return;
-    try {
-      await API.post('clips/guest-link/', {});
-      await refresh({ force: true });
-      toast('New upload link ready. Copy it and share it.', 'success');
-    } catch (e) {
-      toast((e && e.message) || 'Failed to generate guest link.', 'error');
-    }
-  }
-
-  async function revokeGuestLink() {
-    if (!confirmTap('revoke', $('#clips-revoke-link-btn'), 'Tap again to confirm')) return;
-    try {
-      await API.delete('clips/guest-link/');
-      await refresh({ force: true });
-      toast('Upload link turned off.', 'info');
-    } catch (e) {
-      toast((e && e.message) || 'Failed to revoke guest link.', 'error');
-    }
-  }
-
-  async function copyGuestLink() {
-    const input = $('#clips-guest-url-input');
-    const url = input ? input.value.trim() : '';
-    if (!url) return;
-    try {
-      await navigator.clipboard.writeText(url);
-      toast('Link copied.', 'success');
-    } catch {
-      if (input) {
-        input.focus();
-        input.select();
-      }
-      toast('Link selected — press Ctrl+C to copy.', 'info');
-    }
-  }
-
-  async function disconnectDrive(ev) {
-    const btn = document.querySelector('[data-click="TOC.clips.disconnectDrive"]');
-    if (!confirmTap('disconnect', btn, 'Tap again to disconnect')) return;
-    try {
-      await API.post('clips/oauth/disconnect/', {});
-      await refresh({ force: true });
-      toast('Google Drive disconnected.', 'info');
-    } catch (e) {
-      toast((e && e.message) || 'Failed to disconnect Google Drive.', 'error');
-    }
-  }
-
-  async function deleteSubmission(sessionUuid) {
-    try {
-      await API.delete(`clips/submissions/${sessionUuid}/`);
-      toast('Clip submission removed.', 'info');
-      refresh({ force: true });
-    } catch (e) {
-      toast((e && e.message) || 'Failed to remove clip.', 'error');
-    }
-  }
-
-  function applyFilters() {
-    libraryPage = 1;
-    clearTimeout(filterTimer);
-    filterTimer = setTimeout(() => refresh({ force: true }), 240);
-  }
-
-  document.addEventListener('toc:tab-changed', (e) => {
-    if (e.detail && e.detail.tab === 'clips') {
-      refresh();
-    }
-  });
-
-  window.TOC = window.TOC || {};
-  window.TOC.clips = {
-    refresh,
-    saveSettings,
-    verifyFolder,
-    createFolder,
-    generateGuestLink,
-    revokeGuestLink,
-    copyGuestLink,
-    disconnectDrive,
-    deleteSubmission,
-    applyFilters,
+  const EMPTY = {
+    needs_review: ['Nothing to review', 'New videos from players show up here.'],
+    ready: ['Nothing waiting', 'Videos you save without publishing wait here.'],
+    published: ['Nothing published yet', 'Publish a video and it plays on its match page.'],
+    problems: ['No failed uploads', ''],
+    '': ['No videos yet', 'Share the upload link in your group to get the first ones.'],
   };
+
+  function renderList() {
+    const { stats } = data;
+    $('clips-queue').querySelectorAll('button').forEach((button) => { button.querySelector('small').textContent = stats[button.dataset.queue || 'total'] || ''; });
+    TOC.badge('clips', stats.needs_review);
+
+    const [kind, match] = ['kind', 'match'].map((field) => filters.querySelector(`[name=${field}]`));
+    if (document.activeElement !== kind) kind.innerHTML = option('', 'All types', kind.value) + Object.entries(KIND).map(([key, [label]]) => option(key, `${label} (${stats.kinds[key] || 0})`, kind.value)).join('');
+    if (document.activeElement !== match) {
+      match.innerHTML = option('', 'All matches', match.value) + option('none', 'No match yet', match.value)
+        + (data.groups.length ? `<optgroup label="Groups">${data.groups.map((group) => option(`group-${group.id}`, group.name, match.value)).join('')}</optgroup>` : '')
+        + (data.matches.length ? `<optgroup label="Matches">${data.matches.map((item) => option(item.id, item.label, match.value)).join('')}</optgroup>` : '');
+    }
+
+    $('clips-list').innerHTML = data.submissions.map((video) => {
+      const [label, tone] = state(video);
+      const done = video.status === 'completed';
+      const about = [KIND[video.kind]?.[0], video.duration_ms ? clock(video.duration_ms / 1000) : size(video.file_size_bytes), video.trim_start_s || video.trim_end_s ? 'trimmed' : '', video.youtube_url ? 'on YouTube' : ''].filter(Boolean).join(', ');
+      const body = `<span class="tc-row__icon ${video.is_published ? 'is-gold' : ''}"><i data-lucide="${done ? KIND[video.kind]?.[1] || 'film' : tone ? 'triangle-alert' : 'upload'}" aria-hidden="true"></i></span>
+        <span class="tc-row__main"><strong>${esc(title(video))}</strong><small>${esc(video.match_id ? matchOf(video) : done ? 'No match yet' : video.original_filename)}</small><small>${esc(`${about}. ${sender(video)}, ${TOC.when(video.completed_at || video.created_at)}`)}</small></span>
+        <span class="tc-row__badges"><span class="tc-badge ${tone}">${label}</span></span>`;
+      if (done) return `<button type="button" class="tc-row is-wide" data-click="TOC.clips.open" data-click-args='["${video.session_uuid}"]'>${body}<i data-lucide="chevron-right" aria-hidden="true"></i></button>`;
+      return `<div class="tc-row is-wide">${body}${canReview ? `<button type="button" class="tc-icon-btn is-danger" aria-label="Remove ${esc(title(video))}" data-click="TOC.clips.remove" data-click-args='["${video.session_uuid}"]'><i data-lucide="trash-2" aria-hidden="true"></i></button>` : ''}</div>`;
+    }).join('') || (Object.keys(query()).some((key) => !['page', 'queue', 'sort'].includes(key)) ? TOC.empty('search', 'No video found', 'Try another search or filter.') : TOC.empty('film', ...EMPTY[queue]));
+    $('clips-pages').innerHTML = TOC.pages(data, 'TOC.clips.goPage');
+  }
+
+  // ── Upload link and Google Drive ──────────────────────────
+
+  const button = (label, action, args = '', look = 'is-sm') => `<button type="button" class="tc-btn ${look}" data-click="TOC.clips.${action}" ${args ? `data-click-args='[${args}]'` : ''}>${label}</button>`;
+
+  function renderSetup() {
+    const { settings, drive_connection: drive, guest_link: link, quota } = data;
+    const steps = [
+      [drive.connected, 'Connect Google Drive', 'Videos are kept in a private folder in your own Drive. OwnLobby only sees the files it saves there.', drive.can_authorize_oauth ? `<a class="tc-btn tc-btn-primary" href="${esc(drive.oauth_start_url)}">Connect</a>` : '<span class="tc-hint">Only the organizer can do this.</span>'],
+      [settings.drive_folder_id, 'Make a folder for the videos', 'It is made in your Drive with one click.', button('Make folder', 'makeFolder', '', 'tc-btn-primary')],
+      [settings.enabled, 'Start accepting videos', 'You can stop at any time.', button('Accept videos', 'accept', 'true', 'tc-btn-primary')],
+      [link.active, 'Make the upload link', 'Post it in your group, and players can send their videos.', button('Make link', 'makeLink', '', 'tc-btn-primary')],
+    ];
+    const next = steps.findIndex(([done]) => !done);
+    $('clips-next').hidden = next < 0 || !canSetUp;
+    if (next >= 0) $('clips-next').innerHTML = `<i data-lucide="list-checks" aria-hidden="true"></i><p><strong>Step ${next + 1} of ${steps.length}: ${steps[next][1]}</strong>${steps[next][2]}</p>${steps[next][3]}`;
+
+    const open = link.active && settings.enabled;
+    $('clips-link').innerHTML = `<div class="tc-panel__head"><h2>Upload link</h2><span class="tc-badge ${open ? 'is-good' : ''}">${open ? 'On' : 'Off'}</span></div>
+      <div class="tc-panel__body tc-form">${link.active ? `
+        <p class="tc-hint">${settings.enabled ? (settings.access_policy === 'members_only' ? 'Post it in your group. Players sign in to OwnLobby, then upload.' : 'Post it in your group. Players upload without an account.') : 'You are not accepting videos right now, so nobody can upload.'}</p>
+        <input class="tc-input w-full" id="clips-url" readonly value="${esc(link.url)}" aria-label="Upload link">
+        <div class="tc-row__actions justify-start">${button('<i data-lucide="copy" aria-hidden="true"></i>Copy link', 'copyLink', '', 'tc-btn-primary')}<a class="tc-btn" href="${esc(link.url)}" target="_blank" rel="noopener">See it</a>
+        ${canSetUp ? `<details class="tc-menu"><summary class="tc-icon-btn" aria-label="More"><i data-lucide="ellipsis" aria-hidden="true"></i></summary><div>
+          <button type="button" data-click="TOC.clips.makeLink"><i data-lucide="refresh-cw" aria-hidden="true"></i>Make a new link</button>
+          <button type="button" class="is-danger" data-click="TOC.clips.dropLink"><i data-lucide="link-2-off" aria-hidden="true"></i>Turn the link off</button></div></details>` : ''}</div>`
+        : `<p class="tc-hint">There is no upload link yet.${settings.enabled ? ' Players in the event can still send videos from the hub.' : ''}</p>`}</div>`;
+
+    const space = settings.tournament_quota_gb * 1024 ** 3;
+    $('clips-drive').innerHTML = `<div class="tc-panel__head"><h2>Google Drive</h2><span class="tc-badge ${drive.connected ? 'is-good' : 'is-warn'}">${drive.connected ? 'Connected' : 'Not connected'}</span></div>
+      <div class="tc-panel__body tc-form">${drive.connected ? TOC.facts([['Account', drive.google_email], ['Folder', settings.drive_folder_name || (settings.drive_folder_id ? 'Chosen' : 'None yet')], ['Space used', `${size(quota.used_bytes || 0)} of ${settings.tournament_quota_gb} GB`]], 'is-flush') + TOC.bar(quota.used_bytes || 0, space) : `<p class="tc-hint">${esc(drive.last_error || 'Videos need a Drive to be saved in.')}</p>`}
+      ${canSetUp ? `<label class="tc-option"><span><strong>Accept videos</strong><small>Turn it off to stop new uploads</small></span><input type="checkbox" class="toc-switch" role="switch" id="clips-accept" ${settings.enabled ? 'checked' : ''} ${data.ready || settings.enabled ? '' : 'disabled'}></label>
+      ${button('<i data-lucide="sliders-horizontal" aria-hidden="true"></i>Upload rules', 'editRules', '', '')}` : ''}</div>`;
+  }
+
+  function render() {
+    renderList();
+    renderSetup();
+    TOC.icons();
+  }
+
+  function query() {
+    const values = { page, queue };
+    filters.querySelectorAll('[name]').forEach((field) => { if (field.value.trim()) values[field.name] = field.value.trim(); });
+    if (values.match?.startsWith('group-')) { values.group = values.match.slice(6); delete values.match; }
+    return values;
+  }
+  async function refresh() {
+    asked += 1;
+    const mine = asked;
+    try {
+      const answer = await api.get(`clips/?${new URLSearchParams(query())}`);
+      if (mine !== asked) return;
+      data = answer;
+      page = data.page;
+      render();
+    } catch (e) {
+      if (!data) TOC.failed($('clips-list'), e);
+      else if (mine === asked) TOC.toast(e.message, 'error');
+    }
+  }
+  function goPage(to) { page = to; return refresh(); }
+
+  /** Runs one change to the link, the folder or the rules, then shows the new state. */
+  async function change(request, done) {
+    const result = await act(request, done);
+    if (result) await refresh();
+    return result;
+  }
+  const accept = (on) => change(api.post('clips/settings/', { enabled: on }), on ? 'You are accepting videos.' : 'New uploads are stopped.');
+  const makeFolder = () => change(api.post('clips/folder/', { action: 'create' }), ({ folder }) => `Folder “${folder.name}” is ready.`);
+  async function makeLink() {
+    if (data.guest_link.active && !(await TOC.ask({ title: 'Make a new link?', message: 'The old link stops working at once, and uploads on it are cancelled.', confirmText: 'Make new link' }))) return;
+    await change(api.post('clips/guest-link/', {}), 'The upload link is ready. Copy it and share it.');
+  }
+  async function dropLink() {
+    if (await TOC.ask({ title: 'Turn the upload link off?', message: 'Nobody can upload with it any more. Videos you already have stay.', confirmText: 'Turn off' })) await change(api.delete('clips/guest-link/'), 'The upload link is off.');
+  }
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(data.guest_link.url);
+      TOC.toast('Link copied.', 'success');
+    } catch {
+      $('clips-url').select();
+      TOC.toast('The link is selected. Copy it from there.', 'info');
+    }
+  }
+
+  function editRules() {
+    const { settings, drive_connection: drive } = data;
+    const number = (name, label, min, max) => `<div class="tc-field"><label for="rule-${name}">${label}</label><input id="rule-${name}" name="${name}" type="number" inputmode="numeric" class="tc-input" required min="${min}" max="${max}" value="${settings[name]}"></div>`;
+    TOC.drawer.open('Upload rules', `<form id="clip-rules" class="tc-form" data-submit-action="TOC.clips.saveRules">
+      <div class="tc-field"><label for="rule-access">Who can upload</label><select id="rule-access" name="access_policy" class="tc-input">${option('anyone_with_link', 'Anyone with the link', settings.access_policy)}${option('members_only', 'Only people with an OwnLobby account', settings.access_policy)}</select></div>
+      <div class="tc-field"><label for="rule-folder">Folder in Google Drive</label><input id="rule-folder" name="drive_folder_id" class="tc-input" value="${esc(settings.drive_folder_id)}" placeholder="Folder link">
+        <p class="tc-hint">${settings.drive_folder_name ? `Now: ${esc(settings.drive_folder_name)}. ` : ''}It must be a folder OwnLobby made.</p>${drive.connected ? '<button type="button" class="tc-link justify-self-start" data-click="TOC.clips.makeFolder">Make a new folder</button>' : ''}</div>
+      <div class="tc-form-row is-two">${number('max_file_size_mb', 'Largest video, in MB', 10, 5120)}${number('tournament_quota_gb', 'Space for this event, in GB', 1, 2000)}${number('max_files_per_session', 'Videos in one upload', 1, 50)}${number('max_submissions_per_hour', 'Uploads per hour, each person', 1, 500)}</div>
+      <fieldset class="tc-field"><legend>Video formats</legend><div class="tc-chips">${data.formats.map((format) => `<label><input type="checkbox" name="allowed_extensions" value="${format}" ${settings.allowed_extensions.includes(format) ? 'checked' : ''}><span>${format}</span></label>`).join('')}</div></fieldset>
+      <div class="tc-field"><label for="rule-notice">What players read before they upload</label><textarea id="rule-notice" name="publication_notice" class="tc-input" rows="3" maxlength="1000">${esc(settings.publication_notice)}</textarea></div>
+      ${drive.connected && drive.can_authorize_oauth ? `<div class="tc-links"><a class="tc-link" href="${esc(drive.oauth_start_url)}">Connect another Google account</a><button type="button" class="tc-link is-danger" data-click="TOC.clips.disconnect">Disconnect Google Drive</button></div>` : ''}</form>`,
+    '<div class="tc-row__actions"><button type="submit" form="clip-rules" class="tc-btn tc-btn-primary">Save rules</button></div>');
+  }
+  async function saveRules() {
+    const form = new FormData($('clip-rules'));
+    const body = { ...Object.fromEntries(form), allowed_extensions: form.getAll('allowed_extensions') };
+    const folder = body.drive_folder_id.trim();
+    delete body.drive_folder_id;
+    // A folder is only kept after Drive says OwnLobby can save into it.
+    if (folder !== data.settings.drive_folder_id && folder && !(await act(api.post('clips/folder/', { action: 'verify', drive_folder_id: folder })))) return;
+    if (await change(api.post('clips/settings/', body), 'Rules saved.')) TOC.drawer.close();
+  }
+  async function disconnect() {
+    if (await TOC.ask({ title: 'Disconnect Google Drive?', message: 'Uploads stop, and published videos cannot play until you connect again. Your files stay in your Drive.', confirmText: 'Disconnect' }) && await change(api.post('clips/oauth/disconnect/', {}), 'Google Drive is disconnected.')) TOC.drawer.close();
+  }
+
+  // ── The review window ─────────────────────────────────────
+
+  function show(video) {
+    current = video;
+    unsaved = false;
+    const list = finished();
+    const at = list.findIndex((item) => item.session_uuid === video.session_uuid);
+    const guess = !video.match_id && video.suggested_match_ids?.[0];
+    const arrow = (to, icon, label) => `<button type="button" class="tc-icon-btn" aria-label="${label}" ${at >= 0 && list[to] ? `data-click="TOC.clips.open" data-click-args='["${list[to].session_uuid}"]'` : 'disabled'}><i data-lucide="${icon}" aria-hidden="true"></i></button>`;
+    const file = encodeURIComponent(video.drive_file_id || '');
+    const time = (value) => (value ? clock(value) : '');
+    dialog.innerHTML = `<header class="tc-sheet__head"><div class="min-w-0"><h2 id="clip-review-title" tabindex="-1" autofocus>${esc(title(video))}</h2><span class="tc-badge ${state(video)[1]}">${state(video)[0]}</span></div>
+        <div class="flex flex-none">${arrow(at - 1, 'chevron-left', 'Previous video')}${arrow(at + 1, 'chevron-right', 'Next video')}<button type="button" class="tc-icon-btn" aria-label="Close" data-click="TOC.clips.close"><i data-lucide="x" aria-hidden="true"></i></button></div></header>
+      <div class="tc-review__body"><div class="tc-review__video">
+          ${file ? `<iframe src="https://drive.google.com/file/d/${file}/preview" allow="autoplay; fullscreen" allowfullscreen title="Video"></iframe>
+          <p class="tc-hint">This plays from Google Drive. If it asks you to sign in, use the connected Google account, or <a class="tc-link" href="https://drive.google.com/file/d/${file}/view" target="_blank" rel="noopener">open it in Drive</a>.</p>` : ''}
+          ${video.client_note ? `<p class="tc-quote">${esc(video.client_note)}</p>` : ''}
+          ${TOC.facts([['Sent by', `${sender(video)}, from ${SOURCE[video.source] || video.source}`], ['Received', TOC.when(video.completed_at || video.created_at)], ['Length', { html: `<span id="clip-length">${video.duration_ms ? clock(video.duration_ms / 1000) : 'Not known yet'}</span>` }], ['Size', size(video.file_size_bytes)], ['File', video.original_filename], ['Name in Drive', video.drive_filename !== video.original_filename && video.drive_filename], ['Reviewed', video.reviewed_at && `${TOC.when(video.reviewed_at)}${video.reviewed_by ? ` by @${video.reviewed_by}` : ''}`]], 'is-flush')}
+        </div>
+        <form id="clip-form" data-submit-action="TOC.clips.save"><fieldset class="tc-form" ${canReview ? '' : 'disabled'}>
+          <div class="tc-field"><label for="clip-match">Match</label><select id="clip-match" name="match" class="tc-input" ${video.is_published ? 'disabled' : ''}>${option('', 'Pick the match', '')}${data.matches.map((match) => option(match.id, match.label, video.match_id || guess)).join('')}${video.match_id && !data.matches.some((match) => match.id === video.match_id) ? option(video.match_id, video.match_label, video.match_id) : ''}</select>
+            ${guess ? '<p class="tc-hint">Our guess: the last match of the player who sent it.</p>' : video.is_published ? '<p class="tc-hint">Take it off the match page first to change the match.</p>' : ''}</div>
+          <div class="tc-field"><label for="clip-title">Title on the match page</label><input id="clip-title" name="title" class="tc-input" maxlength="255" value="${esc(video.display_title)}" placeholder="Last-minute winner"></div>
+          <fieldset class="tc-field"><legend>Type</legend><div class="tc-pick">${Object.entries(KIND).map(([key, [label]]) => `<label><input type="radio" name="kind" value="${key}" ${key === video.kind ? 'checked' : ''}><span>${label}</span></label>`).join('')}</div></fieldset>
+          <div class="tc-field"><label for="clip-player">Player in the video (optional)</label><select id="clip-player" name="player" class="tc-input">${option('', 'Nobody in particular', '')}${data.participants.map((person) => option(person.id, person.label, video.registration_id)).join('')}</select></div>
+          <fieldset class="tc-field"><legend>Play only a part (optional)</legend><div class="tc-form-row is-two"><label class="tc-field"><span>From</span><input name="start" class="tc-input" inputmode="numeric" placeholder="0:00" value="${time(video.trim_start_s)}"></label><label class="tc-field"><span>To</span><input name="end" class="tc-input" inputmode="numeric" placeholder="The end" value="${time(video.trim_end_s)}"></label></div>
+            <p class="tc-hint">Your file in Drive stays whole.</p></fieldset>
+          <div class="tc-field"><label for="clip-youtube">YouTube link (optional)</label><input id="clip-youtube" name="youtube" type="url" class="tc-input" maxlength="500" placeholder="https://youtu.be/…" value="${esc(video.youtube_url)}" ${video.is_published ? 'disabled' : ''}>
+            <p class="tc-hint">Put the video on YouTube as Unlisted and the match page plays it from there. Private videos do not play.</p></div>
+        </fieldset></form></div>
+      ${canReview ? `<footer class="tc-sheet__foot tc-row__actions">${button('Remove', 'remove', `"${video.session_uuid}"`, 'is-quiet is-danger mr-auto')}${video.is_published
+        ? `${button('Take off the match page', 'unpublish', '', '')}<button type="submit" form="clip-form" class="tc-btn tc-btn-primary">Save</button>`
+        : `<button type="submit" form="clip-form" class="tc-btn">Save</button>${button('Save and publish', 'publish', '', 'tc-btn-primary')}`}</footer>` : ''}`;
+    if (!dialog.open) dialog.showModal();
+    TOC.icons();
+    if (canReview && file && !video.duration_ms) readLength(video);
+  }
+
+  /** Drive needs a while to work out how long a new video is, so ask again when the video is opened. */
+  async function readLength(video) {
+    const answer = await api.post(path(video, 'metadata/'), {}).catch(() => null);
+    if (!answer?.duration_ms) return;
+    video.duration_ms = answer.duration_ms;
+    if (current === video && $('clip-length')) $('clip-length').textContent = clock(answer.duration_ms / 1000);
+  }
+
+  const leave = async () => !unsaved || Boolean(await TOC.ask({ title: 'Leave without saving?', message: 'Your changes to this video are not saved yet.', confirmText: 'Leave' }));
+  async function open(uuid) {
+    if (await leave()) show(data.submissions.find((video) => video.session_uuid === uuid));
+  }
+  async function close() {
+    if (await leave()) dialog.close();
+  }
+
+  async function send(publish) {
+    const fields = $('clip-form').elements;
+    const video = current;
+    const start = seconds(fields.start.value);
+    const end = seconds(fields.end.value);
+    const matchId = Number(fields.match.value) || null;
+    if (Number.isNaN(start) || Number.isNaN(end)) return TOC.toast('Write times like 1:05.', 'error');
+    if (end !== null && end <= (start || 0)) return TOC.toast('The end must come after the start.', 'error');
+    if (publish && !matchId) { fields.match.focus(); return TOC.toast('Pick the match first. The video is shown on its page.', 'error'); }
+    const moving = video.match_id && video.match_id !== matchId;
+    if (moving && !(await TOC.ask({ title: 'Change the match of this video?', message: `Now it belongs to ${matchOf(video)}.`, confirmText: 'Change match', danger: false }))) return undefined;
+
+    const body = {
+      confirm_review: true, display_title: fields.title.value, kind: fields.kind.value, match_id: matchId, registration_id: Number(fields.player.value) || null,
+      trim_start_s: start, trim_end_s: end, confirmed_previous_match: moving ? video.match_id : null,
+    };
+    if (!video.is_published) body.youtube_url = fields.youtube.value;
+    let answer = await act(api.post(path(video, 'assign/'), body), publish ? '' : 'Saved.');
+    if (!answer) return undefined;
+    unsaved = false;
+    if (publish) answer = await act(api.post(path(video, 'assign/'), { published: true }), 'It is on the match page now.') || answer;
+
+    const list = finished();
+    const from = list.indexOf(video) + 1;
+    const next = [...list.slice(from), ...list.slice(0, from)].find((item) => item !== video && !item.reviewed_at);
+    await refresh();
+    if (!publish || !answer.submission.is_published) show({ ...video, ...answer.submission });
+    else if (next) show(next);
+    else dialog.close();
+    return undefined;
+  }
+  const save = () => send(false);
+  const publish = () => send(true);
+  async function unpublish() {
+    if (!(await TOC.ask({ title: 'Take this video off the match page?', message: 'It stays here and you can publish it again.', confirmText: 'Take it off' }))) return;
+    const answer = await change(api.post(path(current, 'assign/'), { published: false }), 'It is off the match page.');
+    if (answer) show({ ...current, ...answer.submission });
+  }
+  async function remove(uuid) {
+    const video = data.submissions.find((item) => item.session_uuid === uuid) || current;
+    if (!(await TOC.ask({ title: 'Remove this video?', message: `${video.is_published ? 'It also disappears from the match page. ' : ''}${video.drive_file_id ? 'The file itself stays in your Google Drive.' : ''}`, confirmText: 'Remove' }))) return;
+    if (!(await change(api.delete(path(video)), 'Video removed.'))) return;
+    unsaved = false;
+    dialog.close();
+  }
+
+  dialog.addEventListener('input', () => { unsaved = true; });
+  dialog.addEventListener('cancel', (event) => { if (event.target === dialog) { event.preventDefault(); close(); } });
+  dialog.addEventListener('close', (event) => { if (event.target === dialog) dialog.innerHTML = ''; });   // stops the video
+  $('clips-queue').addEventListener('click', ({ target }) => {
+    const chosen = target.closest('button');
+    if (!chosen) return;
+    queue = chosen.dataset.queue;
+    $('clips-queue').querySelectorAll('button').forEach((item) => item.setAttribute('aria-pressed', String(item === chosen)));
+    goPage(1);
+  });
+  filters.addEventListener('input', ({ target }) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => goPage(1), target.type === 'search' ? 250 : 0);
+  });
+  $('clips-drive').addEventListener('change', ({ target }) => { if (target.id === 'clips-accept') accept(target.checked).then((ok) => { if (!ok) target.checked = !target.checked; }); });
+
+  TOC.clips = { refresh, goPage, accept, makeFolder, makeLink, dropLink, copyLink, editRules, saveRules, disconnect, open, close, save, publish, unpublish, remove };
+  TOC.screen('clips', refresh, 60000);
 })();

@@ -21,7 +21,7 @@ from django.views import View
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib import messages
 from django.core.exceptions import ValidationError
-from django.core.mail import send_mail
+from django.core.mail import send_mass_mail
 from django.conf import settings
 from django.urls import reverse
 from django.utils.crypto import salted_hmac
@@ -34,6 +34,7 @@ from apps.tournaments.models.smart_registration import (
     RegistrationQuestion, RegistrationAnswer, RegistrationDraft,
 )
 from apps.tournaments.models.form_configuration import TournamentFormConfiguration
+from apps.tournaments.services.lineup_limits import lineup_limits, lineup_problem
 from apps.tournaments.services.registration_service import RegistrationService
 from apps.tournaments.services.payment_service import PaymentService
 from apps.tournaments.services.registration_autofill import RegistrationAutoFillService
@@ -223,17 +224,7 @@ class SmartRegistrationView(LoginRequiredMixin, View):
                         member._game_passport = gp  # attach for template access
                         member.gp_ign = gp.ign if gp else ''
                         member.gp_discriminator = gp.discriminator if gp else ''
-                        # Build full Game ID on the fly (ign + discriminator)
-                        if gp and gp.ign:
-                            if gp.discriminator:
-                                disc = gp.discriminator
-                                if not disc.startswith('#') and not disc.startswith('-'):
-                                    disc = f'#{disc}'
-                                member.gp_in_game_name = f"{gp.ign}{disc}"
-                            else:
-                                member.gp_in_game_name = gp.ign
-                        else:
-                            member.gp_in_game_name = ''
+                        member.gp_in_game_name = gp.player_id if gp else ''
                         member.gp_rank_name = gp.rank_name if gp else ''
                         member.gp_rank_image_url = gp.rank_image.url if gp and gp.rank_image else ''
                         member.gp_platform = gp.platform if gp else ''
@@ -266,6 +257,9 @@ class SmartRegistrationView(LoginRequiredMixin, View):
         # ── Form Configuration (organizer-defined) ──
         form_config = TournamentFormConfiguration.get_or_create_for_tournament(tournament)
         form_config_ctx = form_config.to_template_context()
+        for kind in ('logo', 'banner'):  # asked only where it can be kept: a saved team that has none
+            form_config_ctx[f'enable_team_{kind}_upload'] = bool(
+                form_config_ctx[f'enable_team_{kind}_upload'] and team and not is_guest_team and not getattr(team, kind))
         communication_channels = form_config.get_communication_channels()
         contact_channel_requirements: dict[str, bool] = {}
         contact_channel_labels: dict[str, str] = {
@@ -318,13 +312,13 @@ class SmartRegistrationView(LoginRequiredMixin, View):
         # ── Game Roster Config (game-specific limits) ──
         roster_config = {}
         try:
-            rl = game_service.get_roster_limits(tournament.game)
+            rl = lineup_limits(tournament)
             roster_config = {
                 'min_team_size': rl.get('min_team_size', 1),
                 'max_team_size': rl.get('max_team_size', 5),
                 'min_substitutes': rl.get('min_substitutes', 0),
                 'max_substitutes': rl.get('max_substitutes', 2),
-                'min_roster_size': rl.get('min_roster_size', 1),
+                'min_roster_size': rl['min_players'],
                 'max_roster_size': rl.get('max_roster_size', 10),
                 'allow_coaches': rl.get('allow_coaches', True),
                 'max_coaches': rl.get('max_coaches', 1),
@@ -972,17 +966,6 @@ class SmartRegistrationView(LoginRequiredMixin, View):
                 registration_data['team_region'] = form_data.get('team_region', '').strip()
             if form_config.enable_team_bio:
                 registration_data['team_bio'] = form_data.get('team_bio', '').strip()
-            # File uploads — store filenames; actual files stored via MEDIA_ROOT
-            if form_config.enable_team_logo_upload and 'team_logo' in request.FILES:
-                logo_file = request.FILES['team_logo']
-                if logo_file.size > 5 * 1024 * 1024:
-                    raise ValidationError("Team logo file must be under 5MB.")
-                registration_data['team_logo_filename'] = logo_file.name
-            if form_config.enable_team_banner_upload and 'team_banner' in request.FILES:
-                banner_file = request.FILES['team_banner']
-                if banner_file.size > 10 * 1024 * 1024:
-                    raise ValidationError("Team banner file must be under 10MB.")
-                registration_data['team_banner_filename'] = banner_file.name
 
         # ── Payment extra fields (stored in registration_data, not Payment) ──
         if tournament.has_entry_fee:
@@ -998,14 +981,8 @@ class SmartRegistrationView(LoginRequiredMixin, View):
             try:
                 from apps.user_profile.services.game_passport_service import GamePassportService
                 passport = GamePassportService.get_passport(user, tournament.game.slug)
-                if passport and passport.ign:
-                    gid = passport.ign
-                    if passport.discriminator:
-                        disc = passport.discriminator
-                        if not disc.startswith('#') and not disc.startswith('-'):
-                            disc = f'#{disc}'
-                        gid = f"{passport.ign}{disc}"
-                    registration_data['game_id'] = gid
+                if passport:
+                    registration_data['game_id'] = passport.player_id
             except Exception:
                 pass  # fall through to the validation below
 
@@ -1120,14 +1097,7 @@ class SmartRegistrationView(LoginRequiredMixin, View):
                     member_game_id = form_data.get(f'member_{mid}_game_id', '').strip()
                     if not member_game_id:
                         _gp = _passports_map.get(member.user_id)
-                        if _gp and _gp.ign:
-                            _gid = _gp.ign
-                            if _gp.discriminator:
-                                _disc = _gp.discriminator
-                                if not _disc.startswith('#') and not _disc.startswith('-'):
-                                    _disc = f'#{_disc}'
-                                _gid = f"{_gp.ign}{_disc}"
-                            member_game_id = _gid
+                        member_game_id = _gp.player_id if _gp else ''
                     if member_game_id:
                         RegistrationService._check_duplicate_game_id(
                             tournament=tournament,
@@ -1167,40 +1137,6 @@ class SmartRegistrationView(LoginRequiredMixin, View):
                     status=TeamMembership.Status.ACTIVE,
                 ).select_related('user__profile')
 
-                # Get roster limits for validation
-                try:
-                    rl = game_service.get_roster_limits(tournament.game)
-                    min_roster = rl.get('min_team_size', 1)
-                    max_roster = rl.get('max_roster_size', 20)
-                    min_starters = rl.get('min_team_size', 1)
-                    max_starters = rl.get('max_team_size', min_starters)
-                except Exception:
-                    min_roster = 1
-                    max_roster = 20
-                    min_starters = 1
-                    max_starters = 10
-
-                active_count = roster_qs.count()
-                if active_count < min_roster:
-                    raise ValidationError(
-                        f"Your team needs at least {min_roster} active members "
-                        f"but only has {active_count}."
-                    )
-                if active_count > max_roster:
-                    raise ValidationError(
-                        f"Your team roster ({active_count}) exceeds the maximum "
-                        f"of {max_roster} members."
-                    )
-
-                # Collect per-member form overrides (roster_slot, player_role)
-                # roster_member_ids may be comma-separated string or multiple values
-                raw_member_ids = form_data.getlist('roster_member_ids')
-                submitted_member_ids = set()
-                for raw_val in raw_member_ids:
-                    for part in str(raw_val).split(','):
-                        part = part.strip()
-                        if part.isdigit():
-                            submitted_member_ids.add(int(part))
                 igl_member_id = form_data.get('igl_member_id', '').strip()
 
                 # Batch-load game passports for roster members (for game_id fallback + missing flag)
@@ -1226,7 +1162,7 @@ class SmartRegistrationView(LoginRequiredMixin, View):
                     # ── Determine roster_slot ──
                     # Priority: form field > member model field > role-based default
                     roster_slot = form_data.get(f'member_{mid}_roster_slot', '').strip()
-                    if not roster_slot:
+                    if roster_slot not in ('STARTER', 'SUBSTITUTE', 'COACH', 'ANALYST', 'NOT_PLAYING'):
                         # Use TeamMembership data as fallback
                         if member.role in ('HEAD_COACH', 'COACH'):
                             roster_slot = 'COACH'
@@ -1234,6 +1170,8 @@ class SmartRegistrationView(LoginRequiredMixin, View):
                             roster_slot = member.roster_slot or 'SUBSTITUTE'
                         else:
                             roster_slot = member.roster_slot or 'STARTER'
+                    if roster_slot == 'NOT_PLAYING':
+                        continue
 
                     # ── Determine player_role ──
                     player_role = form_data.get(f'member_{mid}_player_role', '').strip()
@@ -1259,14 +1197,8 @@ class SmartRegistrationView(LoginRequiredMixin, View):
                         member_entry['game_id'] = member_game_id
                     else:
                         _gp = _passports_map.get(member.user_id)
-                        if _gp and _gp.ign:
-                            _gid = _gp.ign
-                            if _gp.discriminator:
-                                _disc = _gp.discriminator
-                                if not _disc.startswith('#') and not _disc.startswith('-'):
-                                    _disc = f'#{_disc}'
-                                _gid = f"{_gp.ign}{_disc}"
-                            member_entry['game_id'] = _gid
+                        if _gp and _gp.player_id:
+                            member_entry['game_id'] = _gp.player_id
                         elif member.role not in _STAFF_ROLES:
                             member_entry['game_id_missing'] = True
 
@@ -1280,20 +1212,11 @@ class SmartRegistrationView(LoginRequiredMixin, View):
 
                     snapshot.append(member_entry)
 
-                # ── Validate starter count (excludes coaching staff) ──
-                starter_count = sum(1 for e in snapshot if e.get('roster_slot') == 'STARTER')
-                if starter_count < min_starters:
-                    raise ValidationError(
-                        f"This tournament requires at least {min_starters} "
-                        f"starter{'s' if min_starters != 1 else ''}. "
-                        f"Currently {starter_count} assigned."
-                    )
-                if starter_count > max_starters:
-                    raise ValidationError(
-                        f"This tournament allows at most {max_starters} "
-                        f"starter{'s' if max_starters != 1 else ''}. "
-                        f"Currently {starter_count} assigned."
-                    )
+                # Coaching staff are listed but do not count as players.
+                slots = [entry['roster_slot'] for entry in snapshot]
+                problem = lineup_problem(tournament, slots.count('STARTER'), slots.count('SUBSTITUTE'))
+                if problem:
+                    raise ValidationError(problem)
 
                 registration.lineup_snapshot = snapshot
                 registration.save(update_fields=['lineup_snapshot'])
@@ -1347,6 +1270,19 @@ class SmartRegistrationView(LoginRequiredMixin, View):
                 raise
             except Exception as e:
                 logger.error(f"Failed to capture lineup snapshot for reg {registration.id if registration else '?'}: {e}", exc_info=True)
+
+        # A team without a logo or banner gets the one uploaded here; an existing one is never replaced.
+        if is_team and team_id:
+            team = Team.objects.get(pk=team_id)
+            for kind in ('logo', 'banner'):
+                upload = request.FILES.get(f'team_{kind}')
+                if upload and getattr(form_config, f'enable_team_{kind}_upload') and not getattr(team, kind):
+                    try:
+                        getattr(team, kind).save(upload.name, upload)
+                    except ValidationError as exc:
+                        raise ValidationError(f"Team {kind}: {' '.join(exc.messages)}")
+                    except Exception:  # file storage being down must not cost the team its place
+                        logger.exception("Team %s upload failed for team %s", kind, team_id)
 
         # Handle payment
         if tournament.has_entry_fee and registration.status != Registration.WAITLISTED:
@@ -1437,20 +1373,18 @@ class SmartRegistrationView(LoginRequiredMixin, View):
         card_url = request.build_absolute_uri(card_path)
         hub_url = request.build_absolute_uri(hub_path)
 
-        subject = f"[{brand_copy('[[brand]]')}] Registration Confirmed - {tournament.name}"
+        confirmed = registration.status == Registration.CONFIRMED
+        subject = f"[{brand_copy('[[brand]]')}] {'You are in' if confirmed else 'Sign-up received'} - {tournament.name}"
         message = (
-            f"Your registration for {tournament.name} is complete.\n\n"
-            f"Registration ID: {reg_code}\n"
-            f"View your VIP pass card: {card_url}\n"
-            f"Open Tournament Hub: {hub_url}\n\n"
-            "Keep this pass ready for check-in and match operations."
+            ("Your sign-up is confirmed.\n\n" if confirmed else "We got your sign-up. The organizer still has to approve it, and we will notify you.\n\n")
+            + f"Registration ID: {reg_code}\n"
+            f"Your pass: {card_url}\n"
+            f"Tournament Hub: {hub_url}\n"
         )
 
-        send_mail(
-            subject=subject,
-            message=message,
-            from_email=getattr(settings, 'DEFAULT_FROM_EMAIL', None),
-            recipient_list=sorted(recipients),
+        # One message each, so teammates don't see each other's addresses.
+        send_mass_mail(
+            [(subject, message, getattr(settings, 'DEFAULT_FROM_EMAIL', None), [to]) for to in sorted(recipients)],
             fail_silently=True,
         )
 
@@ -1675,6 +1609,7 @@ class SmartRegistrationSuccessView(LoginRequiredMixin, View):
             'official_discord_url': OFFICIAL_DISCORD_URL,
             'registration_code': registration_code,
             'is_waitlisted': is_waitlisted,
+            'is_confirmed': registration.status in (Registration.CONFIRMED, Registration.AUTO_APPROVED),
             'waitlist_position': waitlist_position,
             'waitlist_payment_deadline_hours': payment_deadline_hours,
             'platform_display_text': platform_display_text,

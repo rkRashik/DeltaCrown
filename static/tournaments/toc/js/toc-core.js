@@ -53,9 +53,6 @@
        S0-J3: Tab Router (hash-based)
        ─────────────────────────────────────────────── */
 
-    const ACTIVE_NAV_CLASSES = ['bg-theme-surface', 'text-theme', 'font-bold'];
-    const INACTIVE_NAV_CLASSES = ['text-dc-text', 'hover:bg-dc-panel', 'hover:text-white', 'font-medium'];
-
     function navigate(tabId, { replace = false } = {}) {
         if (!tabId) tabId = 'overview';
         if (!$$('[data-tab-content]').some(panel => panel.dataset.tabContent === tabId)) {
@@ -86,30 +83,12 @@
 
         _activeTabId = tabId;
 
-        // Update sidebar active state
-        $$('.toc-nav-btn[data-tab]').forEach(btn => {
-            const isActive = btn.dataset.tab === tabId;
-            if (btn.closest('#toc-secondary-navigation')) {
-                if (isActive) {
-                    btn.setAttribute('aria-current', 'page');
-                } else {
-                    btn.removeAttribute('aria-current');
-                }
-            }
-            ACTIVE_NAV_CLASSES.forEach(c => btn.classList.toggle(c, isActive));
-            INACTIVE_NAV_CLASSES.forEach(c => btn.classList.toggle(c, !isActive));
-
-            // Icon color
-            const icon = $('i[data-lucide]', btn);
-            if (icon) {
-                icon.classList.toggle('text-theme', isActive);
-            }
-        });
-
         // Re-init Lucide icons for newly visible panel
         if (typeof lucide !== 'undefined') {
             lucide.createIcons();
         }
+
+        window.scrollTo(0, 0);
 
         // Dispatch tab-changed event so tab modules can self-initialize
         document.dispatchEvent(new CustomEvent('toc:tab-changed', {
@@ -357,8 +336,7 @@
                     throw err;
                 }
 
-                // Mark data as fresh so toc-polish stale warning resets
-                if (window.TOC?.polish?.markFresh) window.TOC.polish.markFresh();
+                _lastFetchAt = Date.now();
 
                 const ct = res.headers.get('content-type') || '';
                 return ct.includes('application/json') ? res.json() : res.text();
@@ -451,62 +429,146 @@
 
 
     /* ───────────────────────────────────────────────
-       S0-J5b: Danger Confirm Modal
+       Ask before acting
        ─────────────────────────────────────────────── */
 
     /**
-     * Show a styled danger/warning confirmation modal.
+     * One dialog for "are you sure" and "why".
+     * Resolves to true (or the typed text when `input` is given), or null when cancelled.
      *
-     * @param {object} opts
-     * @param {string} opts.title        - Bold modal heading
-     * @param {string} [opts.message]    - Explanatory sub-text
-     * @param {string} [opts.confirmText='Confirm'] - Text for the action button
-     * @param {Function} opts.onConfirm  - Called when user confirms
-     * @param {'danger'|'warning'} [opts.variant='danger'] - Colour theme
+     * @param {{title: string, message?: string, confirmText?: string, cancelText?: string, danger?: boolean,
+     *          input?: {label: string, value?: string, hint?: string, type?: string, required?: boolean, multiline?: boolean}}} opts
      */
-    function dangerConfirm({ title, message, confirmText = 'Confirm', onConfirm, variant = 'danger' }) {
-        const id = 'toc-danger-confirm-modal';
-        document.getElementById(id)?.remove();
+    function ask({ title, message, confirmText = 'Confirm', cancelText = 'Cancel', danger = true, input = null }) {
+        return new Promise((resolve) => {
+            const modal = document.createElement('dialog');
+            modal.className = 'tc-dialog';
+            const attrs = input ? `id="tc-ask-input" class="tc-input" ${input.required === false ? '' : 'required'}` : '';
+            modal.innerHTML = `<form method="dialog"><h2>${escapeHtml(title)}</h2>
+                ${message ? `<p>${escapeHtml(message)}</p>` : ''}
+                ${input ? `<div class="tc-field mt-4"><label for="tc-ask-input">${escapeHtml(input.label)}</label>
+                    ${input.multiline ? `<textarea ${attrs} rows="3"></textarea>` : `<input ${attrs} type="${input.type || 'text'}">`}
+                    ${input.hint ? `<p class="tc-hint">${escapeHtml(input.hint)}</p>` : ''}</div>` : ''}
+                <div class="tc-dialog__foot">
+                    <button type="button" class="tc-btn" data-cancel ${input ? '' : 'autofocus'}>${escapeHtml(cancelText)}</button>
+                    <button class="tc-btn ${danger ? 'is-danger' : 'tc-btn-primary'}" value="ok">${escapeHtml(confirmText)}</button>
+                </div></form>`;
+            document.body.appendChild(modal);
+            const field = modal.querySelector('#tc-ask-input');
+            if (field) field.value = input.value || '';
+            modal.querySelector('[data-cancel]').addEventListener('click', () => modal.close(''));
+            modal.addEventListener('close', () => {
+                const ok = modal.returnValue === 'ok';
+                modal.remove();
+                resolve(!ok ? null : field ? field.value.trim() : true);
+            });
+            modal.showModal();
+            field?.focus();
+        });
+    }
 
-        const isDanger  = variant !== 'warning';
-        const btnCls    = isDanger ? 'bg-dc-danger hover:opacity-90 text-white' : 'bg-dc-warning hover:opacity-90 text-dc-bg';
-        const borderCls = isDanger ? 'border-t-dc-danger/60'  : 'border-t-dc-warning/60';
-        const iconCls   = isDanger ? 'text-dc-danger' : 'text-dc-warning';
-        const bgCls     = isDanger ? 'bg-dc-danger/10' : 'bg-dc-warning/10';
-        const icon      = isDanger ? 'alert-triangle' : 'alert-circle';
+    function dangerConfirm({ title, message, confirmText, onConfirm, variant }) {
+        ask({ title, message, confirmText, danger: variant !== 'warning' }).then(ok => ok && onConfirm());
+    }
 
-        const modal = document.createElement('div');
-        modal.id = id;
-        modal.className = 'fixed inset-0 z-[200] flex items-center justify-center';
-        modal.innerHTML =
-            `<div class="absolute inset-0 bg-black/80 backdrop-blur-md" data-dc-backdrop></div>
-            <div class="bg-dc-surface border border-dc-borderLight border-t-2 ${borderCls} shadow-[0_20px_60px_rgba(0,0,0,0.8)] rounded-xl w-full max-w-sm relative z-10 overflow-hidden">
-                <div class="p-5 space-y-4">
-                    <div class="flex items-start gap-3">
-                        <div class="w-9 h-9 rounded-lg ${bgCls} flex items-center justify-center shrink-0">
-                            <i data-lucide="${icon}" class="w-4 h-4 ${iconCls}"></i>
-                        </div>
-                        <div>
-                            <h3 class="font-display font-black text-base text-white">${escapeHtml(title)}</h3>
-                            ${message ? `<p class="text-xs text-dc-text mt-1">${escapeHtml(message)}</p>` : ''}
-                        </div>
-                    </div>
-                    <div class="flex gap-3">
-                        <button data-dc-confirm class="flex-1 ${btnCls} text-sm font-bold py-2 rounded-lg transition">${escapeHtml(confirmText)}</button>
-                        <button data-dc-cancel class="text-dc-text text-sm py-2 px-4 hover:text-white transition">Cancel</button>
-                    </div>
-                </div>
-            </div>`;
+    /** The same "nothing here" block on every screen. */
+    function empty(icon, title, text = '') {
+        return `<div class="tc-empty"><i data-lucide="${icon}" aria-hidden="true"></i><strong>${escapeHtml(title)}</strong>${text ? `<p>${escapeHtml(text)}</p>` : ''}</div>`;
+    }
 
-        document.body.appendChild(modal);
+    /** Picture of a player or team, or their first letter. */
+    function face(name, image) {
+        return image ? `<img class="tc-face" src="${escapeHtml(image)}" alt="" loading="lazy" width="36" height="36">` : `<span class="tc-face" aria-hidden="true">${escapeHtml((name || '?').trim().charAt(0).toUpperCase())}</span>`;
+    }
+
+    /** Runs one server action: says what happened, or why it did not. Returns the answer, or null when it failed. */
+    async function act(request, done) {
+        try {
+            const result = await request;
+            const text = typeof done === 'function' ? done(result) : done;
+            if (text) toast(text, 'success');
+            return result || {};
+        } catch (e) {
+            toast(e.message, 'error');
+            return null;
+        }
+    }
+
+    /** A list of label and value. Leaves out empty values. Pass { html } for a badge or a link. */
+    function facts(rows, extra = '') {
+        const body = rows.filter(([, value]) => value !== null && value !== undefined && value !== '' && value !== false)
+            .map(([label, value]) => `<div><dt>${escapeHtml(label)}</dt><dd>${value.html ?? escapeHtml(value)}</dd></div>`).join('');
+        return body && `<dl class="tc-facts-list ${extra}">${body}</dl>`;
+    }
+
+    /** Only web addresses and site paths may become a link. */
+    function safeUrl(url) {
+        return /^(https?:\/\/|\/(?!\/))/i.test(url || '') ? url : '';
+    }
+
+    /** "1–50 of 120" with arrows. `action` gets the page number. */
+    function pages({ page, pages: last, page_size: size, total }, action) {
+        if (last <= 1) return '';
+        const arrow = (to, icon, label) => `<button type="button" class="tc-icon-btn" aria-label="${label}" ${to < 1 || to > last ? 'disabled' : ''} data-click="${action}" data-click-args="[${to}]"><i data-lucide="${icon}" aria-hidden="true"></i></button>`;
+        return `<nav class="tc-pages" aria-label="Pages"><span>${(page - 1) * size + 1}–${Math.min(page * size, total)} of ${total}</span>${arrow(page - 1, 'chevron-left', 'Previous page')}${arrow(page + 1, 'chevron-right', 'Next page')}</nav>`;
+    }
+
+    function bar(done, total) {
+        return `<div class="tc-bar"><i style="width:${total ? Math.min(100, Math.round((done / total) * 100)) : 0}%"></i></div>`;
+    }
+
+    /** Saves rows as a CSV file. Cells that look like a formula are defused, because spreadsheets run them. */
+    function download(name, rows) {
+        const cell = (value) => `"${String(value ?? '').replace(/^([=+\-@])/, "'$1").replace(/"/g, '""')}"`;
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(new Blob([rows.map((row) => row.map(cell).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' }));
+        link.download = name;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    }
+
+    /** Loads a screen when it opens, and again every `every` ms while it stays open. */
+    function screen(tabId, load, every = 30000) {
+        let timer;
+        document.addEventListener('toc:tab-changed', ({ detail }) => {
+            clearInterval(timer);
+            if (detail.tab !== tabId) return;
+            load();
+            if (every && !isTerminalStatus()) timer = setInterval(() => { if (!document.hidden) load({ background: true }); }, every);
+        });
+    }
+
+    /** What a screen shows when its first load fails. */
+    function failed(box, error) {
+        box.innerHTML = empty('wifi-off', 'This could not load', `${error.message} It tries again while the screen is open.`);
+        icons();
+    }
+
+    /** "A vs B", or just the name of a battle royale lobby. */
+    const versus = (a, b) => (b ? `${a} vs ${b}` : a);
+
+    /** A server round name in plain words: "LB R2" is "Lower round 2", "WB Semifinal" is "Upper semifinal". */
+    function round(name) {
+        return String(name || '').replace(' · ', ', ').replace(/^LB R/, 'Lower round ').replace(/^WB R/, 'Upper round ').replace(/^GF$/, 'Grand final').replace('Grand Final Reset', 'Decider').replace('Third Place Match', 'Third place')
+            .replace(/^WB /, 'Upper ').replace(/^LB /, 'Lower ').replace(/^(Upper|Lower|Grand) ([A-Z])/, (_, side, letter) => `${side} ${letter.toLowerCase()}`);
+    }
+
+    /** "Thu 24 Dec, 9:30 PM" in the organizer's own time format. */
+    function when(value) {
+        return _formatWithPrefs(value, 'datetime', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }, 'en-GB').replace(/ (am|pm)$/, (m) => m.toUpperCase());
+    }
+
+    function ago(value) {
+        const minutes = Math.floor((Date.now() - new Date(value)) / 60000);
+        if (minutes < 1) return 'just now';
+        if (minutes < 60) return `${minutes} min ago`;
+        if (minutes < 1440) return `${Math.floor(minutes / 60)} h ago`;
+        const days = Math.floor(minutes / 1440);
+        return `${days} ${days === 1 ? 'day' : 'days'} ago`;
+    }
+
+    function icons() {
         if (typeof lucide !== 'undefined') lucide.createIcons();
-
-        const remove = () => document.getElementById(id)?.remove();
-        modal.querySelector('[data-dc-confirm]').addEventListener('click', () => { remove(); onConfirm(); });
-        modal.querySelector('[data-dc-cancel]').addEventListener('click', remove);
-        modal.querySelector('[data-dc-backdrop]').addEventListener('click', remove);
-        // Focus cancel by default so accidental Enter doesn't trigger confirm
-        setTimeout(() => modal.querySelector('[data-dc-cancel]')?.focus(), 50);
     }
 
 
@@ -521,42 +583,26 @@
         info: 'info',
     };
 
-    const TOAST_COLORS = {
-        success: { border: 'border-dc-success/30', bg: 'bg-dc-successBg', text: 'text-dc-success' },
-        error:   { border: 'border-dc-danger/30',  bg: 'bg-dc-dangerBg',  text: 'text-dc-danger'  },
-        warning: { border: 'border-dc-warning/30', bg: 'bg-dc-warningBg', text: 'text-dc-warning' },
-        info:    { border: 'border-theme/30',       bg: 'bg-theme-surface', text: 'text-theme'     },
-    };
-
     function toast(message, type = 'info', opts = {}) {
         const stack = $('#toc-toast-stack');
         if (!stack) return;
 
         const duration = opts.duration ?? 5000;
-        const colors = TOAST_COLORS[type] || TOAST_COLORS.info;
-        const iconName = TOAST_ICONS[type] || TOAST_ICONS.info;
-
         const el = document.createElement('div');
-        el.className = `pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-lg border ${colors.border} ${colors.bg} bg-dc-surface shadow-[0_10px_30px_rgba(0,0,0,0.6)] min-w-[280px] max-w-[400px] opacity-0 translate-y-2 transition-all duration-300`;
-
+        el.className = `tc-toast is-${TOAST_ICONS[type] ? type : 'info'}`;
         el.innerHTML = `
-            <i data-lucide="${iconName}" class="w-4 h-4 ${colors.text} shrink-0"></i>
-            <span class="text-xs text-dc-textBright flex-1">${escapeHtml(message)}</span>
-            <button class="text-dc-text hover:text-white p-1 shrink-0" data-toast-dismiss>
-                <i data-lucide="x" class="w-3.5 h-3.5"></i>
-            </button>
+            <i data-lucide="${TOAST_ICONS[type] || TOAST_ICONS.info}" aria-hidden="true"></i>
+            <span>${escapeHtml(message)}</span>
+            <button type="button" class="tc-icon-btn" data-toast-dismiss aria-label="Dismiss"><i data-lucide="x" aria-hidden="true"></i></button>
         `;
-
         stack.appendChild(el);
-
-        // Init icons in toast
-        if (typeof lucide !== 'undefined') lucide.createIcons({ nameAttr: 'data-lucide' });
-
-        // Slide-in animation
-        requestAnimationFrame(() => {
-            el.classList.remove('opacity-0', 'translate-y-2');
-            el.classList.add('opacity-100', 'translate-y-0');
-        });
+        // The top layer is the only place above an open dialog.
+        if (stack.showPopover) {
+            stack.popover = 'manual';
+            if (stack.matches(':popover-open')) stack.hidePopover();
+            stack.showPopover();
+        }
+        if (typeof lucide !== 'undefined') lucide.createIcons();
 
         // Dismiss handler
         const dismissBtn = $('[data-toast-dismiss]', el);
@@ -573,10 +619,7 @@
     }
 
     function removeToast(el) {
-        if (!el || !el.parentNode) return;
-        el.classList.add('opacity-0', 'translate-y-2');
-        el.classList.remove('opacity-100', 'translate-y-0');
-        setTimeout(() => el.remove(), 300);
+        el?.remove();
     }
 
 
@@ -599,7 +642,7 @@
                     input.value = '';
                     input.focus();
                 }
-                this._resetFilter();
+                this._filter('');
             }, 50);
         },
 
@@ -614,64 +657,28 @@
             el.classList.contains('hidden') ? this.open() : this.close();
         },
 
-        _resetFilter() {
-            $$('.cmdk-item').forEach(item => {
-                item.classList.remove('hidden');
-                item.classList.remove('bg-dc-panel');
-            });
-        },
-
         _filter(query) {
-            const q = query.toLowerCase().trim();
-            const items = $$('.cmdk-item');
-            let firstVisible = null;
-
-            items.forEach(item => {
+            const words = query.toLowerCase().trim().split(/\s+/);
+            let first = null;
+            $$('.cmdk-item').forEach(item => {
                 const text = item.textContent.toLowerCase();
-                const visible = !q || text.includes(q);
+                const visible = words.every(word => text.includes(word));
                 item.classList.toggle('hidden', !visible);
-                item.classList.remove('bg-dc-panel');
-                if (visible && !firstVisible) firstVisible = item;
+                delete item.dataset.on;
+                if (visible && !first) first = item;
             });
-
-            // Highlight first visible item
-            if (firstVisible) {
-                firstVisible.classList.add('bg-dc-panel');
-            }
-        },
-
-        _getHighlighted() {
-            return $('.cmdk-item.bg-dc-panel:not(.hidden)');
+            if (first) first.dataset.on = '';
+            $('#cmdk-none')?.classList.toggle('hidden', !!first);
         },
 
         _moveHighlight(direction) {
             const items = $$('.cmdk-item:not(.hidden)');
             if (!items.length) return;
-
-            const current = this._getHighlighted();
-            let idx = current ? items.indexOf(current) : -1;
-
-            if (current) current.classList.remove('bg-dc-panel');
-
-            idx += direction;
-            if (idx < 0) idx = items.length - 1;
-            if (idx >= items.length) idx = 0;
-
-            items[idx].classList.add('bg-dc-panel');
-            items[idx].scrollIntoView({ block: 'nearest' });
-        },
-
-        _executeHighlighted() {
-            const item = this._getHighlighted();
-            if (!item) return;
-
-            const action = item.dataset.action;
-            const target = item.dataset.target;
-
-            if (action === 'navigate' && target) {
-                navigate(target);
-            }
-            this.close();
+            const current = items.findIndex(item => 'on' in item.dataset);
+            if (current >= 0) delete items[current].dataset.on;
+            const next = items[(current + direction + items.length) % items.length];
+            next.dataset.on = '';
+            next.scrollIntoView({ block: 'nearest' });
         },
     };
 
@@ -697,24 +704,14 @@
                 cmdk._moveHighlight(-1);
             } else if (e.key === 'Enter') {
                 e.preventDefault();
-                cmdk._executeHighlighted();
+                $('.cmdk-item[data-on]:not(.hidden)')?.click();
             } else if (e.key === 'Escape') {
                 e.preventDefault();
                 cmdk.close();
             }
         });
 
-        // Item clicks
-        $$('.cmdk-item').forEach(item => {
-            item.addEventListener('click', () => {
-                const action = item.dataset.action;
-                const target = item.dataset.target;
-                if (action === 'navigate' && target) {
-                    navigate(target);
-                }
-                cmdk.close();
-            });
-        });
+        $$('.cmdk-item').forEach(item => item.addEventListener('click', () => cmdk.close()));
     }
 
 
@@ -722,41 +719,30 @@
        S0-J8: Badge API
        ─────────────────────────────────────────────── */
 
+    /** Count on a menu item. A closed group shows the sum of its screens. */
     function badge(tabId, count) {
-        const el = $(`[data-badge="${tabId}"]`);
-        if (!el) return;
-
-        if (count && count > 0) {
-            el.textContent = count > 99 ? '99+' : String(count);
-            el.classList.remove('hidden');
-        } else {
-            el.textContent = '';
-            el.classList.add('hidden');
-        }
-    }
-
-
-    /* ───────────────────────────────────────────────
-       S0-J8 (cont): Sidebar Collapse
-       ─────────────────────────────────────────────── */
-
-    const SIDEBAR_KEY = 'toc-sidebar-collapsed';
-
-    function initSidebarCollapse() {
-        const sidebar = $('#toc-sidebar');
-        const btn = $('#sidebar-collapse-btn');
-        if (!sidebar || !btn) return;
-
-        // Restore state
-        if (localStorage.getItem(SIDEBAR_KEY) === '1') {
-            sidebar.classList.add('collapsed');
-        }
-
-        btn.addEventListener('click', () => {
-            sidebar.classList.toggle('collapsed');
-            localStorage.setItem(SIDEBAR_KEY, sidebar.classList.contains('collapsed') ? '1' : '0');
+        $$(`[data-badge="${tabId}"]`).forEach(el => _setCount(el, count));
+        $$('[data-workspace-section]').forEach(section => {
+            const sum = $$('[data-badge]', section).reduce((total, el) => total + Number(el.dataset.count || 0), 0);
+            $$(`[data-group-badge="${section.dataset.workspaceSection}"]`).forEach(el => _setCount(el, sum));
         });
     }
+
+    function _setCount(el, count) {
+        el.dataset.count = count > 0 ? count : 0;
+        el.textContent = count > 99 ? '99+' : count > 0 ? String(count) : '';
+        el.classList.toggle('hidden', !(count > 0));
+    }
+
+
+    /* Long-open tabs: say so instead of showing old numbers. */
+    const STALE_AFTER_MS = 5 * 60 * 1000;
+    let _lastFetchAt = Date.now();
+    let _staleToast = null;
+    setInterval(() => {
+        if (document.hidden || _staleToast?.isConnected || Date.now() - _lastFetchAt < STALE_AFTER_MS) return;
+        _staleToast = toast('This screen has been open for a while. Reload to see the latest.', 'info', { duration: 0 });
+    }, 60000);
 
 
     /* ───────────────────────────────────────────────
@@ -799,8 +785,8 @@
 
     function escapeHtml(str) {
         const div = document.createElement('div');
-        div.textContent = str;
-        return div.innerHTML;
+        div.textContent = str ?? '';
+        return div.innerHTML.replace(/"/g, '&quot;');
     }
 
 
@@ -809,7 +795,6 @@
        ─────────────────────────────────────────────── */
 
     function init() {
-        initSidebarCollapse();
         initCmdK();
         initKeyboard();
         ensureTimePrefs();
@@ -873,8 +858,13 @@
         return TERMINAL_STATUSES.includes((CFG.status || '').toLowerCase());
     }
 
+    /** May this person do it? The server checks again; this only decides what to show. */
+    const can = (capability) => (window.TOC_USER_CAPABILITIES || []).some((item) => item === 'full_access' || item === capability);
+
     window.TOC = {
+        ...window.TOC,  // lock() from toc-workspace.js
         config: CFG,
+        can,
         slug: CFG.tournamentSlug || '',
         api,
         getCsrfToken: _resolveCsrfToken,
@@ -884,6 +874,23 @@
         tocFetch: tocFetch,
         drawer,
         dangerConfirm,
+        ask,
+        esc: escapeHtml,
+        empty,
+        face,
+        act,
+        bar,
+        facts,
+        safeUrl,
+        pages,
+        download,
+        screen,
+        failed,
+        icons,
+        versus,
+        round,
+        when,
+        ago,
         toast,
         cmdk,
         badge,

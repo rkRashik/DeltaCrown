@@ -16,6 +16,17 @@ from django.utils.translation import gettext as _
 logger = logging.getLogger(__name__)
 
 
+def normalize_identity_value(name: str, value: str) -> str:
+    value = (value or '').strip()
+    if name == 'user_id':
+        # Accept "abcd123456789" or spaced input; store the in-game format XXXX-XXX-XXX-XXX.
+        compact = re.sub(r'[\s\-]', '', value).upper()
+        if re.fullmatch(r'[A-Z]{4}\d{9}', compact):
+            return f'{compact[:4]}-{compact[4:7]}-{compact[7:10]}-{compact[10:]}'
+        return value.upper()
+    return value
+
+
 def field_choices(schema, field_name: str) -> List[Dict[str, Any]]:
     """Allowed ``[{'value', 'label'}]`` for a select identity field (validator and Quick Join share this)."""
     if not schema:
@@ -68,6 +79,9 @@ class GamePassportValidator:
             is_update: True if validating update (allows partial data)
             existing_passport: Existing GameProfile instance (for immutability checks)
         """
+        for name, value in metadata.items():  # in place: the caller saves this same dict
+            if isinstance(value, str):
+                metadata[name] = normalize_identity_value(name, value)
         self.game = game
         self.metadata = metadata
         self.is_update = is_update
@@ -347,7 +361,7 @@ def derive_ign_from_metadata(metadata: Dict[str, Any]) -> Optional[str]:
     Derive IGN for database column from metadata.
     
     Tries in order:
-    1. Explicit 'ign' field
+    1. Explicit 'ign' (or eFootball 'username') field
     2. Parse riot_id (Name#TAG)
     3. Fallback to primary identity field (steam_id, player_id, etc.)
     
@@ -358,7 +372,7 @@ def derive_ign_from_metadata(metadata: Dict[str, Any]) -> Optional[str]:
         IGN string or None
     """
     # Direct IGN
-    ign = metadata.get('ign', '').strip()
+    ign = (metadata.get('ign') or metadata.get('username') or '').strip()
     if ign:
         return ign
     
@@ -371,10 +385,10 @@ def derive_ign_from_metadata(metadata: Dict[str, Any]) -> Optional[str]:
         return riot_id
     
     # Fallback to primary identity fields
-    # Phase 9A-21: Added konami_id, user_id for eFootball
+    # The name is public, so the Konami sign-in ID is never used for it.
     primary_fields = [
         'steam_id', 'uid', 'player_id', 'game_id', 'codm_uid',
-        'pubg_id', 'epic_id', 'ea_id', 'konami_id', 'user_id',
+        'pubg_id', 'epic_id', 'ea_id', 'user_id',
         'uplay_id', 'xbox_gamertag', 'psn_id', 'owner_id'
     ]
     

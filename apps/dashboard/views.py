@@ -152,13 +152,13 @@ def competitive_hub_view(request: HttpRequest) -> HttpResponse:
             wallet_snapshot['has_wallet'] = True
             locked = (
                 DeltaCrownTransaction.objects
-                .filter(wallet=wallet, reason=DeltaCrownTransaction.Reason.ESCROW_LOCK)
+                .filter(wallet=wallet, reason=DeltaCrownTransaction.Reason.ESCROW_LOCK, tournament_id__isnull=True)
                 .order_by()
                 .values_list('amount', flat=True)
             )
             refunded = (
                 DeltaCrownTransaction.objects
-                .filter(wallet=wallet, reason=DeltaCrownTransaction.Reason.ESCROW_REFUND)
+                .filter(wallet=wallet, reason=DeltaCrownTransaction.Reason.ESCROW_REFUND, tournament_id__isnull=True)
                 .order_by()
                 .values_list('amount', flat=True)
             )
@@ -1688,10 +1688,7 @@ def dashboard_index(request: HttpRequest) -> HttpResponse:
                 lst = roster_data.setdefault(rm.team_id, [])
                 if len(lst) < 5:
                     uname = rm.user.username
-                    initials = ''.join([w[0] for w in uname.split()[:2]]).upper() or 'U'
-                    avatar = avatar_map.get(rm.user_id) or (
-                        'https://ui-avatars.com/api/?name=%s&background=222&color=fff&size=64' % initials
-                    )
+                    avatar = avatar_map.get(rm.user_id) or _avatar_fallback(uname)
                     lst.append({
                         "name": "You" if rm.user_id == user.id else uname,
                         "isCaptain": rm.role in ("OWNER", "CAPTAIN"),
@@ -1870,20 +1867,8 @@ def dashboard_index(request: HttpRequest) -> HttpResponse:
         if Match:
             upcoming_states = ["scheduled", "check_in", "ready", "live"]
             user_team_ids = [t["id"] for t in my_teams]
-            q_participant = Q(participant1_id=user.id) | Q(participant2_id=user.id)
-            if user_team_ids:
-                q_participant |= Q(participant1_id__in=user_team_ids) | Q(participant2_id__in=user_team_ids)
-            # Participant IDs may store Registration.id — include those too
-            try:
-                user_reg_ids = list(
-                    Registration.objects.filter(
-                        user=user, is_deleted=False,
-                    ).values_list("id", flat=True)
-                )
-                if user_reg_ids:
-                    q_participant |= Q(participant1_id__in=user_reg_ids) | Q(participant2_id__in=user_reg_ids)
-            except Exception:
-                user_reg_ids = []
+            from apps.tournaments.services.match_sides import player_matches
+            q_participant, ids_for = player_matches(user.id, user_team_ids)
             # A match well past its time that never started is stale: a real upcoming one outranks it.
             stale = Case(When(state="scheduled", scheduled_time__lt=now - timedelta(hours=2), then=1), default=0, output_field=models.IntegerField())
             nm = (
@@ -1898,12 +1883,11 @@ def dashboard_index(request: HttpRequest) -> HttpResponse:
                 nm_lobby = resolve_lobby_state(nm, now=now)
                 nm_lobby_info = nm.lobby_info if isinstance(nm.lobby_info, dict) else {}
                 nm_lobby_code = (nm_lobby_info.get('lobby_code') or nm_lobby_info.get('code') or '').strip()
-                all_participant_ids = set([user.id] + user_team_ids + user_reg_ids)
                 next_match_info = {
                     "match_id": nm.id,
                     "tournament_name": nm.tournament.name if nm.tournament else "",
                     "tournament_slug": nm.tournament.slug if nm.tournament else "",
-                    "opponent_name": nm.participant2_name if nm.participant1_id in all_participant_ids else nm.participant1_name,
+                    "opponent_name": nm.participant2_name if nm.participant1_id in ids_for(nm) else nm.participant1_name,
                     "scheduled_time": nm.scheduled_time,
                     "state": nm.state,
                     "is_live": nm.state == "live",
@@ -1936,12 +1920,11 @@ def dashboard_index(request: HttpRequest) -> HttpResponse:
 
                 starts_in_minutes = max(int((wm.scheduled_time - now).total_seconds() // 60), 0)
 
-                all_participant_ids = set([user.id] + user_team_ids + user_reg_ids)
                 imminent_lobby_alert = {
                     "match_id": wm.id,
                     "tournament_name": wm.tournament.name if wm.tournament else "",
                     "tournament_slug": wm.tournament.slug if wm.tournament else "",
-                    "opponent_name": wm.participant2_name if wm.participant1_id in all_participant_ids else wm.participant1_name,
+                    "opponent_name": wm.participant2_name if wm.participant1_id in ids_for(wm) else wm.participant1_name,
                     "scheduled_time": wm.scheduled_time,
                     "starts_in_minutes": starts_in_minutes,
                     "lobby_code": lobby_code,

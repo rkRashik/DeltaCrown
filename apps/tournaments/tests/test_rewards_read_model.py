@@ -18,8 +18,10 @@ from apps.tournaments.models import (
     PrizeClaim,
     PrizeTransaction,
     Registration,
+    StaffRole,
     Tournament,
     TournamentResult,
+    TournamentStaffAssignment,
 )
 from apps.brackets.models import Bracket
 from apps.organizations.models import Team
@@ -310,6 +312,16 @@ def test_toc_payload_includes_operations_fields():
     assert first['contact']['enabled'] is False
 
 
+def test_staff_without_the_payment_role_never_see_where_a_winner_is_paid():
+    tournament, organizer, *_ = _seed_rewards_fixture()
+    role = StaffRole.objects.create(name='Prize editor', code='prize-editor', capabilities={'view_all': True, 'edit_settings': True})
+    helper = _user('prize_helper')
+    TournamentStaffAssignment.objects.create(tournament=tournament, user=helper, role=role, assigned_by=organizer)
+
+    assert '01700000000' not in str(TournamentRewardsReadModel.toc_payload(tournament, user=helper))
+    assert '01700000000' in str(TournamentRewardsReadModel.toc_payload(tournament, user=organizer))
+
+
 def test_live_tournament_with_result_reads_as_completed_without_writing_standings():
     organizer = _user('live_result_org')
     game = _game()
@@ -495,7 +507,7 @@ def test_no_bronze_match_blocks_rank_three_without_fake_winner():
     assert rank3['winner'] is None
     assert rank3['result_label'] == 'Semi-finalist / placement unresolved'
     assert rank3['payout_blocked'] is True
-    assert rank3['block_reason'] == 'No Third Place Match configured, 3rd place cannot be assigned.'
+    assert rank3['block_reason'] == 'No third-place match was played. The organizer decides this place.'
     assert op_rank3['payout']['status'] == 'blocked'
 
 

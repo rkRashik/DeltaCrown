@@ -323,8 +323,8 @@ class TestHubCommandCenterCompletedState:
 
         assert payload['show'] is True
         assert payload['outcome_state'] == 'champion'
-        assert payload['countdown_text'] == 'COMPLETED'
-        assert 'champion' in payload['title'].lower()
+        assert payload['countdown_text'] == 'Done'
+        assert payload['title'] == 'You won'
         # No opponent assignment
         assert payload['opponent_name'] == ''
 
@@ -904,8 +904,8 @@ class TestHubOverviewTemplate:
 
         html = self._render_overview_tab(t, registration=w, user=player_one)
 
-        # The completed card links to the results tab (prizes and final standings) and the bracket.
-        assert 'Claim prize' in html or 'Hall of champions' in html
+        # The completed card links to the prizes tab (final places too) and the bracket.
+        assert 'data-click-args=\'["prizes"]\'' in html
         assert 'data-click-args=\'["bracket"]\'' in html
 
     def test_pre_completion_overview_renders_the_match_pass(

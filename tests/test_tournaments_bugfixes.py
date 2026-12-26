@@ -199,10 +199,9 @@ class TournamentLeaderboardViewTests(TestCase):
         )
     
     def test_leaderboard_loads(self):
-        """Test /tournaments/<slug>/leaderboard/ loads"""
+        """/tournaments/<slug>/leaderboard/ opens the event page's table"""
         response = self.client.get(reverse('tournaments:leaderboard', args=[self.tournament.slug]))
-        self.assertEqual(response.status_code, 200)
-        self.assertTemplateUsed(response, 'tournaments/public/leaderboard/index.html')
+        self.assertTrue(response['Location'].endswith('/leaderboard-tournament/#standings'))
 
 
 class BracketAdminTests(TestCase):

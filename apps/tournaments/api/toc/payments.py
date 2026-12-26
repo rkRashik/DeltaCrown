@@ -226,27 +226,6 @@ class PrizePoolView(TOCBaseView):
         return Response(result)
 
 
-# ── S4-B9: Distribute Prizes ─────────────────────────────────────
-
-
-class PrizeDistributeView(TOCBaseView):
-    """POST /api/toc/<slug>/prize-pool/distribute/"""
-
-    def post(self, request, slug):
-        try:
-            result = TOCPaymentsService.distribute_prizes(
-                self.tournament,
-                distributed_by=request.user,
-            )
-            bump_toc_scopes(self.tournament.id, 'payments', 'overview', 'analytics')
-            return Response(result)
-        except ValidationError as e:
-            return Response(
-                {"error": str(e.message if hasattr(e, "message") else e)},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-
 # ── S4-B10: Bounty CRUD ──────────────────────────────────────────
 
 
@@ -329,7 +308,7 @@ class BountyAssignView(TOCBaseView):
             result = TOCPaymentsService.assign_bounty(
                 self.tournament,
                 bounty_id=bounty_id,
-                user_id=ser.validated_data["user_id"],
+                user_id=ser.validated_data.get("user_id"),
                 registration_id=ser.validated_data.get("registration_id"),
                 assigned_by=request.user,
                 reason=ser.validated_data.get("reason", ""),
@@ -350,6 +329,8 @@ class BountyAssignView(TOCBaseView):
 
 class KYCListView(TOCBaseView):
     """GET /api/toc/<slug>/kyc/"""
+
+    required_capabilities = ('approve_payments',)
 
     def get(self, request, slug):
         status_filter = request.query_params.get("status")

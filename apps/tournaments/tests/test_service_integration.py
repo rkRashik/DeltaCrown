@@ -143,7 +143,7 @@ class TestLifecycleTransitions:
         TournamentLifecycleService.transition(
             draft_tournament.id, Tournament.PUBLISHED, actor=organizer,
         )
-        with pytest.raises(ValidationError, match="in the future"):
+        with pytest.raises(ValidationError, match="Sign-up opens on"):
             TournamentLifecycleService.transition(
                 draft_tournament.id, Tournament.REGISTRATION_OPEN, actor=organizer,
             )

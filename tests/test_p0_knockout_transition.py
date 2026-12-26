@@ -76,6 +76,11 @@ class TestP0_1_SourceInspection:
 class TestP0_1_BracketFKMock:
     """Verify create_matches_from_bracket calls Match.objects.create with bracket=bracket."""
 
+    @pytest.fixture(autouse=True)
+    def _one_game_matches(self):
+        with patch("apps.tournaments.services.bracket_service.usual_best_of", return_value=1):
+            yield
+
     @staticmethod
     def _get_unwrapped():
         """Get create_matches_from_bracket without @transaction.atomic wrapper."""

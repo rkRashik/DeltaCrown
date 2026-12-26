@@ -209,3 +209,56 @@ def test_youtube_requires_review_and_separate_publication(playback_record):
     clip.refresh_from_db()
     assert clip.reviewed_by == organizer and clip.match == match
     assert clip.youtube_video_id is None and clip.drive_file_id == "SyntheticDriveFile12345"
+
+
+@pytest.mark.django_db
+def test_trim_window_is_checked_queued_and_played(playback_record):
+    organizer, tournament, match, clip = playback_record
+    admin = Client()
+    admin.force_login(organizer)
+    url = reverse("toc_api:clips-submission-assign", args=[tournament.slug, clip.session_uuid])
+    dashboard = reverse("toc_api:clips", args=[tournament.slug])
+    page = reverse("tournaments:match_detail", args=[tournament.slug, match.pk])
+
+    def edit(payload):
+        return admin.post(url, data=json.dumps(payload), content_type="application/json")
+
+    assert edit({"published": False}).status_code == 200
+    for bad in ({"trim_start_s": 20, "trim_end_s": 10}, {"trim_start_s": "5"}, {"trim_start_s": True},
+                {"trim_end_s": clip.duration_ms // 1000 + 5}, {"trim_start_s": -1}):
+        assert edit(bad).status_code == 400, bad
+    # trim travels with the review, never with publication
+    assert edit({"published": True, "trim_start_s": 2}).status_code == 400
+    saved = edit({"confirm_review": True, "trim_start_s": 2, "trim_end_s": 6})
+    assert saved.status_code == 200
+    assert saved.json()["submission"]["trim_start_s"] == 2 and saved.json()["submission"]["reviewed_by"] == organizer.username
+    stats = admin.get(dashboard + "?queue=ready").json()
+    assert stats["stats"]["ready"] == 1 and [s["session_uuid"] for s in stats["submissions"]] == [str(clip.session_uuid)]
+    assert edit({"published": True}).status_code == 200
+    html = Client().get(page).content
+    assert b'data-media-start="2" data-media-end="6"' in html and b"0:04" in html
+    assert admin.get(dashboard + "?queue=ready").json()["stats"]["ready"] == 0
+    assert edit({"published": False}).status_code == 200
+    assert edit({"trim_start_s": None, "trim_end_s": None}).status_code == 200
+    clip.refresh_from_db()
+    assert clip.trim_start_s is None and clip.trim_end_s is None
+
+
+@pytest.mark.django_db
+def test_media_editor_reviews_videos_but_not_drive_rules(playback_record):
+    from apps.tournaments.api.toc.rbac_service import TOCRBACService
+    from apps.tournaments.models import StaffRole, TournamentStaffAssignment
+
+    _, tournament, match, clip = playback_record
+    editor = _make_user("media_editor_staff")
+    role, _ = StaffRole.objects.get_or_create(  # migration 0076 creates it; a transactional test may have wiped it
+        code="media_editor", defaults={"name": "Media editor", "capabilities": {"manage_media": True, "view_all": True}})
+    TournamentStaffAssignment.objects.create(tournament=tournament, user=editor, role=role)
+    client = Client()
+    client.force_login(editor)
+    assign = reverse("toc_api:clips-submission-assign", args=[tournament.slug, clip.session_uuid])
+    rules = reverse("toc_api:clips-settings", args=[tournament.slug])
+
+    assert client.post(assign, data=json.dumps({"published": False}), content_type="application/json").status_code == 200
+    assert client.post(rules, data=json.dumps({"enabled": False}), content_type="application/json").status_code == 403
+    assert "clips" in TOCRBACService(tournament).get_user_permissions(editor)["tabs"]

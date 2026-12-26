@@ -23,6 +23,5 @@ def test_tournament_templates_exist():
         "tournaments/registration/includes/_wizard_engine.js",
         "tournaments/registration/includes/_roster_card.html",
         "tournaments/registration_ineligible.html",
-        "tournaments/spectator/hub.html",
     ]:
         get_template(name)

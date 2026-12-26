@@ -1,0 +1,16 @@
+{# Opened by "Organizer guide", and once after a new event is made. Links a role cannot open are hidden by shell.html. #}
+<template id="toc-guide">
+    <p class="tc-guide__lead">Work from top to bottom. Tap a step to open it.</p>
+    <nav class="tc-guide" aria-label="Organizer guide">
+        <a class="tc-row" href="#settings"><span class="tc-row__main"><strong>Finish the event details</strong><small>Name, pictures, dates, format and entry fee</small></span></a>
+        <a class="tc-row" href="#rules"><span class="tc-row__main"><strong>Write the rules</strong><small>Players read them before they join</small></span></a>
+        {% if workspace_registration_url %}<a class="tc-row" href="{{ workspace_registration_url }}"><span class="tc-row__main"><strong>Choose how players join</strong><small>Quick Join, the registration form or your own form</small></span></a>{% endif %}
+        <a class="tc-row" href="#overview"><span class="tc-row__main"><strong>Open sign-up</strong><small>Press "Change stage" on Overview. Then use Share to send the link</small></span></a>
+        <a class="tc-row" href="#participants"><span class="tc-row__main"><strong>Approve the sign-ups</strong><small>Check each {% if is_solo %}player{% else %}team{% endif %}{% if tournament.has_entry_fee %} and confirm the entry fee in Payments{% endif %}</small></span></a>
+        <a class="tc-row" href="#brackets"><span class="tc-row__main"><strong>Make the matches</strong><small>Draw the groups or make the bracket when sign-up is closed</small></span></a>
+        <a class="tc-row" href="#schedule"><span class="tc-row__main"><strong>Set the times</strong><small>Players get a reminder before each match</small></span></a>
+        <a class="tc-row" href="#matches"><span class="tc-row__main"><strong>Save the results</strong><small>The next round and the tables fill in by themselves</small></span></a>
+        <a class="tc-row" href="#announcements"><span class="tc-row__main"><strong>Keep players informed</strong><small>Send a message to everyone or to one group</small></span></a>
+        <a class="tc-row" href="#results-achievements"><span class="tc-row__main"><strong>Publish the results</strong><small>Check the final places, then mark each prize as sent</small></span></a>
+    </nav>
+</template>

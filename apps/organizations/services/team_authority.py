@@ -36,6 +36,10 @@ class TeamActor:
         )
 
     @property
+    def is_owner_level(self) -> bool:
+        return self.is_superuser or self.is_creator or self.role == MembershipRole.OWNER or self.org_authority == "CEO"
+
+    @property
     def is_competitive_authority(self) -> bool:
         return self.is_team_admin or self.is_tournament_captain
 
@@ -135,13 +139,7 @@ def can_manage_discord(user, team) -> bool:
 
 
 def can_manage_treasury(user, team) -> bool:
-    actor = get_team_actor(user, team)
-    return _is_active_team(team) and (
-        actor.is_superuser
-        or actor.role == MembershipRole.OWNER
-        or actor.is_creator
-        or actor.org_authority == "CEO"
-    )
+    return _is_active_team(team) and get_team_actor(user, team).is_owner_level
 
 
 def can_manage_roster(user, team) -> bool:
@@ -149,7 +147,7 @@ def can_manage_roster(user, team) -> bool:
 
 
 def can_lock_roster(user, team) -> bool:
-    return can_manage_roster(user, team)
+    return _is_active_team(team) and get_team_actor(user, team).is_owner_level
 
 
 def can_disband_team(user, team) -> bool:
@@ -163,7 +161,7 @@ def can_disband_team(user, team) -> bool:
 
 def can_transfer_ownership(user, team) -> bool:
     actor = get_team_actor(user, team)
-    return _is_active_team(team) and (actor.is_superuser or actor.is_creator)
+    return _is_active_team(team) and (actor.is_superuser or actor.is_creator or actor.org_authority == "CEO")
 
 
 def can_manage_training(user, team) -> bool:

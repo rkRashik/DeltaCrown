@@ -11,7 +11,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Rajdhani:wght@500;600;700;800&family=Space+Grotesk:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 
-    <script nonce="{{ request.csp_nonce }}" src="https://unpkg.com/lucide@latest"></script>
+    <script nonce="{{ request.csp_nonce }}" src="https://unpkg.com/lucide@1.96.0/dist/umd/lucide.min.js"></script>
     <script nonce="{{ request.csp_nonce }}" src="https://cdn.tailwindcss.com"></script>
     <script nonce="{{ request.csp_nonce }}">
         tailwind.config = {
@@ -52,8 +52,6 @@
         label {
             color: #94a3b8;
             font-size: 0.75rem;
-            letter-spacing: 0.08em;
-            text-transform: uppercase;
             font-weight: 700;
         }
 
@@ -112,9 +110,6 @@
 
         .player-slot { background:rgba(255,255,255,.02);border:1px solid rgba(255,255,255,.05);border-radius:1rem;transition:all .3s cubic-bezier(.4,0,.2,1); }
         .player-slot:hover { border-color:rgba(255,255,255,.15);background:rgba(255,255,255,.04); }
-        .player-slot.slot-starter { border-left:3px solid var(--accent); }
-        .player-slot.slot-sub { border-left:3px solid rgba(255,255,255,.2); }
-        .player-slot.slot-coach { border-left:3px solid #E2B761; }
 
         .step-hidden { display:none !important; }
 
@@ -392,7 +387,7 @@
             "minTeamSize": {{ roster_config.min_team_size|default:5 }},
             "maxTeamSize": {{ roster_config.max_team_size|default:5 }},
             "minSubs": {{ roster_config.min_substitutes|default:0 }},
-            "maxSubs": {{ roster_config.max_substitutes|default:2 }},
+            "maxSubs": {{ roster_config.max_substitutes }},
             "minRoster": {{ roster_config.min_roster_size|default:5 }},
             "maxRoster": {{ roster_config.max_roster_size|default:10 }},
             "allowCoaches": {% if roster_config.allow_coaches %}true{% else %}false{% endif %},
@@ -697,12 +692,13 @@
                         regionLabel = found ? found.label : metadata.region;
                     }
                     document.querySelectorAll('#passport-cta-region').forEach(function(el) { el.textContent = regionLabel; });
+                    document.querySelectorAll('[data-member-user-id="{{ request.user.id }}"] [data-missing-id]').forEach(function(el) { el.textContent = displayName; el.className = 'text-xs font-mono px-1.5 py-0.5 rounded bg-black/40 border border-white/5 text-gray-400'; });
                     closeModal();
                 } else {
                     var msg = '';
-                    if (resp.data && resp.data.field_errors) {
-                        msg = Object.keys(resp.data.field_errors).map(function(k) { return resp.data.field_errors[k]; }).join(' · ');
-                    }
+                    var errs = (resp.data && resp.data.field_errors) || {};
+                    Object.keys(errs).forEach(function(k) { setFieldError(k, errs[k]); });
+                    msg = Object.keys(errs).map(function(k) { return errs[k]; }).join(' · ');
                     if (!msg) msg = (resp.data && resp.data.message) || (resp.data && resp.data.error) || 'Failed to save passport.';
                     showError(msg);
                     errorEl.focus();

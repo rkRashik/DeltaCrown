@@ -1,0 +1,64 @@
+<div id="view-participants" data-tab-content="participants" class="hidden-view">
+    <header class="tc-head">
+        <div><h1>{{ tab.label }}</h1><p>{{ tab.hint }}</p></div>
+        <div class="tc-head__actions">{% if workspace_import_url %}<a class="tc-btn" href="{{ workspace_import_url }}" data-cap-require="manage_registrations"><i data-lucide="file-up" aria-hidden="true"></i>Import answers</a>{% endif %}<a class="tc-btn" href="/api/toc/{{ tournament.slug }}/participants/export/" download><i data-lucide="download" aria-hidden="true"></i>Download list</a></div>
+    </header>
+
+    <section id="participants-swaps" class="tc-panel mb-4" hidden>
+        <div class="tc-panel__head"><h2>Player swaps to approve</h2></div>
+        <div id="participants-swaps-list" class="tc-rows tc-panel__list"></div>
+    </section>
+
+    <div class="tc-toolbar">
+        <div id="participants-filter" class="tc-seg" role="group" aria-label="Show">
+            <button type="button" data-filter="" aria-pressed="true">In the event <small></small></button>
+            <button type="button" data-filter="review" aria-pressed="false">Needs you <small></small></button>
+            <button type="button" data-filter="waitlisted" aria-pressed="false">Waitlist <small></small></button>
+            <button type="button" data-filter="inactive" aria-pressed="false">Out <small></small></button>
+        </div>
+        <label class="tc-find"><i data-lucide="search" aria-hidden="true"></i><input id="participants-find" type="search" class="tc-input" placeholder="Search a name or sign-up number" aria-label="Search participants"></label>
+        {% if tournament.has_entry_fee %}
+        <select id="participants-payment" class="tc-input" aria-label="Payment">
+            <option value="">Any payment</option>
+            <option value="verified">Paid</option>
+            <option value="pending">To check</option>
+            <option value="none">Not paid</option>
+        </select>
+        {% endif %}
+        <select id="participants-checkin" class="tc-input" aria-label="Check-in">
+            <option value="">Any check-in</option>
+            <option value="yes">Checked in</option>
+            <option value="no">Not checked in</option>
+        </select>
+        <select id="participants-order" class="tc-input" aria-label="Order">
+            <option value="-registered_at">Newest first</option>
+            <option value="registered_at">Oldest first</option>
+            <option value="user__username">By name</option>
+            <option value="seed">By seed</option>
+            <option value="slot_number">By slot</option>
+        </select>
+    </div>
+
+    <div id="participants-bulk" class="tc-bulk" hidden>
+        <strong></strong>
+        <button type="button" class="tc-btn is-sm tc-btn-primary" data-click="TOC.participants.bulk" data-click-args='["approve"]'>Approve</button>
+        <button type="button" class="tc-btn is-sm" data-click="TOC.participants.bulk" data-click-args='["checkin"]'>Check in</button>
+        <button type="button" class="tc-btn is-sm is-danger" data-click="TOC.participants.bulk" data-click-args='["reject"]'>Reject</button>
+        <button type="button" class="tc-btn is-sm is-quiet" data-click="TOC.participants.pickAll" data-click-args="[false]">Clear</button>
+    </div>
+    <div id="participants-list" class="tc-card tc-rows"><div class="tc-skel"><i></i><i></i><i></i><i></i></div></div>
+    <div id="participants-pages"></div>
+
+    <div class="tc-stack mt-4">
+        <section id="participants-free" class="tc-panel" hidden>
+            <div class="tc-panel__head"><h2>Players looking for a team</h2><p>Put a free player into one of the teams in this event.</p></div>
+            <div id="participants-free-list" class="tc-rows tc-panel__list"></div>
+        </section>
+        {% if not tournament.has_entry_fee %}
+        <label class="tc-card tc-option px-[18px] py-3.5">
+            <span><strong>Strict checks for a free event</strong><small>Players can only use match tools once their account and game ID checks pass.</small></span>
+            <input id="participants-strict" type="checkbox" class="toc-switch" role="switch">
+        </label>
+        {% endif %}
+    </div>
+</div>

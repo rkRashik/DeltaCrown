@@ -312,7 +312,7 @@ def test_the_event_cannot_be_drawn_or_go_live_below_its_minimum(efootball, monke
     Tournament.objects.filter(pk=t.pk).update(status=Tournament.REGISTRATION_CLOSED)
     t.refresh_from_db()
     allowed, why = TournamentLifecycleService.can_transition(t, Tournament.LIVE)
-    assert not allowed and 'minimum is 8' in why
+    assert not allowed and 'at least 8' in why
     consumer = GroupDrawConsumer()
     consumer.tournament_id, consumer.user = t.id, organizer
     consumer.send_json = AsyncMock()

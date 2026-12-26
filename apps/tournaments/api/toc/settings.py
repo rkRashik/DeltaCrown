@@ -33,6 +33,7 @@ from apps.tournaments.api.toc.base import TOCBaseView
 from apps.tournaments.api.toc.settings_service import TOCSettingsService
 from apps.tournaments.models import Tournament, Match
 from apps.tournaments.models.game_config import MapPoolEntry, ServerRegion, RulebookVersion
+from apps.tournaments.services.lifecycle_service import TournamentLifecycleService
 from apps.tournaments.services.staff_permission_checker import StaffPermissionChecker
 
 
@@ -54,10 +55,12 @@ class TOCConfigurationView(TOCBaseView):
 
     resource_model = None
     resource_tournament_field = 'tournament'
-
+    staff_can_read = False
 
     def initial(self, request, *args, **kwargs):
         super().initial(request, *args, **kwargs)
+        if self.staff_can_read and request.method == 'GET':
+            return
         checker = StaffPermissionChecker(self.tournament, request.user)
         if not (checker.can_edit_settings() or checker.has_permission('full_access')):
             raise PermissionDenied('You do not have permission to configure this tournament.')
@@ -74,9 +77,12 @@ class SettingsView(TOCConfigurationView):
         return Response(data)
 
     def put(self, request, slug):
+        data = request.data
+        if not request.user.is_staff:  # the official badge and the home page are OwnLobby's to give
+            data = {key: value for key, value in data.items() if key not in {"is_official", "is_featured"}}
         result = TOCSettingsService.update_settings(
             self.tournament,
-            request.data,
+            data,
             expected_settings_version=request.data.get("settings_version"),
         )
         if isinstance(result, dict) and isinstance(result.get("error"), dict):
@@ -128,6 +134,8 @@ class GameConfigView(TOCConfigurationView):
 
 class MapPoolListView(TOCConfigurationView):
     """GET map pool / POST to add map."""
+
+    staff_can_read = True  # referees pick the map when they record a game
 
     def get(self, request, slug):
         data = TOCSettingsService.get_map_pool(self.tournament)
@@ -419,6 +427,15 @@ class SettingsFileUploadView(TOCConfigurationView):
             return Response(result, status=status.HTTP_400_BAD_REQUEST)
         return Response(result)
 
+    def delete(self, request, slug):
+        """Remove a rules or terms PDF, so players read the text again."""
+        field_name = request.query_params.get("field")
+        if field_name not in {"rules_pdf", "terms_pdf"}:
+            return Response({"error": "Only a rules or terms PDF can be removed."}, status=status.HTTP_400_BAD_REQUEST)
+        getattr(self.tournament, field_name).delete(save=False)
+        self.tournament.save(update_fields=[field_name, "updated_at"])
+        return Response({"field": field_name})
+
 
 # ── S28: Tournament Cloning ───────────────────────────────────────
 
@@ -503,6 +520,8 @@ class DangerZoneDeleteView(TOCConfigurationView):
     """
 
     def post(self, request, slug):
+        if not (request.user.is_superuser or request.user == self.tournament.organizer):
+            raise PermissionDenied('Only the organizer can delete an event.')
         confirm = request.data.get('confirm_slug', '')
         if confirm != self.tournament.slug:
             return Response(
@@ -518,12 +537,16 @@ class DangerZoneDeleteView(TOCConfigurationView):
 class DangerZoneArchiveView(TOCConfigurationView):
     """
     POST /api/toc/<slug>/settings/danger/archive/
-    Archive tournament (set status to archived).
+    Archive tournament. Same rules as every other stage change: only a finished or cancelled event.
     """
 
     def post(self, request, slug):
-        self.tournament.status = 'archived'
-        self.tournament.save(update_fields=['status'])
+        allowed, reason = TournamentLifecycleService.can_transition(self.tournament, Tournament.ARCHIVED)
+        if not allowed:
+            if self.tournament.status not in (Tournament.COMPLETED, Tournament.CANCELLED):
+                reason = 'Finish or cancel the event first.'
+            return Response({'error': reason}, status=status.HTTP_400_BAD_REQUEST)
+        TournamentLifecycleService.transition(self.tournament.id, Tournament.ARCHIVED, actor=request.user)
         return Response({'message': 'Tournament archived', 'status': 'archived'})
 
 

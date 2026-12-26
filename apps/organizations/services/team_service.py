@@ -351,11 +351,11 @@ class TeamService:
         except Team.DoesNotExist:
             raise NotFoundError("team", team_id)
 
-        tournament_game_id = None
+        tournament = tournament_game_id = None
         if tournament_id:
             from apps.tournaments.models import Tournament
 
-            tournament = Tournament.objects.only('id', 'game_id').filter(id=tournament_id).first()
+            tournament = Tournament.objects.only('id', 'game_id', 'config').filter(id=tournament_id).first()
             if not tournament:
                 raise NotFoundError("tournament", tournament_id)
             tournament_game_id = tournament.game_id
@@ -395,7 +395,7 @@ class TeamService:
             role = member.get('role')
             slot = member.get('roster_slot')
 
-            if slot == RosterSlot.STARTER or (not slot and role == MembershipRole.PLAYER):
+            if slot == RosterSlot.STARTER or (not slot and role in (MembershipRole.OWNER, MembershipRole.PLAYER)):
                 starters += 1
             elif slot == RosterSlot.SUBSTITUTE or (not slot and role == MembershipRole.SUBSTITUTE):
                 substitutes += 1
@@ -442,7 +442,14 @@ class TeamService:
         })
 
         size_valid, size_error = roster_config.validate_roster_size(starters, substitutes)
-        if not size_valid:
+        if tournament:
+            # The captain picks who starts and who sits out on the sign-up form, so only too few players stops a team here.
+            from apps.tournaments.services.lineup_limits import lineup_limits
+
+            fewest = lineup_limits(tournament)['min_players']
+            if playing_total < fewest:
+                errors.append(f"Roster size ({playing_total}) below minimum ({fewest})")
+        elif not size_valid:
             if playing_total < roster_config.min_roster_size:
                 errors.append(
                     f"Roster size ({playing_total}) below minimum "
@@ -860,21 +867,26 @@ class TeamService:
             if existing:
                 raise ConflictError(f"User {user.username} already has an active membership on this team")
             
-            # Create membership
-            status = MembershipStatus.ACTIVE if is_active else MembershipStatus.INVITED
-            if status == MembershipStatus.ACTIVE:
-                _assert_no_active_game_membership(user, team)
+            if is_active:
+                from apps.organizations.services.team_invite_service import InviteServiceError, join_team
+                try:
+                    membership = join_team(team, user, role=role, actor=actor_user, source='added by an organizer')
+                except InviteServiceError as exc:
+                    text = f"{user.username} already plays for {exc.team_name} in this game" if hasattr(exc, 'team_name') else exc.safe_message
+                    raise ConflictError(text, error_code=exc.error_code, safe_message=text)
+                if roster_slot:
+                    membership.roster_slot = roster_slot
+                    membership.save(update_fields=['roster_slot'])
+                return membership.id
 
-            if status == MembershipStatus.INVITED:  # an invitation carries an expiry
-                from apps.organizations.models import TeamInvite
-                TeamInvite.objects.create(team=team, invited_user=user, inviter=actor_user, role=role)
-
+            from apps.organizations.models import TeamInvite  # an invitation carries an expiry
+            TeamInvite.objects.create(team=team, invited_user=user, inviter=actor_user, role=role)
             membership = TeamMembership.objects.create(
                 team=team,
                 user=user,
                 role=role,
                 roster_slot=roster_slot,
-                status=status,
+                status=MembershipStatus.INVITED,
                 is_tournament_captain=False,
             )
             TeamMembershipEvent.objects.create(
@@ -882,11 +894,11 @@ class TeamService:
                 team=team,
                 user=user,
                 actor=actor_user,
-                event_type=MembershipEventType.JOINED,
+                event_type=MembershipEventType.INVITED,
                 new_role=membership.role,
                 new_status=membership.status,
             )
-            
+
             return membership.id
     
     @staticmethod

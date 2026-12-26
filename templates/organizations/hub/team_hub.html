@@ -39,9 +39,8 @@
           <svg class="tl-i" aria-hidden="true"><use href="#hm-search"/></svg>Find a team</a>
       </div>
       <dl class="th-stats">
-        <div><dt><svg class="tl-i" aria-hidden="true"><use href="#hm-users"/></svg><span class="sr-only">Teams</span></dt><dd>{{ stats.teams_active|default:0|intcomma }}</dd></div>
-        <div><dt><svg class="tl-i" aria-hidden="true"><use href="#hm-user-plus"/></svg><span class="sr-only">Recruiting</span></dt><dd>{{ recruiting_teams|length }}</dd></div>
-        {% if stats.live_matches %}<div class="is-live"><dt><svg class="tl-i" aria-hidden="true"><use href="#hm-radio"/></svg><span class="sr-only">Live matches</span></dt><dd>{{ stats.live_matches }}</dd></div>{% endif %}
+        <div><dt><svg class="tl-i" aria-hidden="true"><use href="#hm-users"/></svg><span>teams</span></dt><dd>{{ stats.teams_active|default:0|intcomma }}</dd></div>
+        <div><dt><svg class="tl-i" aria-hidden="true"><use href="#hm-user-plus"/></svg><span>recruiting</span></dt><dd>{{ recruiting_count }}</dd></div>
       </dl>
     </div>
 

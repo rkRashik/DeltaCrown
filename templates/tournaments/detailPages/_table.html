@@ -1,6 +1,6 @@
 {% load tournament_filters %}
 <section class="dx-tbl dx-card{% if cls %} {{ cls }}{% endif %}" aria-label="{{ g.name }}">
-  <header class="dx-tbl__top"><b>{% if dx.has_groups %}{{ g.name }}{% endif %}</b><span>{% if g.mine %}Your group{% if g.note %} · {% endif %}{% endif %}{{ g.note }}</span></header>
+  <header class="dx-tbl__top"><b>{% if dx.has_groups %}{{ g.name }}{% endif %}</b><span>{% if g.mine and dx.has_groups %}Your group{% if g.note %} · {% endif %}{% endif %}{{ g.note }}</span></header>
   <div class="dx-tr dx-tr--h" aria-hidden="true"><span>#</span><span>{{ dx.terms.unit }}</span><span>P</span><span class="c-wdl">{% if dx.kind == 'sport' %}W-D-L{% elif dx.kind == 'br' %}Wins{% else %}W-L{% endif %}</span><span>{{ dx.terms.diff }}</span><span class="c-form">Form</span><span>Pts</span></div>
   {% for r in g.rows %}{% if not limit or forloop.counter <= limit or r.is_me %}
   <div class="dx-tr{% if r.zone %} z-{{ r.zone }}{% endif %}{% if r.is_me %} is-me{% endif %}">
@@ -8,7 +8,7 @@
     <span class="dx-tm">{% dx_av r.name r.logo_url 26 %}<span class="nm">{{ r.name }}</span>{% if r.is_me %}<span class="dx-you">You</span>{% endif %}</span>
     <span>{{ r.matches_played|default:0 }}</span>
     <span class="c-wdl">{% if dx.kind == 'sport' %}{{ r.wins|default:0 }}-{{ r.draws|default:0 }}-{{ r.losses|default:0 }}{% elif dx.kind == 'br' %}{{ r.wins|default:0 }}{% else %}{{ r.wins|default:0 }}-{{ r.losses|default:0 }}{% endif %}</span>
-    <span class="{% if r.diff > 0 %}dx-pos{% elif r.diff < 0 %}dx-neg{% endif %}">{% if r.diff > 0 %}+{% endif %}{{ r.diff }}</span>
+    <span class="{% if dx.kind == 'br' %}{% elif r.diff > 0 %}dx-pos{% elif r.diff < 0 %}dx-neg{% endif %}">{% if r.diff > 0 and dx.kind != 'br' %}+{% endif %}{{ r.diff }}</span>
     <span class="c-form dx-form">{% for f in r.form %}<i class="f-{{ f }}" title="{% if f == 'w' %}Win{% elif f == 'l' %}Loss{% else %}Draw{% endif %}"></i>{% endfor %}</span>
     <b>{{ r.points|default:0 }}</b>
   </div>

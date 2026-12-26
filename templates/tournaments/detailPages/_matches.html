@@ -5,7 +5,7 @@
   <div class="dx-seg" role="tablist" aria-label="Show" style="--n:{% if dx.viewer_is_participant %}5{% else %}4{% endif %}" data-dx-seg>
     <span class="dx-seg__thumb" aria-hidden="true"></span>
     <button type="button" role="tab" aria-selected="true" data-v="all">All<small data-c></small></button>
-    {% if dx.viewer_is_participant %}<button type="button" role="tab" aria-selected="false" data-v="mine">Mine<small data-c></small></button>{% endif %}
+    {% if dx.viewer_is_participant and dx.kind != 'br' %}<button type="button" role="tab" aria-selected="false" data-v="mine">Mine<small data-c></small></button>{% endif %}
     <button type="button" role="tab" aria-selected="false" data-v="live">{% if dx.live_count %}<span class="dx-dot is-pulse t-live" aria-hidden="true"></span>{% endif %}Live</button>
     <button type="button" role="tab" aria-selected="false" data-v="todo">To play<small data-c></small></button>
     <button type="button" role="tab" aria-selected="false" data-v="done">Played<small data-c></small></button>

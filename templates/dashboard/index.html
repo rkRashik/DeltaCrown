@@ -220,7 +220,7 @@
           {% endif %}
           {% if my_organizations %}
           <ul class="db-list db-list--sub">
-            {% for o in my_organizations %}<li><a class="db-row db-row--sm" href="/orgs/{{ o.slug }}/hub/"><span class="db-logo db-logo--sm">{% if o.logo_url %}<img src="{{ o.logo_url }}" alt="" width="34" height="34" loading="lazy" decoding="async">{% else %}{{ o.name|slice:":2"|upper }}{% endif %}</span><span class="db-row__t"><b>{{ o.name }}</b><small>{{ o.role|title }} · {{ o.team_count }} team{{ o.team_count|pluralize }}</small></span></a></li>{% endfor %}
+            {% for o in my_organizations %}<li><a class="db-row db-row--sm" href="/orgs/{{ o.slug }}/"><span class="db-logo db-logo--sm">{% if o.logo_url %}<img src="{{ o.logo_url }}" alt="" width="34" height="34" loading="lazy" decoding="async">{% else %}{{ o.name|slice:":2"|upper }}{% endif %}</span><span class="db-row__t"><b>{{ o.name }}</b><small>{{ o.role|title }} · {{ o.team_count }} team{{ o.team_count|pluralize }}</small></span></a></li>{% endfor %}
           </ul>
           {% endif %}
         </section>

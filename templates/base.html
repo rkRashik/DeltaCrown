@@ -134,7 +134,7 @@
     {% include "partials/toasts.html" %}
 
     <!-- Site JS -->
-    <script src="{% static 'js/csp-delegator.js' %}"></script>
+    <script src="{% static 'js/csp-delegator.js' %}?v={{ STATIC_VERSION }}"></script>
     <script nonce="{{ request.csp_nonce }}">
       // Server-side controlled debug flag (authorized users only)
       window.DELTACROWN_DEBUG = {% if request.user.is_superuser or debug|default:False %}true{% else %}false{% endif %};
@@ -191,5 +191,6 @@
 
     {# 🔽 allow pages to inject extra JS (e.g., tournament-detail.js) #}
     {% block extra_js %}{% endblock %}
+    {% include "partials/visit_beacon.html" %}
   </body>
 </html>

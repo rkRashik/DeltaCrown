@@ -114,7 +114,7 @@ def format_time_range(time_str: str, time_format: str = '12h', timezone_str: str
     import re
 
     # Try to match HH:MM-HH:MM pattern (with optional spaces and en-dash)
-    pattern = r'^(\d{1,2}):(\d{2})\s*[â€"\-]\s*(\d{1,2}):(\d{2})$'
+    pattern = r'^(\d{1,2}):(\d{2})\s*[–\-]\s*(\d{1,2}):(\d{2})$'
     match = re.match(pattern, time_str.strip())
     
     if not match:
@@ -539,7 +539,9 @@ def public_profile_view(request: HttpRequest, username: str) -> HttpResponse:
     try:
         # Reuse profile_user and user_profile from earlier in function (lines 70-72)
         # DO NOT re-query - causes UnboundLocalError
-        all_passports = GamePassportService.get_all_passports(user=profile_user)
+        from apps.user_profile.services.passport_visibility import visible_passport_visibilities
+        allowed = visible_passport_visibilities(None if _spectator_mode else request.user, profile_user) if permissions['can_view_game_passports'] else ()
+        all_passports = [p for p in GamePassportService.get_all_passports(user=profile_user) if p.visibility in allowed]
         
         # UP-UI-REBIRTH-02: Add profile_user to context for template access
         context['profile_user'] = profile_user
@@ -1251,7 +1253,7 @@ def public_profile_view(request: HttpRequest, username: str) -> HttpResponse:
     if is_owner or privacy_settings.show_active_hours:
         active_hours_raw = user_profile.active_hours
         if active_hours_raw:
-            # Format: "14:00-22:00 UTC" â†' "2:00 PM - 10:00 PM UTC"
+            # Format: "14:00-22:00 UTC" → "2:00 PM - 10:00 PM UTC"
             def format_time_12h(time_str):
                 """Convert 24-hour time to 12-hour format."""
                 try:
@@ -1476,7 +1478,7 @@ def public_profile_view(request: HttpRequest, username: str) -> HttpResponse:
         time_format_pref = getattr(user_profile, 'time_format', '12h')
         timezone_str = getattr(user_profile, 'timezone_pref', 'UTC').split('/')[-1] if hasattr(user_profile, 'timezone_pref') else 'UTC'
         context['active_hours_formatted'] = format_time_range(active_hours_raw, time_format_pref, timezone_str)
-        logger.info(f"[PROFILE-PERF] Active hours formatted: raw='{active_hours_raw}' â†' formatted='{context['active_hours_formatted']}' (format={time_format_pref})")
+        logger.info(f"[PROFILE-PERF] Active hours formatted: raw='{active_hours_raw}' → formatted='{context['active_hours_formatted']}' (format={time_format_pref})")
     else:
         context['active_hours_formatted'] = ''
     

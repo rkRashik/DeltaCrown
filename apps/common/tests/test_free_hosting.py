@@ -93,7 +93,6 @@ class CronChecks(SimpleTestCase):
         "_run_bracket_advance",
         "_run_wrapup",
         "_run_no_show",
-        "_run_lobby_close",
         "_run_payment_expiry",
         "_run_group_playoff_reconcile",
         "_run_auto_confirm_submissions",
@@ -128,7 +127,7 @@ class CronChecks(SimpleTestCase):
             release.assert_called_once()
         return response
 
-    def test_all_nine_essential_tasks_run_and_success_remains_200(self):
+    def test_all_essential_tasks_run_and_success_remains_200(self):
         self.assertEqual(self.invoke().status_code, 200)
 
     def test_failed_bracket_advancement_is_500_without_skipping_other_tasks(self):
@@ -145,7 +144,6 @@ class CronChecks(SimpleTestCase):
 
         cases = [
             ("_run_no_show", "apps.tournaments.tasks.no_show_timer.check_no_show_matches"),
-            ("_run_lobby_close", "apps.tournaments.tasks.no_show_timer.auto_close_expired_lobbies"),
             (
                 "_run_payment_expiry",
                 "apps.tournaments.tasks.payment_expiry.expire_overdue_payments",

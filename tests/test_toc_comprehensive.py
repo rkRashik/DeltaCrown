@@ -272,15 +272,6 @@ class TestTOCView:
         response = organizer_client.get(url)
         assert response.context['tournament'].id == tournament.id
 
-    def test_context_contains_game_colors(self, organizer_client, tournament):
-        """Context includes game color theming variables."""
-        url = reverse('toc:hub', kwargs={'slug': tournament.slug})
-        response = organizer_client.get(url)
-        colors = response.context['game_colors']
-        assert 'primary' in colors
-        assert 'secondary' in colors
-        assert 'accent' in colors
-
     def test_context_contains_toc_tabs(self, organizer_client, tournament):
         """Context includes the core TOC tab definitions."""
         url = reverse('toc:hub', kwargs={'slug': tournament.slug})
@@ -294,25 +285,13 @@ class TestTOCView:
         assert 'matches' in tab_ids
         assert 'disputes' in tab_ids
         assert 'settings' in tab_ids
-        assert 'match-center' in tab_ids
+        assert 'public-hub-config' in tab_ids
 
     def test_context_status_matches_tournament(self, organizer_client, tournament):
         """Context status reflects tournament's actual status."""
         url = reverse('toc:hub', kwargs={'slug': tournament.slug})
         response = organizer_client.get(url)
         assert response.context['status'] == 'live'
-
-    def test_context_is_organizer_flag(self, organizer_client, tournament):
-        """is_organizer is True for the actual organizer."""
-        url = reverse('toc:hub', kwargs={'slug': tournament.slug})
-        response = organizer_client.get(url)
-        assert response.context['is_organizer'] is True
-
-    def test_context_is_organizer_false_for_staff(self, staff_client, tournament):
-        """is_organizer is False for staff (they're not the organizer)."""
-        url = reverse('toc:hub', kwargs={'slug': tournament.slug})
-        response = staff_client.get(url)
-        assert response.context['is_organizer'] is False
 
     def test_correct_template_used(self, organizer_client, tournament):
         """TOC renders from tournaments/toc/base.html."""
@@ -372,8 +351,8 @@ class TestTOCAPIPermissions:
         response = outsider_client.get(url)
         assert response.status_code == 403
 
-    def test_assigned_tournament_staff_can_call_settings(self, tournament):
-        """TournamentStaffAssignment users should have TOC API access parity with shell view."""
+    def test_view_only_staff_read_the_overview_but_not_settings(self, tournament):
+        """An assigned helper gets in; settings need the edit permission."""
         from apps.tournaments.models.staffing import StaffRole, TournamentStaffAssignment
 
         assigned_user = User.objects.create_user(
@@ -396,9 +375,8 @@ class TestTOCAPIPermissions:
 
         client = APIClient()
         client.force_authenticate(user=assigned_user)
-        url = reverse('toc_api:settings', kwargs={'slug': tournament.slug})
-        response = client.get(url)
-        assert response.status_code == 200
+        for name, expected in (('overview', 200), ('settings', 403)):
+            assert client.get(reverse(f'toc_api:{name}', kwargs={'slug': tournament.slug})).status_code == expected
 
 
 # ============================================================================
@@ -564,8 +542,7 @@ class TestTOCSettingsValidationContract:
         """Stale settings_version should return 409 conflict with server version hint."""
         url = reverse('toc_api:settings', kwargs={'slug': tournament.slug})
 
-        tournament.updated_at = timezone.now() - timedelta(minutes=5)
-        tournament.save(update_fields=['updated_at'])
+        type(tournament).objects.filter(pk=tournament.pk).update(updated_at=timezone.now() - timedelta(minutes=6))
 
         old_version = organizer_client.get(url).json()['_meta']['settings_version']
 

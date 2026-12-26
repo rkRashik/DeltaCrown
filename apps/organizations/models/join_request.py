@@ -30,6 +30,9 @@ class TeamJoinRequest(models.Model):
         DECLINED = 'DECLINED', 'Declined'
         WITHDRAWN = 'WITHDRAWN', 'Withdrawn'
 
+    # Still waiting for somebody's answer.
+    OPEN = (Status.PENDING, Status.TRYOUT_SCHEDULED, Status.TRYOUT_COMPLETED, Status.OFFER_SENT)
+
     team = models.ForeignKey(
         'organizations.Team',
         on_delete=models.CASCADE,

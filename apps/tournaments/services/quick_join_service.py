@@ -199,24 +199,15 @@ def identity_fields(game, passport=None, tournament: Tournament | None = None) -
     return fields
 
 
-def _normalize(name: str, value: str) -> str:
-    value = (value or '').strip()
-    if name == 'user_id':
-        # Accept "abcd123456789" or spaced input; store the in-game format XXXX-XXX-XXX-XXX.
-        compact = re.sub(r'[\s\-]', '', value).upper()
-        if re.fullmatch(r'[A-Z]{4}\d{9}', compact):
-            return f'{compact[:4]}-{compact[4:7]}-{compact[7:10]}-{compact[10:]}'
-        return value.upper()
-    return value
-
-
 def clean_identity(fields: list[IdentityField], data) -> dict:
+    from apps.user_profile.services.passport_validator import normalize_identity_value
+
     values, errors = {}, {}
     for f in fields:
         if f.locked:
             values[f.name] = f.value
             continue
-        value = _normalize(f.name, data.get(f.name, ''))
+        value = normalize_identity_value(f.name, data.get(f.name, ''))
         if not value:
             if f.required:
                 errors[f.name] = 'field_required'

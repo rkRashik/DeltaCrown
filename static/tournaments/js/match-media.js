@@ -65,7 +65,7 @@
       active = reset;
       selected = button;
       const session = run;
-      const { mediaTitle: title, mediaSource: source, mediaYoutube: youtube } = button.dataset;
+      const { mediaTitle: title, mediaSource: source, mediaYoutube: youtube, mediaStart: start, mediaEnd: end } = button.dataset;
       items.forEach((item) => {
         const on = item === button || (button === cover && item.dataset.mediaSource === source && item.dataset.mediaYoutube === youtube);
         item.setAttribute('aria-pressed', String(on));
@@ -84,7 +84,10 @@
         frame.allow = 'encrypted-media; picture-in-picture; fullscreen';
         frame.allowFullscreen = true;
         frame.addEventListener('load', () => { if (session === run) feedback(); });
-        frame.src = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(youtube);
+        const window_ = new URLSearchParams();
+        if (start) window_.set('start', start);
+        if (end) window_.set('end', end);
+        frame.src = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(youtube) + (window_.size ? '?' + window_ : '');
         external.href = 'https://www.youtube.com/watch?v=' + encodeURIComponent(youtube);
         external.hidden = false;
         embed.replaceChildren(frame);
@@ -93,7 +96,8 @@
         return;
       }
       player.setAttribute('aria-label', title);
-      player.src = source;
+      // Media fragment: the browser starts at the trim start and pauses at the trim end.
+      player.src = start || end ? source + '#t=' + (start || 0) + (end ? ',' + end : '') : source;
       player.hidden = false;
       player.focus();
       player.play().catch((error) => {

@@ -346,18 +346,18 @@ def _get_fallback_context() -> Dict[str, Any]:
             "primary_cta": {
                 "text": "Join Tournament",
                 "url": "/tournaments/",
-                "icon": "ðŸ†",
+                "icon": "🏆",
             },
             "secondary_cta": {
                 "text": "Explore Teams",
                 "url": "/teams/",
-                "icon": "ðŸ‘¥",
+                "icon": "👥",
             },
             "highlights": [
-                {"label": "Active Players", "value": "12,500+", "icon": "ðŸ‘¥"},
-                {"label": "Prize Pool", "value": "৳5,00,000+", "icon": "ðŸ’°"},
-                {"label": "Tournaments", "value": "150+", "icon": "ðŸ†"},
-                {"label": "Games", "value": "11", "icon": "ðŸŽ®"},
+                {"label": "Active Players", "value": "12,500+", "icon": "👥"},
+                {"label": "Prize Pool", "value": "৳5,00,000+", "icon": "💰"},
+                {"label": "Tournaments", "value": "150+", "icon": "🏆"},
+                {"label": "Games", "value": "11", "icon": "🎮"},
             ],
         },
         "sections_enabled": {
@@ -384,7 +384,7 @@ def _get_fallback_context() -> Dict[str, Any]:
         },
         "games": {
             "title": "11 Games, One Platform",
-            "description": "From mobile to PC, tactical shooters to sportsâ€”game-agnostic by design",
+            "description": "From mobile to PC, tactical shooters to sports—game-agnostic by design",
             "items": [],
         },
         "tournaments": {
@@ -411,7 +411,7 @@ def _get_fallback_context() -> Dict[str, Any]:
         },
         "community": {
             "title": "Join the Community",
-            "description": "Strategy guides, match highlights, esports newsâ€”all in one home",
+            "description": "Strategy guides, match highlights, esports news—all in one home",
         },
         "roadmap": {
             "title": "The Vision Ahead",
@@ -431,7 +431,7 @@ def _get_fallback_context() -> Dict[str, Any]:
             },
         },
         "platform": {
-            "tagline": "From the Delta to the Crown â€” Where Champions Rise.",
+            "tagline": "From the Delta to the Crown — Where Champions Rise.",
             "founded_year": 2025,
             "founder": "Redwanul Rashik",
         },

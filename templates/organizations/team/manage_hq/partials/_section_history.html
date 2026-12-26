@@ -236,13 +236,13 @@ All data loaded client-side. HTML rebuilt from scratch; JS block preserved verba
         if (!s) return '';
         if (s.indexOf('â€') === -1 && s.indexOf('Ã') === -1) return s;
         return s
-            .replace(/â€”/g, '—')  // —
-            .replace(/â€“/g, '–')  // –
-            .replace(/â€™/g, '’')  // ’
-            .replace(/â€˜/g, '‘')  // ‘
-            .replace(/â€œ/g, '“')  // “
-            .replace(/â€/g, '”')  // ”
-            .replace(/â€¦/g, '…'); // …
+            .replace(/—/g, '—')  // —
+            .replace(/–/g, '–')  // –
+            .replace(/’/g, '’')  // ’
+            .replace(/‘/g, '‘')  // ‘
+            .replace(/“/g, '“')  // “
+            .replace(/”/g, '”')  // ”
+            .replace(/…/g, '…'); // …
     }
 
     // Relative, recency-first time (iOS feel).

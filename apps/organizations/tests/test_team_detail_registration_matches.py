@@ -6,6 +6,7 @@ from django.utils import timezone
 
 from apps.organizations.services.team_detail_context import get_team_detail_context
 from apps.organizations.tests.factories import GameFactory, TeamFactory, UserFactory
+from apps.organizations.event_handlers import counts_for_rankings
 from apps.tournaments.models import Match, Registration, Tournament
 
 
@@ -48,51 +49,32 @@ class TeamDetailRegistrationMatchTests(TestCase):
             status=Registration.CONFIRMED,
         )
 
-    def test_upcoming_matches_include_registration_participant_ids(self):
-        team_reg = self._register(self.team)
-        opponent_reg = self._register(self.opponent)
-        Match.objects.create(
-            tournament=self.tournament,
-            round_number=1,
-            match_number=1,
-            participant1_id=team_reg.id,
-            participant1_name="Old Team Name",
-            participant2_id=opponent_reg.id,
-            participant2_name="Old Opponent Name",
-            state=Match.SCHEDULED,
-            scheduled_time=timezone.now() + timezone.timedelta(hours=2),
-        )
+    def test_a_solo_players_matches_never_show_on_the_team_with_the_same_number(self):
+        solo = self._make_tournament()
+        Tournament.objects.filter(pk=solo.pk).update(participation_type=Tournament.SOLO)
+        sides = {"participant1_id": self.team.id, "participant1_name": "Player A",
+                 "participant2_id": self.opponent.id, "participant2_name": "Player B"}
+        Match.objects.create(tournament=solo, round_number=1, match_number=1, state=Match.SCHEDULED,
+                             scheduled_time=timezone.now() + timezone.timedelta(hours=2), **sides)
+        Match.objects.create(tournament=solo, round_number=1, match_number=2, state=Match.COMPLETED,
+                             participant1_score=2, participant2_score=1, winner_id=self.team.id, loser_id=self.opponent.id, **sides)
 
         context = get_team_detail_context(team_slug=self.team.slug)
 
-        self.assertEqual(len(context["upcoming_matches"]), 1)
-        self.assertEqual(context["upcoming_matches"][0]["opponent_name"], self.opponent.name)
+        self.assertEqual((context["upcoming_matches"], context["match_history"], context["operations_log"]), ([], [], []))
 
-    def test_match_history_includes_completed_registration_participant_ids(self):
-        team_reg = self._register(self.team)
-        opponent_reg = self._register(self.opponent)
-        Match.objects.create(
-            tournament=self.tournament,
-            round_number=1,
-            match_number=2,
-            participant1_id=team_reg.id,
-            participant1_name="Old Team Name",
-            participant2_id=opponent_reg.id,
-            participant2_name="Old Opponent Name",
-            state=Match.COMPLETED,
-            participant1_score=2,
-            participant2_score=1,
-            winner_id=team_reg.id,
-            loser_id=opponent_reg.id,
-        )
-
-        context = get_team_detail_context(team_slug=self.team.slug)
-
-        self.assertEqual(len(context["match_history"]), 1)
-        match = context["match_history"][0]
-        self.assertEqual(match["opponent_name"], self.opponent.name)
-        self.assertEqual(match["result"], "win")
-        self.assertEqual(match["score"], "2-1")
+    def test_only_team_matches_move_team_rankings(self):
+        def played(tournament, number, **extra):
+            return Match.objects.create(tournament=tournament, round_number=1, match_number=number, state=Match.COMPLETED,
+                                        participant1_id=self.team.id, participant2_id=self.opponent.id,
+                                        participant1_score=2, participant2_score=1,
+                                        winner_id=self.team.id, loser_id=self.opponent.id, **extra)
+        solo = self._make_tournament()
+        Tournament.objects.filter(pk=solo.pk).update(participation_type=Tournament.SOLO)
+        solo.refresh_from_db()
+        self.assertFalse(counts_for_rankings(played(solo, 1)))
+        self.assertFalse(counts_for_rankings(played(self.tournament, 1, lobby_info={"kind": "training_scrim", "no_reward": True})))
+        self.assertTrue(counts_for_rankings(played(self.tournament, 2)))
 
     def test_direct_team_id_matches_still_appear(self):
         Match.objects.create(
@@ -115,6 +97,8 @@ class TeamDetailRegistrationMatchTests(TestCase):
         self.assertEqual(len(context["match_history"]), 1)
         self.assertEqual(context["match_history"][0]["opponent_name"], self.opponent.name)
         self.assertEqual(context["match_history"][0]["score"], "3-0")
+        self.assertEqual(context["match_history"][0]["format"], "")  # one game: no "BO1"
+        self.assertEqual(context["leaderboard_stats"]["tournaments_played"], 1)
 
     def test_empty_registration_team_does_not_crash(self):
         context = get_team_detail_context(team_slug=self.team.slug)

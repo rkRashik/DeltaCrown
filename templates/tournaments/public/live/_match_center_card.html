@@ -21,7 +21,7 @@
       <div class="mcc-side">
         <div class="mcc-logo"><i data-lucide="crosshair"></i></div>
         <b class="mcc-name">Lobby {{ core.session_number|default:core.match_number }}</b>
-        {% if core.map_name %}<span class="mcc-crown" style="color:var(--mcc-text-3)">{{ core.map_name }}</span>{% endif %}
+        {% if core.map_name %}<span class="mcc-stage" style="margin:0">{{ core.map_name }}</span>{% endif %}
       </div>
     </div>
     {% else %}

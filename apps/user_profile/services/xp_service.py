@@ -86,7 +86,7 @@ class XPService:
         if leveled_up:
             profile.level = new_level
             logger.info(
-                f"User {user.username} leveled up: {old_level} â†’ {new_level} "
+                f"User {user.username} leveled up: {old_level} → {new_level} "
                 f"(+{amount} XP from {reason})"
             )
             
@@ -358,7 +358,7 @@ def check_level_up(user):
         profile.level = correct_level
         profile.save(update_fields=['level', 'updated_at'])
         
-        logger.info(f"Corrected level for {user.username}: {old_level} â†’ {correct_level}")
+        logger.info(f"Corrected level for {user.username}: {old_level} → {correct_level}")
         
         # Check level badges
         XPService._check_level_badges(user, correct_level)

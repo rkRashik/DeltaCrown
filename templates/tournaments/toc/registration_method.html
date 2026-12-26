@@ -1,112 +1,48 @@
-{% load static %}<!doctype html>
-<html lang="en">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="robots" content="noindex, nofollow">
-    <title>Registration channels · {{ tournament.name }}</title>
-    {% include "partials/brand_head.html" %}
-    <link rel="stylesheet" href="{% static 'tournaments/toc/css/toc-workspace.css' %}?v={{ STATIC_VERSION }}">
-    <script src="{% static 'tournaments/toc/js/toc-workspace-theme.js' %}?v={{ STATIC_VERSION }}"></script>
-    <script src="https://unpkg.com/lucide@latest" defer></script>
-    <script src="{% static 'tournaments/toc/js/toc-registration.js' %}?v={{ STATIC_VERSION }}" defer></script>
-    <script src="{% static 'tournaments/quick_join/quick-join.js' %}?v={{ STATIC_VERSION }}" defer></script>
-</head>
-<body class="toc-registration-app">
-    <div class="toc-registration-shell">
-        {% include "tournaments/toc/_task_sidebar.html" with workspace_group="registration" %}
-        <main class="toc-registration-main">
-            <header class="toc-workspace-header">
-                <nav class="toc-breadcrumb" aria-label="Current location">
-                    <a href="{% url 'toc:hub' tournament.slug %}">Workspace</a>
-                    <i data-lucide="chevron-right" aria-hidden="true"></i><span id="toc-location-label">Registration</span>
-                </nav>
-                <a class="toc-workspace-button" href="{{ public_url }}?view_as=spectator"><i data-lucide="external-link" aria-hidden="true"></i> Preview event</a>
-            </header>
-            <nav class="toc-registration-secondary" aria-label="Registration">
-                <a href="{% url 'toc:hub' tournament.slug %}#participants">Participants</a>
-                <a href="{% url 'toc:hub' tournament.slug %}#payments">Payments</a>
-                <a href="{% url 'toc:hub' tournament.slug %}#checkin">Check-in</a>
-                <span aria-current="page">Registration channels</span>
-            </nav>
-            <div class="toc-registration-content">
-                <h1>Registration channels</h1>
-                <p class="toc-registration-description">Choose how players can enter. Every channel uses the same participant list.</p>
-                {% if saved %}<p class="toc-registration-success" role="status">Registration channels saved.</p>{% endif %}
-                {% if error %}<p class="toc-registration-error" role="alert">{{ error }}</p>{% endif %}
-                <form method="post" class="toc-registration-grid" data-registration-form>
-                    {% csrf_token %}
-                    <section aria-labelledby="toc-channel-heading">
-                        <h2 id="toc-channel-heading">Ways to join</h2>
-                        <article class="toc-channel" data-registration-channel="quick">
-                            <header>
-                                <span class="toc-row-icon"><i data-lucide="zap" aria-hidden="true"></i></span>
-                                <div><h3>Quick Join</h3><p>{% if needs_full_form %}Sign in fast, then complete the OwnLobby form.{% else %}Sign in, confirm a game ID, and enter.{% endif %}</p></div>
-                                <label class="toc-channel-toggle"><input type="checkbox" name="quick"{% if method.quick %} checked{% endif %} aria-label="Quick Join"><span data-channel-state>{% if method.quick %}On{% else %}Off{% endif %}</span></label>
-                            </header>
-                            {% if method.quick and quick_url and link %}
-                            <div class="toc-channel-links">
-                                <input value="{{ quick_url }}" readonly aria-label="Quick Join link">
-                                <button type="button" class="toc-workspace-button" data-copy="{{ quick_url }}" data-copied="Copied">Copy link</button>
-                                <button type="submit" name="new_link" value="1" class="toc-text-button" data-confirm-rotate>Replace link</button>
-                            </div>
-                            {% elif method.quick %}
-                            <p class="toc-channel-note">Save to create a Quick Join link.</p>
-                            {% endif %}
-                        </article>
-                        <article class="toc-channel" data-registration-channel="form">
-                            <header>
-                                <span class="toc-row-icon"><i data-lucide="list-checks" aria-hidden="true"></i></span>
-                                <div><h3>OwnLobby form</h3><p>Collect the details you set in the registration form.</p></div>
-                                <label class="toc-channel-toggle"><input type="checkbox" name="form"{% if method.form %} checked{% endif %} aria-label="OwnLobby form"><span data-channel-state>{% if method.form %}On{% else %}Off{% endif %}</span></label>
-                            </header>
-                            {% if method.form %}
-                            <div class="toc-channel-links">
-                                <input value="{{ form_url }}" readonly aria-label="OwnLobby form link">
-                                <button type="button" class="toc-workspace-button" data-copy="{{ form_url }}" data-copied="Copied">Copy link</button>
-                                <a class="toc-text-button" href="{% url 'toc:form_configuration' tournament.slug %}">Edit form</a>
-                            </div>
-                            {% endif %}
-                        </article>
-                        <article class="toc-channel" data-registration-channel="google_form">
-                            <header>
-                                <span class="toc-row-icon"><i data-lucide="file-spreadsheet" aria-hidden="true"></i></span>
-                                <div><h3>Google Form</h3><p>Collect responses externally and import a CSV.</p></div>
-                                <label class="toc-channel-toggle"><input type="checkbox" name="google_form"{% if method.google_form %} checked{% endif %} aria-label="Google Form"><span data-channel-state>{% if method.google_form %}On{% else %}Off{% endif %}</span></label>
-                            </header>
-                            <div class="toc-channel-links">
-                                <input id="gf-url" name="google_form_url" type="url" inputmode="url" placeholder="Google Form URL" aria-label="Google Form URL" value="{{ method.google_form_url }}">
-                                {% if method.google_form and method.google_form_url %}<button type="button" class="toc-workspace-button" data-copy="{{ method.google_form_url }}" data-copied="Copied">Copy link</button>{% endif %}
-                                <a class="toc-text-button" href="{% url 'toc:response_import' tournament.slug %}">Import responses</a>
-                            </div>
-                        </article>
-                        {% if request.user.is_staff %}
-                        <article class="toc-channel">
-                            <header>
-                                <span class="toc-row-icon"><i data-lucide="user-round-plus" aria-hidden="true"></i></span>
-                                <div><h3>Admin Add Player</h3><p>Enter a player from the organizer’s admin tools.</p></div>
-                                <a class="toc-workspace-button" href="{% url 'admin_add_player' %}">Open Admin</a>
-                            </header>
-                        </article>
-                        {% endif %}
-                    </section>
-                    <aside class="toc-registration-inspector" aria-label="Registration settings">
-                        <fieldset>
-                            <legend>Where Register leads</legend>
-                            <label><input type="radio" name="default" value="quick"{% if method.default == 'quick' %} checked{% endif %}> Quick Join</label>
-                            <label><input type="radio" name="default" value="form"{% if method.default == 'form' %} checked{% endif %}> OwnLobby form</label>
-                            <label><input type="radio" name="default" value="google_form"{% if method.default == 'google_form' %} checked{% endif %}> Google Form</label>
-                        </fieldset>
-                        <div class="toc-reg-share">
-                            <label for="toc-reg-public-url">Public event link</label>
-                            <input id="toc-reg-public-url" value="{{ public_url }}" readonly>
-                            <button type="button" class="toc-workspace-button" data-copy="{{ public_url }}" data-copied="Copied">Copy event link</button>
-                        </div>
-                        <button class="toc-workspace-button toc-workspace-primary" type="submit" data-save-channels>Save changes</button>
-                    </aside>
-                </form>
-            </div>
-        </main>
+{% extends "tournaments/toc/tool.html" %}
+{% block actions %}<a class="tc-btn" href="{% url 'toc:form_configuration' tournament.slug %}"><i data-lucide="clipboard-list" aria-hidden="true"></i>Edit the questions</a>{% endblock %}
+{% block tool %}
+<form method="post" id="ways-form" class="tc-split" data-lock{% if not method.quick and not method.form and not method.google_form %}="open"{% endif %}>
+    {% csrf_token %}
+    <div class="tc-stack">
+        <section class="tc-card tc-form">
+            <fieldset class="tc-lock"><label class="tc-option"><span><strong>Quick Join</strong><small>{% if needs_full_form %}Players sign in fast, then fill in the registration form{% else %}Players sign in, confirm their game ID and are in{% endif %}</small></span><input type="checkbox" name="quick" class="toc-switch" role="switch" {% if method.quick %}checked{% endif %}></label></fieldset>
+            {% if method.quick and quick_url %}
+            <div class="tc-field"><label for="way-quick">Quick Join link</label><div class="tc-copy"><input id="way-quick" class="tc-input" value="{{ quick_url }}" readonly><button type="button" class="tc-btn" data-copy="{{ quick_url }}"><span>Copy</span></button></div></div>
+            <fieldset class="tc-lock"><button type="button" class="tc-link" popovertarget="replace-link">Replace this link</button></fieldset>
+            <dialog id="replace-link" class="tc-dialog" popover aria-labelledby="replace-title">
+                <h2 id="replace-title">Replace the Quick Join link?</h2>
+                <p>The old link stops working at once. Players who already joined keep their place.</p>
+                <div class="tc-dialog__foot"><button type="button" class="tc-btn" popovertarget="replace-link">Cancel</button><button type="submit" name="new_link" value="1" class="tc-btn is-danger">Replace link</button></div>
+            </dialog>
+            {% elif method.quick %}<p class="tc-hint">Save to create the link.</p>{% endif %}
+        </section>
+        <section class="tc-card tc-form">
+            <fieldset class="tc-lock"><label class="tc-option"><span><strong>Registration form</strong><small>Players answer the questions you choose</small></span><input type="checkbox" name="form" class="toc-switch" role="switch" {% if method.form %}checked{% endif %}></label></fieldset>
+            {% if method.form %}<div class="tc-field"><label for="way-form">Form link</label><div class="tc-copy"><input id="way-form" class="tc-input" value="{{ form_url }}" readonly><button type="button" class="tc-btn" data-copy="{{ form_url }}"><span>Copy</span></button></div></div>{% endif %}
+        </section>
+        <section class="tc-card tc-form">
+            <fieldset class="tc-lock"><label class="tc-option"><span><strong>Google Form</strong><small>Collect answers in your own form, then import them here</small></span><input type="checkbox" name="google_form" class="toc-switch" role="switch" {% if method.google_form %}checked{% endif %}></label></fieldset>
+            <fieldset class="tc-lock"><div class="tc-field"><label for="way-google">Google Form link</label><div class="tc-copy"><input id="way-google" class="tc-input" name="google_form_url" type="url" inputmode="url" placeholder="https://forms.gle/…" value="{{ method.google_form_url }}">{% if method.google_form and method.google_form_url %}<button type="button" class="tc-btn" data-copy="{{ method.google_form_url }}"><span>Copy</span></button>{% endif %}</div></div></fieldset>
+
+            <div><a class="tc-link" href="{% url 'toc:response_import' tournament.slug %}"><i data-lucide="file-up" aria-hidden="true"></i>Import answers</a></div>
+        </section>
     </div>
-</body>
-</html>
+    <aside class="tc-stack">
+        <section class="tc-card tc-form" role="radiogroup" aria-labelledby="ways-default">
+            <div><h2 id="ways-default">Register button</h2><p class="tc-hint">Where the button on the event page takes players.</p></div>
+            <fieldset class="tc-lock"><div class="tc-pick is-list">
+                <label><input type="radio" name="default" value="quick" {% if method.default == 'quick' %}checked{% endif %}><span>Quick Join</span></label>
+                <label><input type="radio" name="default" value="form" {% if method.default == 'form' %}checked{% endif %}><span>Registration form</span></label>
+                <label><input type="radio" name="default" value="google_form" {% if method.default == 'google_form' %}checked{% endif %}><span>Google Form</span></label>
+            </div></fieldset>
+            <p id="ways-none" class="tc-error" hidden>Turn on at least one way to join.</p>
+        </section>
+        <section class="tc-card tc-form">
+            <h2>Event page</h2>
+            <div class="tc-copy"><input class="tc-input" value="{{ public_url }}" readonly aria-label="Event page link"><button type="button" class="tc-btn" data-copy="{{ public_url }}"><span>Copy</span></button></div>
+            {% if request.user.is_staff %}<div><a class="tc-link" href="{% url 'admin_add_player' %}"><i data-lucide="user-plus" aria-hidden="true"></i>Add a player yourself</a></div>{% endif %}
+        </section>
+    </aside>
+    <div class="tc-savebar"><span class="tc-hint">Players see changes on the event page at once.</span><button type="submit" id="ways-save" class="tc-btn tc-btn-primary">Save</button></div>
+</form>
+{% endblock %}

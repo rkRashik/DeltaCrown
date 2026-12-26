@@ -57,6 +57,7 @@ Usage:
 """
 
 from deltacrown.branding import brand_copy
+from apps.tournaments.services.lineup_limits import lineup_limits
 
 from typing import Dict, Optional, Any
 import logging
@@ -451,15 +452,7 @@ class RegistrationService:
             active_members = TeamMembership.objects.filter(
                 team_id=team_id, status=TeamMembership.Status.ACTIVE
             ).count()
-            min_roster = 5  # conservative fallback when the game has no roster config
-            try:
-                from apps.games.services import game_service
-                if tournament.game_id:
-                    min_roster = game_service.get_roster_limits(tournament.game)['min_team_size']
-            except Exception:
-                logger.warning("Roster limits unavailable for tournament %s; using %s", tournament.id, min_roster)
-            if tournament.config and isinstance(tournament.config, dict):
-                min_roster = tournament.config.get('min_roster_size', min_roster)
+            min_roster = lineup_limits(tournament)['min_players']
             if active_members < min_roster:
                 raise ValidationError(
                     f'Team must have at least {min_roster} active players '
@@ -749,22 +742,13 @@ class RegistrationService:
             )
 
         # Enforce roster role limits for guest teams
-        try:
-            from apps.games.services import game_service
-            rl = game_service.get_roster_limits(tournament.game)
-            min_starters = rl.get('min_team_size', 1)
-            min_roster = rl.get('min_roster_size', min_starters)
-            max_roster = rl.get('max_roster_size', 10)
-            max_subs = rl.get('max_substitutes', 2)
-            allow_coaches = rl.get('allow_coaches', False)
-            max_coaches = rl.get('max_coaches', 0)
-        except Exception:
-            min_starters = 1
-            min_roster = 1
-            max_roster = 10
-            max_subs = 2
-            allow_coaches = False
-            max_coaches = 0
+        rl = lineup_limits(tournament)
+        min_starters = rl['min_team_size']
+        min_roster = rl['min_players']
+        max_roster = rl['max_roster_size']
+        max_subs = rl['max_substitutes']
+        allow_coaches = rl.get('allow_coaches', False)
+        max_coaches = rl.get('max_coaches', 0)
 
         starters = 0
         subs = 0
@@ -791,7 +775,7 @@ class RegistrationService:
             raise ValidationError(
                 f"Guest team needs at least {min_starters} starters but only has {starters}."
             )
-        if max_subs and subs > max_subs:
+        if subs > max_subs:
             raise ValidationError(
                 f"Guest team has too many substitutes ({subs}/{max_subs})."
             )

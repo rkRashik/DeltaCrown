@@ -1,522 +1,136 @@
 /**
- * TOC Standings Module — Sprint 28
- * Standings/leaderboards tab: group standings, qualification tracker,
- * historical snapshots, export.
+ * TOC Standings: group tables with the columns that fit the game, and who is still in the knockout.
+ * Data: GET /api/toc/<slug>/standings/
  */
 ;(function () {
   'use strict';
 
-  const API = window.TOC?.api;
-  const slug = window.TOC?.slug;
-  if (!API || !slug) return;
+  const TOC = window.TOC;
+  const { api, esc } = TOC;
+  const $ = (id) => document.getElementById(id);
+  const body = $('standings-body');
+  if (!body) return;
+  let data = null;
+  let stage = '';
 
-  const $ = (sel) => document.querySelector(sel);
+  const signed = (value) => (value > 0 ? `+${value}` : String(value || 0));
+  const number = (value) => Number(value || 0);
+  const goals = (row) => `${number(row.goals_for)}:${number(row.goals_against)}`;
+  // [heading, value, what it means]. The last column is what the table is sorted by.
+  const RECORD = [['W', 'wins', 'Won'], ['D', 'draws', 'Drawn'], ['L', 'losses', 'Lost']];
+  const COLUMNS = {
+    royale: [['Kills', 'kills', 'Eliminations in all lobbies'], ['Place', 'placement_points', 'Points for finishing places'], ['Total', (row) => number(row.total_score || row.points), 'Total points']],
+    goals: [...RECORD, ['Goals', goals, 'Goals scored and let in'], ['+/−', (row) => signed(row.goal_difference), 'Goal difference'], ['Points', 'points', 'Points']],
+    rounds: [...RECORD, ['+/−', (row) => signed(row.round_difference), 'Round difference'], ['Points', 'points', 'Points']],
+    plain: [...RECORD, ['Points', 'points', 'Points']],
+  };
 
-  const CACHE_TTL_MS = 25000;
-  const AUTO_REFRESH_MS = 45000;
-  const STAT_IDS = ['groups', 'teams', 'matches', 'leader'];
-  const PANEL_IDS = ['standings-content', 'standings-qualification'];
-
-  function toast(msg, type) { if (window.TOC?.toast) window.TOC.toast(msg, type); }
-
-  let dashboardData = null;
-  let bracketStandingsData = null;
-  let standingsStageFilter = '';  // '' | 'group' | 'knockout'
-  let currentStage = null;
-  let inflightPromise = null;
-  let inflightGroupId = '';
-  let activeRequestId = 0;
-  let lastFetchedAt = 0;
-  let lastGroupId = '';
-  let autoRefreshTimer = null;
-
-  function isStandingsTabActive() {
-    return (window.location.hash || '').replace('#', '') === 'standings';
+  /** Columns follow the numbers this game actually records. */
+  function kindOf(groups) {
+    const rows = groups.flatMap((group) => group.standings || []);
+    const any = (...keys) => rows.some((row) => keys.some((key) => number(row[key])));
+    return any('placement_points', 'kills') && !any('goals_for', 'goals_against') ? 'royale' : any('goals_for', 'goals_against') ? 'goals' : any('rounds_won', 'rounds_lost') ? 'rounds' : 'plain';
   }
 
-  function hasFreshCache(groupId) {
-    return !!dashboardData
-      && (Date.now() - lastFetchedAt) < CACHE_TTL_MS
-      && String(lastGroupId || '') === String(groupId || '');
+  const value = (row, key) => (typeof key === 'function' ? key(row) : number(row[key]));
+  const FORM = { W: ['is-good', 'Won'], D: ['', 'Drew'], L: ['is-bad', 'Lost'] };
+  const dots = (form) => `<span class="tc-form-dots">${[...form].reverse().map((item) => `<i class="${(FORM[item] || FORM.D)[0]}" title="${(FORM[item] || FORM.D)[1]}">${esc(item)}</i>`).join('')}</span>`;
+  const record = (row) => [`${number(row.wins)} won`, number(row.draws) ? `${row.draws} drawn` : '', `${number(row.losses)} lost`].filter(Boolean).join(', ');
+
+  /** A bar next to the points: how far each one is behind the leader. In battle royale it shows placement and kills. */
+  function share(row, key, best, kind) {
+    const total = value(row, key);
+    const part = (amount, tone) => `<i class="${tone}" style="width:${best > 0 ? Math.max(0, Math.min(100, amount / best * 100)) : 0}%"></i>`;
+    return `<span class="tc-share" aria-hidden="true">${kind === 'royale' ? part(number(row.placement_points), '') + part(total - number(row.placement_points), 'is-soft') : part(total, '')}</span>`;
   }
 
-  function formatTime(date) {
-    if (!(date instanceof Date) || Number.isNaN(date.getTime())) return '';
-    return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  function table(group, kind) {
+    const cut = group.qualify_count || 0;
+    const rows = group.standings || [];
+    const drawn = rows.some((row) => number(row.draws));
+    const columns = COLUMNS[kind].filter(([, key]) => key !== 'draws' || drawn);
+    const [, last] = columns[columns.length - 1];
+    const best = Math.max(0, ...rows.map((row) => value(row, last)));
+    const form = rows.some((row) => (row.form || []).length);
+    const wide = columns.length + 3 + (form ? 1 : 0);
+    return `<section class="tc-panel"><div class="tc-panel__head"><h2>${esc(group.group_name || 'Table')}</h2>${kind === 'royale' ? '<span class="tc-hint tc-share-key"><i></i>Places<i class="is-soft"></i>Kills</span>' : ''}</div>
+      <table class="tc-table tc-standings"><thead><tr><th><span class="sr-only">Place</span></th><th>${TOC.config.isSolo ? 'Player' : 'Team'}</th><th class="is-num is-extra" title="Matches played">P</th>
+        ${columns.map(([label, , hint], i) => `<th class="is-num ${i === columns.length - 1 ? 'is-key' : 'is-extra'}" title="${hint}">${label}</th>`).join('')}${form ? '<th class="is-extra">Last matches</th>' : ''}</tr></thead><tbody>
+      ${rows.map((row, index) => {
+        const through = cut && (row.is_advancing || index < cut);
+        return `${cut && index === cut ? `<tr class="tc-cut"><td colspan="${wide}"><span>${cut === 1 ? 'The winner goes' : `The top ${cut} go`} through</span></td></tr>` : ''}
+          <tr class="${through ? 'is-in' : ''}"><td><span class="tc-rank ${through ? 'is-in' : ''}">${row.rank || index + 1}</span></td>
+          <td><span class="tc-who">${TOC.face(row.name, row.image)}<span><strong title="${esc(row.name)}">${esc(row.name)}</strong><small>${kind === 'royale' ? `${number(row.kills)} kills` : record(row)}</small></span></span></td><td class="is-num is-extra">${number(row.matches_played)}</td>
+          ${columns.map(([, key], i) => (i === columns.length - 1 ? `<td class="is-num is-key"><b>${value(row, key)}</b>${share(row, key, best, kind)}</td>` : `<td class="is-num is-extra">${value(row, key)}</td>`)).join('')}
+          ${form ? `<td class="is-extra">${dots(row.form || [])}</td>` : ''}</tr>`;
+      }).join('')}</tbody></table></section>`;
   }
 
-  function setSyncStatus(state, note) {
-    const el = $('#standings-sync-status');
-    if (!el) return;
-
-    if (state === 'loading') {
-      el.className = 'text-[10px] font-mono text-dc-warning mt-1';
-      el.textContent = note || 'Syncing standings...';
-      return;
-    }
-
-    if (state === 'error') {
-      el.className = 'text-[10px] font-mono text-dc-danger mt-1';
-      el.textContent = note || 'Sync failed';
-      return;
-    }
-
-    if (lastFetchedAt > 0) {
-      el.className = 'text-[10px] font-mono text-dc-text mt-1';
-      el.textContent = `Last sync ${formatTime(new Date(lastFetchedAt))}`;
-      return;
-    }
-
-    el.className = 'text-[10px] font-mono text-dc-text mt-1';
-    el.textContent = 'Not synced yet';
+  /** The best three of a single table, once somebody has played. */
+  function podium(group, kind) {
+    const rows = (group.standings || []).slice(0, 3);
+    if (rows.length < 3 || !rows.some((row) => number(row.matches_played))) return '';
+    const [label, key] = COLUMNS[kind][COLUMNS[kind].length - 1];
+    return `<div class="tc-podium">${rows.map((row, i) => `<div class="${i ? '' : 'is-first'}"><span class="tc-rank ${i ? '' : 'is-first'}">${i + 1}</span>${TOC.face(row.name, row.image)}<strong>${esc(row.name)}</strong><small>${value(row, key)} ${label === 'Total' || value(row, key) !== 1 ? 'points' : 'point'}</small></div>`).join('')}</div>`;
   }
 
-  function setErrorBanner(message) {
-    const el = $('#standings-error-banner');
-    if (!el) return;
+  const TONE = { champion: 'trophy', medal: 'medal', in: 'circle-check', out: 'circle-x' };
 
-    if (!message) {
-      el.classList.add('hidden');
-      el.innerHTML = '';
-      return;
-    }
-
-    el.classList.remove('hidden');
-    el.innerHTML = `
-      <div class="flex items-start gap-3">
-        <i data-lucide="wifi-off" class="w-4 h-4 text-dc-danger shrink-0 mt-0.5"></i>
-        <div class="min-w-0 flex-1">
-          <p class="text-xs font-bold text-white">Standings request failed</p>
-          <p class="text-[11px] text-dc-text mt-1">${esc(message)}</p>
-          <button type="button" class="mt-2 px-2.5 py-1 rounded border border-dc-danger/40 text-[10px] font-bold uppercase tracking-wider text-dc-danger hover:bg-dc-danger/20 transition-colors" data-click="TOC.standings.refresh" data-click-args="[{&quot;force&quot;:true}]">Retry now</button>
-        </div>
-      </div>`;
-    refreshIcons();
+  /** Who is still in, and where everybody else went out. The matches are in the Bracket screen. */
+  function knockout(bracket) {
+    const steps = bracket.steps || [];
+    return `${steps.length ? `<ol class="tc-funnel">${steps.map((step) => `<li class="is-${esc(step.state)}" ${['now', 'live'].includes(step.state) ? 'aria-current="step"' : ''}><b>${step.count}</b><span>${esc(step.title)}</span></li>`).join('')}</ol>` : ''}
+      <div class="tc-places">${bracket.places.map((part) => `<section class="tc-panel is-${part.kind} ${part.people.length > 1 || part.kind === 'champion' ? 'is-wide' : ''}"><div class="tc-panel__head"><h2><i data-lucide="${TONE[part.kind]}" aria-hidden="true"></i>${esc(part.title)}</h2>${part.people.length > 1 ? `<span class="tc-hint">${part.people.length}</span>` : ''}</div>
+        <ul class="tc-people">${part.people.map((who) => `<li>${TOC.face(who.name, who.image)}<span><strong>${esc(who.name)}${who.seed ? ` <em>${esc(who.seed)}</em>` : ''}</strong><small>${esc(who.note)}</small></span></li>`).join('')}</ul></section>`).join('')}</div>`;
   }
 
-  function setLoading(loading) {
-    STAT_IDS.forEach((id) => {
-      const el = $(`#standings-stat-${id}`);
-      if (!el) return;
-      el.classList.toggle('toc-loading-value', loading);
-    });
-
-    PANEL_IDS.forEach((id) => {
-      const el = $(`#${id}`);
-      if (!el) return;
-      el.classList.toggle('toc-panel-loading', loading);
-      if (loading) el.setAttribute('aria-busy', 'true');
-      else el.removeAttribute('aria-busy');
-    });
-  }
-
-  function renderDashboard(data, qual) {
-    const safe = data && typeof data === 'object' ? data : {};
-    const safeQual = qual && typeof qual === 'object' ? qual : { groups: [] };
-
-    renderStats(safe);
-    renderStandingsStageTabs();
-
-    if (standingsStageFilter === 'knockout') {
-      renderBracketStandings(bracketStandingsData);
-    } else if (standingsStageFilter === 'group') {
-      renderStandings(safe);
-    } else {
-      // Show both if available
-      renderStandings(safe);
-      if (bracketStandingsData) renderBracketStandings(bracketStandingsData);
-    }
-
-    renderGroupFilter(Array.isArray(safe.groups) ? safe.groups : []);
-    renderQualification(safeQual);
-
-    setLoading(false);
-    setErrorBanner('');
-    setSyncStatus('ok');
-  }
-
-  function renderEmptyState(message) {
-    const content = $('#standings-content');
-    const qual = $('#standings-qualification');
-
-    if (content) {
-      content.innerHTML = `
-        <div class="glass-box rounded-xl p-8 text-center">
-          <p class="text-sm text-dc-danger">${esc(message || 'Standings are unavailable')}</p>
-        </div>`;
-    }
-
-    if (qual) {
-      qual.innerHTML = '<p class="text-xs text-dc-text text-center py-4 opacity-50">No qualification data</p>';
-    }
-
-    setLoading(false);
-  }
-
-  /* ─── Fetch & render ─────────────────────────────────────── */
-  async function refresh(options) {
-    const opts = options || {};
-    const force = opts.force === true;
-    const silent = opts.silent === true;
-    const groupId = $('#standings-group-filter')?.value || '';
-
-    if (dashboardData && !force) {
-      renderDashboard(dashboardData, dashboardData._qualification || { groups: [] });
-      if (hasFreshCache(groupId)) {
-        return dashboardData;
-      }
-    }
-
-    if (inflightPromise && !force && String(inflightGroupId || '') === String(groupId || '')) return inflightPromise;
-
-    if (!silent) {
-      setLoading(true);
-      setSyncStatus('loading', dashboardData ? 'Refreshing standings...' : 'Loading standings...');
-    }
-
-    const requestId = ++activeRequestId;
-    inflightGroupId = groupId;
-    inflightPromise = (async () => {
-      try {
-        const [data, qual] = await Promise.all([
-          API.get(`standings/?group_id=${groupId}`),
-          API.get('standings/qualification/'),
-        ]);
-
-        if (requestId !== activeRequestId) return dashboardData || data;
-
-        dashboardData = data || {};
-        dashboardData._qualification = qual || { groups: [] };
-        bracketStandingsData = data.bracket_standings || null;
-        currentStage = data.current_stage || null;
-        lastFetchedAt = Date.now();
-        lastGroupId = groupId;
-
-        // T2-3: Auto-default stage filter to current stage on first load
-        if (!standingsStageFilter && currentStage) {
-          if (currentStage === 'knockout_stage' || currentStage === 'knockout') {
-            standingsStageFilter = 'knockout';
-          } else if (currentStage === 'group_stage' || currentStage === 'group') {
-            standingsStageFilter = 'group';
-          }
-        }
-
-        renderDashboard(dashboardData, dashboardData._qualification);
-        return dashboardData;
-      } catch (e) {
-        if (requestId !== activeRequestId) return dashboardData;
-
-        const detail = e && e.message ? String(e.message) : 'Request failed';
-        console.error('[standings] fetch error', e);
-
-        if (dashboardData) {
-          setLoading(false);
-          setSyncStatus('error', `Using cached data (${detail})`);
-          setErrorBanner(`Live refresh failed, showing cached standings data. ${detail}`);
-        } else {
-          setSyncStatus('error', detail);
-          setErrorBanner(detail);
-          renderEmptyState('Failed to load standings data.');
-        }
-        return dashboardData;
-      } finally {
-        if (requestId === activeRequestId) {
-          inflightPromise = null;
-          inflightGroupId = '';
-        }
-      }
-    })();
-
-    return inflightPromise;
-  }
-
-  function invalidate() {
-    lastFetchedAt = 0;
-  }
-
-  function startAutoRefresh() {
-    stopAutoRefresh();
-    if (window.TOC && TOC.isTerminalStatus && TOC.isTerminalStatus()) return;
-    autoRefreshTimer = setInterval(() => {
-      if (!isStandingsTabActive()) return;
-      refresh({ silent: true });
-    }, AUTO_REFRESH_MS);
-  }
-
-  function stopAutoRefresh() {
-    if (autoRefreshTimer) {
-      clearInterval(autoRefreshTimer);
-      autoRefreshTimer = null;
-    }
-  }
-
-  function onTabChange(e) {
-    if (e.detail?.tab === 'standings') {
-      refresh();
-      startAutoRefresh();
-      return;
-    }
-    stopAutoRefresh();
-  }
-
-  function onVisibilityChange() {
-    if (!document.hidden && isStandingsTabActive() && !hasFreshCache($('#standings-group-filter')?.value || '')) {
-      refresh({ silent: true });
-    }
-  }
-
-  function renderStats(data) {
-    const s = data.summary || {};
-    const el = (id, v) => { const e = $(`#standings-stat-${id}`); if (e) e.textContent = v; };
-    el('groups', s.total_groups || data.groups?.length || 0);
-    el('teams', s.total_teams || 0);
-    // Played out of all matches (the old card counted scheduled ones as played).
-    el('matches', (s.completed_matches || 0) + ' / ' + (s.total_matches || 0));
-    el('leader', s.focus_value || s.leader || '-');
-    const label = (id, v) => { const e = $(`#standings-stat-${id}`)?.nextElementSibling; if (e && v) e.textContent = v; };
-    label('teams', s.unit_label);
-    label('leader', s.focus_label);
-  }
-
-  function renderGroupFilter(groups) {
-    const sel = $('#standings-group-filter');
-    if (!sel) return;
-    const current = sel.value;
-    const opts = ['<option value="">All Groups</option>'];
-    groups.forEach(g => {
-      opts.push(`<option value="${g.group_id}"${g.group_id == current ? ' selected' : ''}>${g.group_name || 'Group ' + g.group_id}</option>`);
-    });
-    sel.innerHTML = opts.join('');
-  }
-
-  function renderStandings(data) {
-    const container = $('#standings-content');
-    if (!container) return;
-
+  function render() {
     const groups = data.groups || [];
-    if (!groups.length) {
-      container.innerHTML = `
-        <div class="glass-box rounded-xl p-8 text-center">
-          <i data-lucide="trophy" class="w-10 h-10 mx-auto mb-3 text-dc-text opacity-20"></i>
-          <p class="text-sm text-dc-text">No standings data yet. Generate brackets and play some matches first.</p>
-        </div>`;
-      refreshIcons();
-      return;
-    }
+    const drawn = !!data.bracket_standings?.places?.length;
+    const both = groups.length > 0 && drawn;
+    if (!stage) stage = both && String(data.current_stage).startsWith('knockout') ? 'knockout' : 'group';
+    const shown = !groups.length ? 'knockout' : both ? stage : 'group';
+    $('standings-stage').hidden = !both;
+    $('standings-stage').querySelectorAll('button').forEach((button) => button.setAttribute('aria-pressed', button.dataset.stage === shown));
 
-    let html = '';
-    groups.forEach(g => {
-      const standings = g.standings || [];
-      html += `
-        <div class="glass-box rounded-xl overflow-hidden">
-          <div class="p-4 border-b border-dc-border bg-dc-panel/50">
-            <h3 class="font-display font-bold text-white text-sm">${esc(g.group_name || 'Group')}</h3>
-          </div>
-          <div class="overflow-x-auto">
-            <table class="w-full text-xs">
-              <thead>
-                <tr class="border-b border-dc-border text-dc-text uppercase tracking-widest">
-                  <th class="px-4 py-3 text-left">#</th>
-                  <th class="px-4 py-3 text-left">Team</th>
-                  <th class="px-4 py-3 text-center">W</th>
-                  <th class="px-4 py-3 text-center">D</th>
-                  <th class="px-4 py-3 text-center">L</th>
-                  <th class="px-4 py-3 text-center">Pts</th>
-                  <th class="px-4 py-3 text-center">Win%</th>
-                  <th class="px-4 py-3 text-center">Form</th>
-                </tr>
-              </thead>
-              <tbody>`;
+    const pick = $('standings-group');
+    const chosen = pick.value;
+    pick.hidden = shown !== 'group' || groups.length < 5;
+    pick.innerHTML = `<option value="">All groups</option>${groups.map((group) => `<option value="${group.group_id}" ${String(group.group_id) === chosen ? 'selected' : ''}>${esc(group.group_name)}</option>`).join('')}`;
 
-      standings.forEach((s, idx) => {
-        const isQualified = idx < (g.qualify_count || 2);
-        const bgCls = isQualified ? 'bg-dc-success/5' : '';
-        const rankCls = isQualified ? 'text-dc-success font-bold' : 'text-dc-text';
-        const form = (s.form || []).map(f => {
-          if (f === 'W') return '<span class="inline-block w-5 h-5 rounded text-[10px] font-bold bg-dc-success/20 text-dc-success flex items-center justify-center">W</span>';
-          if (f === 'L') return '<span class="inline-block w-5 h-5 rounded text-[10px] font-bold bg-dc-danger/20 text-dc-danger flex items-center justify-center">L</span>';
-          return '<span class="inline-block w-5 h-5 rounded text-[10px] font-bold bg-dc-text/10 text-dc-text flex items-center justify-center">D</span>';
-        }).join('');
-
-        html += `
-                <tr class="border-b border-dc-border/50 hover:bg-white/[.02] ${bgCls}">
-                  <td class="px-4 py-2.5 ${rankCls}">${s.rank || idx + 1}</td>
-                  <td class="px-4 py-2.5 text-white font-medium">${esc(s.name)}</td>
-                  <td class="px-4 py-2.5 text-center text-dc-success">${s.wins || 0}</td>
-                  <td class="px-4 py-2.5 text-center text-dc-text">${s.draws || 0}</td>
-                  <td class="px-4 py-2.5 text-center text-dc-danger">${s.losses || 0}</td>
-                  <td class="px-4 py-2.5 text-center text-theme font-bold">${s.points || 0}</td>
-                  <td class="px-4 py-2.5 text-center">${s.win_rate || '0'}%</td>
-                  <td class="px-4 py-2.5"><div class="flex gap-0.5 justify-center">${form}</div></td>
-                </tr>`;
-      });
-
-      html += `
-              </tbody>
-            </table>
-          </div>
-        </div>`;
-    });
-
-    container.innerHTML = html;
-    refreshIcons();
-  }
-
-  /* --- Stage tabs for standings ----------------------------- */
-  function renderStandingsStageTabs() {
-    var container = document.querySelector('#standings-stage-tabs');
-    if (!container) return;
-    var cfg = window.TOC_CONFIG || {};
-    var fmt = (cfg.tournamentFormat || '').toLowerCase();
-    if (fmt !== 'group_playoff') { container.classList.add('hidden'); return; }
-    container.classList.remove('hidden');
-
-    var tabs = [
-      { key: '', label: 'All' },
-      { key: 'group', label: 'Group Stage' },
-      { key: 'knockout', label: 'Knockout Bracket' },
-    ];
-    container.innerHTML = tabs.map(function(t) {
-      var active = standingsStageFilter === t.key;
-      return '<button data-stage="' + t.key + '" class="' +
-        (active ? 'bg-theme/15 text-theme border-theme/30' : 'bg-dc-bg text-dc-text border-dc-border hover:text-white') +
-        ' px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider transition-all border" ' +
-        'data-click="TOC.standings.filterStage" data-click-args="[&quot;' + t.key + '&quot;]" role="tab" aria-selected="' + active + '">' +
-        t.label + '</button>';
-    }).join('');
-  }
-
-  function filterStandingsStage(stg) {
-    standingsStageFilter = stg || '';
-    if (dashboardData) renderDashboard(dashboardData, dashboardData._qualification || { groups: [] });
-  }
-
-  /* --- Bracket standings (knockout) ------------------------ */
-  function renderBracketStandings(bs) {
-    var container = document.querySelector('#standings-bracket');
-    if (!container) { /* If container doesn't exist, append to main content */
-      container = document.querySelector('#standings-content');
-      if (!container) return;
-    }
-    if (!bs || !bs.rounds || !bs.rounds.length) {
-      if (document.querySelector('#standings-bracket')) {
-        document.querySelector('#standings-bracket').innerHTML = '';
-      }
-      return;
-    }
-
-    var html = '<div class="glass-box rounded-xl overflow-hidden mt-4">' +
-      '<div class="p-4 border-b border-dc-border bg-dc-panel/50 flex items-center justify-between">' +
-      '<div><h3 class="font-display font-bold text-white text-sm">Knockout Bracket</h3>' +
-      '<p class="text-[10px] text-dc-text mt-0.5">' + esc(bs.format || 'Single Elimination') +
-      ' &middot; ' + (bs.total_rounds || 0) + ' rounds &middot; ' +
-      (bs.completion_pct || 0) + '% complete</p></div>' +
-      (bs.is_finalized ? '<span class="text-[9px] font-bold text-dc-success bg-dc-success/15 px-2 py-0.5 rounded-full border border-dc-success/30">FINALIZED</span>' : '') +
-      '</div>';
-
-    var statusWord = { done: 'Done', live: 'Live', now: 'Now', up: 'Up next' };
-    bs.rounds.forEach(function(round) {
-      html += '<div class="p-4 border-b border-dc-border/30">' +
-        '<h4 class="text-xs font-bold text-amber-300 uppercase tracking-widest mb-3 flex items-center gap-2">' +
-        esc(round.round_label || 'Round ' + round.round) +
-        (round.status ? '<span class="text-[9px] font-bold normal-case tracking-normal text-dc-text border border-dc-border rounded-full px-2 py-0.5">' + (statusWord[round.status] || '') + '</span>' : '') +
-        '</h4>';
-      if (round.byes && round.byes.length) {
-        // Group winners / top seeds skip this round: they are waiting, not playing a match.
-        html += '<div class="flex flex-wrap gap-2 mb-3">' + round.byes.map(function(b) {
-          return '<span class="text-[11px] text-dc-textBright bg-dc-panel border border-dc-border rounded-lg px-2.5 py-1">' +
-            esc(b.name) + ' <span class="text-dc-text">· ' + esc(b.note) + '</span></span>';
-        }).join('') + '</div>';
-      }
-      html += '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">';
-
-      (round.matches || []).forEach(function(m) {
-        var p1Class = m.winner === 'p1' ? 'text-dc-success font-bold' : 'text-dc-textBright';
-        var p2Class = m.winner === 'p2' ? 'text-dc-success font-bold' : 'text-dc-textBright';
-        var stateLabel = m.match_state === 'completed' ? 'Done' : m.match_state === 'live' ? 'LIVE' : m.match_state === 'waiting' ? 'Waiting' : m.match_state || 'Pending';
-        var stateCls = m.match_state === 'completed' ? 'text-dc-text' : m.match_state === 'live' ? 'text-dc-success animate-pulse' : 'text-dc-warning';
-
-        html += '<div class="bg-dc-bg border border-dc-border rounded-lg p-3">' +
-          '<div class="flex items-center justify-between mb-2">' +
-          '<span class="text-[9px] font-mono text-dc-text">' + esc(m.code || m.round_label || '') + (m.when ? ' · ' + esc(m.when) : '') + '</span>' +
-          '<span class="text-[8px] font-bold uppercase ' + stateCls + '">' + stateLabel + '</span>' +
-          '</div>' +
-          '<div class="space-y-1">' +
-          '<div class="flex items-center justify-between"><span class="text-xs ' + p1Class + ' truncate">' + esc(m.participant1_name || 'TBD') + '</span>' +
-          (m.score1 != null ? '<b class="text-xs font-mono ' + p1Class + '">' + esc(String(m.score1)) + '</b>' : '') + '</div>' +
-          '<div class="flex items-center justify-between"><span class="text-xs ' + p2Class + ' truncate">' + esc(m.participant2_name || 'TBD') + '</span>' +
-          (m.score2 != null ? '<b class="text-xs font-mono ' + p2Class + '">' + esc(String(m.score2)) + '</b>' : '') + '</div>' +
-          '</div>' + (m.next ? '<p class="text-[10px] text-dc-text mt-2">' + esc(m.next) + '</p>' : '') + '</div>';
-      });
-
-      html += '</div></div>';
-    });
-
-    html += '</div>';
-
-    if (standingsStageFilter === 'knockout') {
-      container.innerHTML = html;
+    if (shown === 'knockout') {
+      body.innerHTML = drawn ? knockout(data.bracket_standings)
+        : `<div class="tc-card">${TOC.empty('list-ordered', 'No standings yet', 'Tables fill in after the first results.')}</div>`;
     } else {
-      container.insertAdjacentHTML('beforeend', html);
+      const list = groups.filter((group) => !chosen || String(group.group_id) === chosen);
+      const kind = kindOf(groups);
+      body.innerHTML = `${groups.length === 1 ? podium(groups[0], kind) : ''}<div class="${list.length > 1 ? 'tc-tables' : 'tc-stack'}">${list.map((group) => table(group, kind)).join('')}</div>`;
     }
-    refreshIcons();
+    TOC.icons();
   }
 
-  function renderQualification(data) {
-    const container = $('#standings-qualification');
-    if (!container) return;
-
-    const groups = data.groups || [];
-    if (!groups.length) {
-      container.innerHTML = '<p class="text-xs text-dc-text text-center py-4 opacity-50">No qualification data</p>';
-      return;
+  async function refresh() {
+    try {
+      data = await api.get('standings/');
+      render();
+    } catch (e) {
+      if (!data) TOC.failed(body, e);
     }
-
-    let html = '<div class="grid grid-cols-1 md:grid-cols-2 gap-3">';
-    groups.forEach(g => {
-      const qualified = g.qualified || [];
-      html += `
-        <div class="bg-dc-surface/50 rounded-lg p-3">
-          <h4 class="text-xs font-bold text-white mb-2">${esc(g.group_name)}</h4>
-          <div class="space-y-1">`;
-      qualified.forEach(q => {
-        html += `
-            <div class="flex items-center justify-between text-xs">
-              <span class="text-dc-textBright">${esc(q.name)}</span>
-              <span class="text-dc-success text-[10px] font-bold">QUALIFIED</span>
-            </div>`;
-      });
-      html += '</div></div>';
-    });
-    html += '</div>';
-    container.innerHTML = html;
   }
 
   async function exportStandings() {
-    try {
-      const data = await API.get('standings/export/');
-      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url; a.download = `standings_${slug}.json`; a.click();
-      URL.revokeObjectURL(url);
-      toast('Standings exported', 'success');
-    } catch (e) {
-      toast('Export failed', 'error');
-    }
+    const result = await TOC.act(api.get('standings/export/'));
+    const rows = result && (Array.isArray(result) ? result : result.rows || result.data);
+    if (!rows?.length) return result && TOC.toast('There are no standings to export yet.', 'info');
+    TOC.download(`${TOC.slug}-standings.csv`, [Object.keys(rows[0]), ...rows.map((row) => Object.values(row))]);
   }
 
-  function esc(s) { const d = document.createElement('div'); d.textContent = s || ''; return d.innerHTML; }
-  function refreshIcons() { if (typeof lucide !== 'undefined') lucide.createIcons(); }
+  $('standings-stage').addEventListener('click', (event) => {
+    const button = event.target.closest('[data-stage]');
+    if (button) { stage = button.dataset.stage; render(); }
+  });
+  $('standings-group').addEventListener('change', render);
 
-  window.TOC = window.TOC || {};
-  window.TOC.standings = { refresh, exportStandings, invalidate, filterStage: filterStandingsStage };
-
-  document.addEventListener('toc:tab-changed', onTabChange);
-  document.addEventListener('visibilitychange', onVisibilityChange);
-
-  if (isStandingsTabActive()) {
-    refresh();
-    startAutoRefresh();
-  }
+  TOC.standings = { refresh, exportStandings };
+  TOC.screen('standings', refresh);
 })();

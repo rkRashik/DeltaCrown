@@ -14,8 +14,8 @@ from apps.tournaments.services.lobby_policy_profile import (
         ("cs2", "FPS", "TEAM_VS_TEAM", "veto", True, True),
         ("codm", "FPS", "TEAM_VS_TEAM", "veto", True, True),
         ("r6siege", "FPS", "TEAM_VS_TEAM", "veto", True, True),
-        ("dota2", "MOBA", "TEAM_VS_TEAM", "draft", True, False),
-        ("mlbb", "MOBA", "TEAM_VS_TEAM", "draft", True, False),
+        ("dota2", "MOBA", "TEAM_VS_TEAM", "direct", False, False),
+        ("mlbb", "MOBA", "TEAM_VS_TEAM", "direct", False, False),
         ("pubgm", "BR", "BATTLE_ROYALE", "direct", False, False),
         ("freefire", "BR", "BATTLE_ROYALE", "direct", False, False),
         ("ea-fc", "SPORTS", "1V1", "direct", False, False),
@@ -64,7 +64,7 @@ def test_apply_lobby_policy_capabilities_clamps_unsupported_fields():
 
 
 def test_clamp_lobby_round_overrides_disables_unsupported_enablements():
-    draft_capabilities = resolve_lobby_game_profile(slug="dota2", category="MOBA", game_type="TEAM_VS_TEAM")
+    draft_capabilities = {"supports_coin_toss": True, "supports_map_veto": False}
 
     normalized = clamp_lobby_round_overrides(
         {

@@ -14,7 +14,7 @@
 .ocs *, .ocs *::before, .ocs *::after { box-sizing: border-box; }
 .ocs :where(h1, h2, h3, p, ul, dl, dd) { margin: 0; padding: 0; }
 .ocs :where(ul) { list-style: none; }
-.ocs a { color: inherit; text-decoration: none; }
+.ocs :where(a) { color: inherit; text-decoration: none; }
 .ocs-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* ---------- Header ---------- */
@@ -65,7 +65,7 @@
 label.ocs-row__label { display: flex; align-items: center; gap: 10px; }
 label.ocs-row__label i { width: 18px; text-align: center; color: var(--olc-ink-2); }
 .ocs-row__ctl { position: relative; min-width: 0; }
-.ocs-row__ctl--pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ocs-row__ctl--pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: start; }
 
 .ocs-input {
   width: 100%;
@@ -155,13 +155,10 @@ textarea.ocs-input { resize: vertical; min-height: 110px; }
 
 /* Save footer */
 .ocs-foot {
-  position: sticky; bottom: 0;
   display: flex; align-items: center; flex-wrap: wrap; gap: 10px;
   padding: 14px 24px;
   border-top: 1px solid var(--olc-rule);
   border-radius: 0 0 var(--olc-radius-lg, 20px) var(--olc-radius-lg, 20px);
-  background: color-mix(in oklab, var(--olc-raised) 92%, transparent);
-  backdrop-filter: blur(8px);
 }
 .ocs-foot__state { margin-right: auto; font-size: 14px; color: var(--olc-muted); }
 .ocs-foot__state.is-dirty { color: var(--olc-warning); font-weight: 600; }
@@ -318,3 +315,41 @@ label.ocs-row__label .ocs-x { width: 16px; height: 16px; margin: 0 1px; color: v
   .ocs-log li { grid-template-columns: auto 1fr; padding: 12px 16px; }
   .ocs-log__when { grid-column: 2; }
 }
+
+/* Create page (/orgs/create/): the form with a live copy of the page header beside it */
+.ocs-new { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 32px; margin-top: 28px; align-items: start; }
+.ocs-new .ocs-row__ctl .ocs-err { margin-top: 6px; }
+.ocs-prev { position: sticky; top: 88px; display: grid; gap: 14px; }
+.ocs-prev__t { font-size: 14px; font-weight: 600; color: var(--olc-muted); }
+.ocs-prev__card.orx { min-height: 0; padding: 0; border-radius: var(--olc-radius-lg, 20px); overflow: hidden; border: 1px solid var(--olc-rule); }
+.ocs-prev__card .orx-mast { padding: 28px 24px; border: 0; }
+.ocs-prev__card .orx-sash { width: 44px; right: 14%; box-shadow: 18px 0 0 color-mix(in oklab, var(--org) 30%, transparent); }
+.ocs-prev__card .orx-crest { width: 84px; height: 84px; border-radius: 22px; }
+.ocs-prev__card .orx-crest span { font-size: 26px; }
+.ocs-prev__kind { margin-top: 18px; font-size: 14px; font-weight: 600; color: var(--olc-ink-2); }
+.ocs-prev__name { margin-top: 2px; font-size: 26px; line-height: 1.12; font-weight: 800; letter-spacing: -.03em; overflow-wrap: anywhere; }
+.ocs-prev__place { margin-top: 8px; font-size: 14px; color: var(--olc-ink-2); }
+.ocs-prev__list { display: grid; gap: 12px; padding: 4px 4px 0; font-size: 15px; line-height: 1.45; color: var(--olc-ink-2); }
+.ocs-prev__list li { display: flex; gap: 12px; }
+.ocs-prev__list i { width: 18px; text-align: center; line-height: 1.45; color: var(--olc-accent-text); }
+.ocs-owned { display: flex; align-items: center; flex-wrap: wrap; gap: 18px; margin-top: 28px; padding: 24px; border-radius: var(--olc-radius-lg, 20px); background: var(--olc-raised); border: 1px solid var(--olc-rule); }
+.ocs-owned > div:nth-child(2) { flex: 1; min-width: 240px; }
+.ocs-owned h2 { font-size: 20px; font-weight: 700; }
+.ocs-owned p { margin-top: 4px; color: var(--olc-ink-2); font-size: 15px; max-width: 60ch; }
+.ocs-owned__acts { display: flex; flex-wrap: wrap; gap: 10px; }
+@media (max-width: 960px) {
+  .ocs-new { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .ocs-prev { position: static; }
+}
+
+/* A saved section reads as plain text until Edit is pressed, so nothing changes by accident */
+.ocs-pane__head--edit { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.ocs-form.is-locked .ocs-foot, .ocs-form.is-locked .ocs-count, .ocs-form.is-locked .ocs-slug, .ocs-form.is-locked .ocs-select::after { display: none; }
+.ocs .ocs-form.is-locked .ocs-input[class] { background: transparent; border-color: transparent; box-shadow: none; padding-left: 0; padding-right: 0; opacity: 1; -webkit-text-fill-color: var(--olc-ink); color: var(--olc-ink); cursor: default; resize: none; }
+.ocs-form.is-locked .ocs-input:placeholder-shown { -webkit-text-fill-color: var(--olc-muted); }
+.ocs-form.is-locked .ocs-prefix span { border: 0; background: none; padding: 0 2px 0 0; }
+.ocs-form.is-locked .ocs-upload { border-color: transparent; padding-left: 0; pointer-events: none; }
+.ocs-form.is-locked .ocs-upload__txt, .ocs-form.is-locked .ocs-color input[type="color"] { display: none; }
+.ocs-form.is-locked .ocs-switch { pointer-events: none; }
+.ocs-form.is-locked .ocs-row__ctl--pair { display: flex; align-items: center; gap: 12px; }
+.ocs-form.is-locked .ocs-row__ctl--pair .ocs-input { width: auto; min-width: 0; field-sizing: content; }

@@ -90,9 +90,6 @@ from apps.tournaments.views.live import (
     match_center_state,
     TournamentResultsView,
 )
-from apps.tournaments.views.leaderboard import (
-    TournamentLeaderboardView,
-)
 from apps.tournaments.views import checkin
 from apps.tournaments.views.match_room import (
     MatchRoomView,
@@ -108,9 +105,6 @@ from apps.tournaments.views.group_stage import (
     GroupConfigurationView,
     GroupDrawView,
     GroupStandingsView,
-)
-from apps.tournaments.views.spectator import (
-    PublicSpectatorView,
 )
 from apps.tournaments.views.hub import (
     TournamentHubView as HubMainView,
@@ -322,9 +316,7 @@ urlpatterns = [
     path('<slug:slug>/matches/<int:match_id>/submit-result/', lobby_guard(SubmitResultView.as_view()), name='submit_result'),
     path('<slug:slug>/matches/<int:match_id>/report-dispute/', lobby_guard(report_dispute), name='report_dispute'),
     
-    # Sprint 4: Leaderboard & Standings
-    # FE-T-010: Tournament Leaderboard Page
-    path('<slug:slug>/leaderboard/', TournamentLeaderboardView.as_view(), name='leaderboard'),
+    path('<slug:slug>/leaderboard/', GroupStandingsView.as_view(), name='leaderboard'),
     
     # Sprint 5: Check-In & Tournament Lobby (FE-T-007)
     # /lobby/ redirects to The Hub — see checkin.TournamentLobbyView
@@ -343,8 +335,8 @@ urlpatterns = [
     path('<slug:slug>/draw/live/', GroupDrawPublicView.as_view(), name='group_draw_live'),
     path('<slug:slug>/draw/presets/', smart_group_presets, name='smart_group_presets'),
     
-    # Sprint 11: Public Spectator View (FE-T-006)
-    path('<slug:slug>/spectate/', PublicSpectatorView.as_view(), name='spectate'),
+    # The event page is the spectator page.
+    path('<slug:slug>/spectate/', RedirectView.as_view(pattern_name='tournaments:detail'), name='spectate'),
     
     # Sprint 12: The Hub — Unified Participant Mission Control
     path('<slug:slug>/hub/', HubMainView.as_view(), name='tournament_hub'),

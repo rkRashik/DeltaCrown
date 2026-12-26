@@ -120,6 +120,20 @@ class ParticipantIdentityService:
         return {pid: dict(identity) for pid, identity in hit[1].items()}
 
     @classmethod
+    def names(cls, tournament, participant_ids) -> Dict[int, str]:
+        """Names as the bracket and the event page show them, by the ID stored on the match."""
+        return {pid: who['name'] for pid, who in cls.for_match_participants(tournament, participant_ids).items() if who.get('name')}
+
+    @staticmethod
+    def sides(match, names) -> tuple:
+        """What to call the two sides of a match. A battle royale lobby has a name and no sides: ("Lobby 2", "")."""
+        info = match.lobby_info if isinstance(match.lobby_info, dict) else {}
+        if info.get('br_session'):
+            return f"Lobby {info.get('session_number')}", ''
+        return (names.get(match.participant1_id) or match.participant1_name or 'To be decided',
+                names.get(match.participant2_id) or match.participant2_name or 'To be decided')
+
+    @classmethod
     def _resolve_match_participants(cls, tournament, ids) -> Dict[int, Dict[str, Any]]:
         is_team = str(getattr(tournament, 'participation_type', '') or '').lower() == 'team'
         out: Dict[int, Dict[str, Any]] = {}

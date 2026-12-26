@@ -161,3 +161,6 @@ print(f"{'=' * 70}\n")
 
 # OL-ISO-01: never deliver real email or write to a hosted object store from a test run.
 EMAIL_BACKEND = 'django.core.mail.backends.locmem.EmailBackend'
+
+# Staff two-step sign-in is tested on its own; other tests sign staff in directly.
+CONTROL_REQUIRE_2FA = False

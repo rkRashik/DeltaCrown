@@ -8,8 +8,6 @@ POST  rosters/captain/             — Set team captain
 POST  rosters/remove-player/       — Remove player from roster
 POST  rosters/add-player/          — Add player to roster
 POST  rosters/config/              — Update roster config
-POST  rosters/lineup/              — Submit match-day lineup
-GET   rosters/eligibility/<team>/  — Check team eligibility
 """
 
 from django.core.cache import cache
@@ -105,35 +103,4 @@ class RostersConfigView(TOCBaseView):
     def post(self, request, slug):
         result = TOCRostersService.update_roster_config(self.tournament, request.data)
         bump_toc_scopes(self.tournament.id, 'rosters', 'participants', 'participants_adv', 'overview', 'analytics')
-        return Response(result)
-
-
-class RostersLineupView(TOCBaseView):
-    """Submit a match-day lineup."""
-
-    def post(self, request, slug):
-        team_id = request.data.get("team_id")
-        if not team_id:
-            return Response({"error": "team_id is required"}, status=status.HTTP_400_BAD_REQUEST)
-        result = TOCRostersService.submit_lineup(
-            self.tournament, team_id=int(team_id), data=request.data,
-        )
-        bump_toc_scopes(self.tournament.id, 'rosters', 'participants', 'participants_adv', 'matches', 'overview', 'analytics')
-        return Response(result)
-
-
-class RostersEligibilityView(TOCBaseView):
-    """Check team eligibility."""
-
-    def get(self, request, slug, team_id):
-        bucket = int(timezone.now().timestamp() // 10)
-        cache_key = toc_cache_key('rosters', self.tournament.id, 'eligibility', team_id, bucket)
-        cached = cache.get(cache_key)
-        if cached is not None:
-            return Response(cached)
-
-        result = TOCRostersService.check_eligibility(
-            self.tournament, team_id=int(team_id),
-        )
-        cache.set(cache_key, result, timeout=15)
         return Response(result)

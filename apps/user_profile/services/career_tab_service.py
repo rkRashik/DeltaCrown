@@ -330,6 +330,7 @@ class CareerTabService:
                 team = Match.objects.filter(
                     Q(participant1_id__in=team_ids) | Q(participant2_id__in=team_ids),
                     tournament__game__slug=game_slug,
+                    tournament__participation_type='team',
                     state__in=done_states,
                 ).distinct().count()
 
@@ -679,7 +680,7 @@ class CareerTabService:
                     return None
                 try:
                     game = Game.objects.filter(slug=value).first()
-                    logger.debug(f"[Career] resolve_game_obj: slug '{value}' â†’ {game.slug if game else 'NOT_FOUND'}")
+                    logger.debug(f"[Career] resolve_game_obj: slug '{value}' → {game.slug if game else 'NOT_FOUND'}")
                     return game
                 except Exception as e:
                     logger.warning(f"[Career] resolve_game_obj failed for slug '{value}': {e}")
@@ -689,7 +690,7 @@ class CareerTabService:
             if isinstance(value, int):
                 try:
                     game = Game.objects.filter(pk=value).first()
-                    logger.debug(f"[Career] resolve_game_obj: pk {value} â†’ {game.slug if game else 'NOT_FOUND'}")
+                    logger.debug(f"[Career] resolve_game_obj: pk {value} → {game.slug if game else 'NOT_FOUND'}")
                     return game
                 except Exception as e:
                     logger.warning(f"[Career] resolve_game_obj failed for pk {value}: {e}")
@@ -722,7 +723,7 @@ class CareerTabService:
                 if primary_game:
                     primary_source = 'team'
                     primary_game_slug = primary_game.slug
-                    logger.info(f"[Career] PRIMARY_RESOLUTION: by primary_team ({primary_team.name} â†’ {primary_game_slug})")
+                    logger.info(f"[Career] PRIMARY_RESOLUTION: by primary_team ({primary_team.name} → {primary_game_slug})")
         except Exception as e:
             logger.warning(f"[Career] primary_team resolution failed: {e}")
         
@@ -1056,7 +1057,7 @@ class CareerTabService:
                     # Format: "Jan 2025 â€“ Mar 2025"
                     start = membership.joined_at.strftime('%b %Y')
                     end = membership.left_at.strftime('%b %Y')
-                    duration_label = f"{start} â€“ {end}"
+                    duration_label = f"{start} – {end}"
                 elif membership.joined_at:
                     duration_label = f"Since {membership.joined_at.strftime('%b %Y')}"
                 else:
@@ -1497,7 +1498,7 @@ class CareerTabService:
         if not parts:
             return "NOT SET"
         
-        return " â€¢ ".join(parts)
+        return " • ".join(parts)
     
     @staticmethod
     def get_role_card(passport, game) -> Dict[str, Any]:

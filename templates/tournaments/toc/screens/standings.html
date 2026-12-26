@@ -1,0 +1,16 @@
+<div id="view-standings" data-tab-content="standings" class="hidden-view">
+    <header class="tc-head">
+        <div><h1>{{ tab.label }}</h1><p>{{ tab.hint }}</p></div>
+        <div class="tc-head__actions">
+            <button type="button" class="tc-btn" data-click="TOC.standings.exportStandings"><i data-lucide="download" aria-hidden="true"></i>Export</button>
+        </div>
+    </header>
+    <div class="tc-toolbar">
+        <div id="standings-stage" class="tc-seg" role="group" aria-label="Stage" hidden>
+            <button type="button" data-stage="group">Groups</button>
+            <button type="button" data-stage="knockout">Knockout</button>
+        </div>
+        <select id="standings-group" class="tc-input" aria-label="Group" hidden></select>
+    </div>
+    <div id="standings-body"><div class="tc-card"><div class="tc-skel"><i></i><i></i><i></i><i></i></div></div></div>
+</div>

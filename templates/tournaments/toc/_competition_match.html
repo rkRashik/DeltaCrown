@@ -1,49 +1,42 @@
 {% with result=match.lobby_info.result done=match.state %}
-<li class="qj-match{% if done == 'completed' or done == 'forfeit' %} is-done{% endif %}" id="m-{{ match.id }}">
+<li class="tc-fixture" id="m-{{ match.id }}">
   {% if not match.participant1_id or not match.participant2_id %}
-  <div class="qj-match__line is-wait">
-    <span class="qj-match__name">{{ match.participant1_name|default:"Waiting" }}</span><span class="qj-match__vs">vs</span><span class="qj-match__name">{{ match.participant2_name|default:"Waiting" }}</span>
-  </div>
+  <p class="tc-fixture__line"><strong>{{ match.participant1_name|default:"To be decided" }}</strong><span class="tc-vs">vs</span><strong>{{ match.participant2_name|default:"To be decided" }}</strong></p>
   {% else %}
   {% if done == 'completed' or done == 'forfeit' %}
-  <div class="qj-match__line">
-    <span class="qj-match__name{% if match.winner_id == match.participant1_id %} is-win{% endif %}">{% if match.winner_id == match.participant1_id %}{% include "tournaments/quick_join/_icon.html" with name="trophy" %}{% endif %}<span class="qj-match__tag">{{ match.participant1_name }}</span></span>
-    <span class="qj-match__score">{% if result.decided_by == 'walkover' %}W/O{% elif result.decided_by == 'disqualification' %}DQ{% else %}{{ match.participant1_score }}–{{ match.participant2_score }}{% endif %}</span>
-    <span class="qj-match__name qj-match__name--end{% if match.winner_id == match.participant2_id %} is-win{% endif %}"><span class="qj-match__tag">{{ match.participant2_name }}</span>{% if match.winner_id == match.participant2_id %}{% include "tournaments/quick_join/_icon.html" with name="trophy" %}{% endif %}</span>
-  </div>
-  {% if result.decided_by == 'penalties' and result.penalties %}<p class="qj-match__note">Penalties {{ result.penalties.0 }}–{{ result.penalties.1 }}</p>{% endif %}
-  <details class="qj-match__fix"><summary>Correct</summary>
+  <p class="tc-fixture__line"><strong class="{% if match.winner_id == match.participant1_id %}is-won{% endif %}">{{ match.participant1_name }}</strong>
+    <b class="tc-score">{% if result.decided_by == 'walkover' %}Walkover{% elif result.decided_by == 'disqualification' %}Disqualified{% else %}{{ match.participant1_score }}–{{ match.participant2_score }}{% endif %}</b>
+    <strong class="{% if match.winner_id == match.participant2_id %}is-won{% endif %}">{{ match.participant2_name }}</strong></p>
+  {% if result.decided_by == 'penalties' and result.penalties %}<p class="tc-outcome">Penalties {{ result.penalties.0 }}–{{ result.penalties.1 }}</p>{% endif %}
+  <details class="tc-fold is-plain"><summary>Change the result</summary>
   {% endif %}
-  <form method="post" enctype="multipart/form-data" class="qj-result" data-qj-form>
+  <form method="post" enctype="multipart/form-data" class="tc-form" data-result>
     {% csrf_token %}<input type="hidden" name="step" value="result"><input type="hidden" name="match" value="{{ match.id }}"><input type="hidden" name="at" value="m-{{ match.id }}">
-    <div class="qj-result__score">
-      <label class="qj-result__name" for="s1-{{ match.id }}">{{ match.participant1_name }}</label>
-      <input class="qj-input qj-input--score" id="s1-{{ match.id }}" name="s1" type="number" inputmode="numeric" min="0" max="99" value="{% if done == 'completed' %}{{ match.participant1_score }}{% endif %}" aria-label="{{ match.participant1_name }} goals">
-      <span class="qj-match__vs">–</span>
-      <input class="qj-input qj-input--score" id="s2-{{ match.id }}" name="s2" type="number" inputmode="numeric" min="0" max="99" value="{% if done == 'completed' %}{{ match.participant2_score }}{% endif %}" aria-label="{{ match.participant2_name }} goals">
-      <label class="qj-result__name qj-result__name--end" for="s2-{{ match.id }}">{{ match.participant2_name }}</label>
+    <div class="tc-fixture__line">
+      <strong>{{ match.participant1_name }}</strong>
+      <span class="tc-fixture__score"><input class="tc-input" name="s1" type="number" inputmode="numeric" min="0" max="99" value="{% if done == 'completed' %}{{ match.participant1_score }}{% endif %}" aria-label="{{ match.participant1_name }} goals"><span class="tc-vs">–</span><input class="tc-input" name="s2" type="number" inputmode="numeric" min="0" max="99" value="{% if done == 'completed' %}{{ match.participant2_score }}{% endif %}" aria-label="{{ match.participant2_name }} goals"></span>
+      <strong>{{ match.participant2_name }}</strong>
     </div>
-    <div class="qj-result__pens">
-      <span>{% include "tournaments/quick_join/_icon.html" with name="target" %} Penalties if level</span>
-      <input class="qj-input qj-input--score" name="p1" type="number" inputmode="numeric" min="0" max="99" aria-label="{{ match.participant1_name }} penalties">
-      <span class="qj-match__vs">–</span>
-      <input class="qj-input qj-input--score" name="p2" type="number" inputmode="numeric" min="0" max="99" aria-label="{{ match.participant2_name }} penalties">
+    <div class="tc-fixture__line" data-pens>
+      <span class="tc-hint">Penalties</span>
+      <span class="tc-fixture__score"><input class="tc-input" name="p1" type="number" inputmode="numeric" min="0" max="99" aria-label="{{ match.participant1_name }} penalties"><span class="tc-vs">–</span><input class="tc-input" name="p2" type="number" inputmode="numeric" min="0" max="99" aria-label="{{ match.participant2_name }} penalties"></span>
+      <span></span>
     </div>
-    <details class="qj-more qj-result__other">
-      <summary>Walkover or disqualification</summary>
-      <div class="qj-seg qj-seg--small">
-        <label><input type="radio" name="kind" value="score" checked><span>Score</span></label>
-        <label><input type="radio" name="kind" value="walkover"><span>Walkover</span></label>
-        <label><input type="radio" name="kind" value="dq"><span>DQ</span></label>
-      </div>
-      <div class="qj-seg qj-seg--small" aria-label="Win goes to">
-        <label><input type="radio" name="winner" value="1"><span>{{ match.participant1_name }} wins</span></label>
-        <label><input type="radio" name="winner" value="2"><span>{{ match.participant2_name }} wins</span></label>
+    <details class="tc-fold is-plain"><summary>{% if config.evidence == 'optional' %}Screenshot or no game{% else %}No game played?{% endif %}</summary>
+      <div class="tc-form">
+        {% if config.evidence == 'optional' %}<label class="tc-field"><span>Screenshot (optional)</span><input type="file" class="tc-input" name="evidence" accept="image/*"></label>{% endif %}
+        <fieldset class="tc-field"><legend>What happened</legend><div class="tc-pick">
+          <label><input type="radio" name="kind" value="score" checked><span>Played</span></label>
+          <label><input type="radio" name="kind" value="walkover"><span>Walkover</span></label>
+          <label><input type="radio" name="kind" value="dq"><span>Disqualified</span></label></div></fieldset>
+        <fieldset class="tc-field"><legend>Who goes through</legend><div class="tc-pick">
+          <label><input type="radio" name="winner" value="1"><span>{{ match.participant1_name }}</span></label>
+          <label><input type="radio" name="winner" value="2"><span>{{ match.participant2_name }}</span></label></div></fieldset>
       </div>
     </details>
-    <div class="qj-result__go">
-      {% if config.evidence != 'off' %}<label class="qj-shot qj-shot--small">{% include "tournaments/quick_join/_icon.html" with name="image" %}<span>Screenshot{% if config.evidence == 'required' %} *{% endif %}</span><input type="file" name="evidence" accept="image/*"></label>{% endif %}
-      <button class="qj-btn qj-btn--primary qj-btn--small" type="submit" data-busy="Saving…">{% include "tournaments/quick_join/_icon.html" with name="check" %} Save</button>
+    <div class="tc-form-foot">
+      {% if config.evidence == 'required' %}<label class="tc-field"><span>Screenshot (needed)</span><input type="file" class="tc-input" name="evidence" accept="image/*"></label>{% endif %}
+      <button class="tc-btn tc-btn-primary" type="submit">Save result</button>
     </div>
   </form>
   {% if done == 'completed' or done == 'forfeit' %}</details>{% endif %}

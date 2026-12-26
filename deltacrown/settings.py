@@ -432,6 +432,7 @@ INSTALLED_APPS = [
     "apps.challenges",  # Phase B: Challenge Hub (wager matches, bounties)
     "apps.contracts",   # Crown Contracts (self-challenge missions)
     "apps.royale",      # Crown Royale (paid Battle Royale lobbies)
+    "apps.staffconsole",  # Staff console at /staff/ and the real-visitor counter
     "apps.mobile_api",  # Mobile API v1 chassis (Flutter client)
     "channels",
 
@@ -1683,6 +1684,9 @@ ALLOWED_DOCUMENT_TYPES = [
 # -----------------------------------------------------------------------------
 # Master switch: enables all moderation enforcement when True
 # Default: False (no behavior change until explicitly enabled)
+# OwnLobby Control and the Database ask every staff member for an authenticator-app code once per session.
+CONTROL_REQUIRE_2FA = os.getenv("CONTROL_REQUIRE_2FA", "true").lower() != "false"
+
 MODERATION_ENFORCEMENT_ENABLED = os.getenv('MODERATION_ENFORCEMENT_ENABLED', 'False').lower() == 'true'
 
 # WebSocket enforcement: blocks CONNECT for banned/suspended users
@@ -1828,9 +1832,9 @@ from django.templatetags.static import static as static_url
 
 if _HAS_UNFOLD:
     UNFOLD = {
-    "SITE_TITLE": BRAND["name"] + " Admin",
+    "SITE_TITLE": BRAND["name"] + " Database",
     "SITE_HEADER": BRAND["name"],
-    "SITE_SUBHEADER": "Tournament Platform Console",
+    "SITE_SUBHEADER": "Staff console",
     "SITE_URL": "/",
     "SITE_SYMBOL": "trophy",  # Material Symbols icon
     "SITE_LOGO": {
@@ -1856,17 +1860,17 @@ if _HAS_UNFOLD:
     # ---------------------------------------------------------------------------
     "COLORS": {
         "base": {
-            "50": "oklch(98.5% .002 247.839)",
-            "100": "oklch(96.7% .003 264.542)",
-            "200": "oklch(92.8% .006 264.531)",
-            "300": "oklch(87.2% .01 258.338)",
-            "400": "oklch(70.7% .022 261.325)",
-            "500": "oklch(55.1% .027 264.364)",
-            "600": "oklch(44.6% .03 256.802)",
-            "700": "oklch(37.3% .034 259.733)",
-            "800": "oklch(27.8% .033 256.848)",
-            "900": "oklch(21% .034 264.665)",
-            "950": "oklch(13% .028 261.692)",
+            "50": "oklch(98.5% 0 0)",
+            "100": "oklch(97% 0 0)",
+            "200": "oklch(92.2% 0 0)",
+            "300": "oklch(87% 0 0)",
+            "400": "oklch(70.8% 0 0)",
+            "500": "oklch(55.6% 0 0)",
+            "600": "oklch(43.9% 0 0)",
+            "700": "oklch(37.1% 0 0)",
+            "800": "oklch(26.9% 0 0)",
+            "900": "oklch(20.5% 0 0)",
+            "950": "oklch(14.5% 0 0)",
         },
         "primary": {
             "50": BRAND["colors"]["offwhite"],
@@ -1898,25 +1902,82 @@ if _HAS_UNFOLD:
         "show_search": False,  # Disabled: unfold 0.80 sidebar search overlay intermittently sticks visible
         "show_all_applications": False,
         "navigation": [
+            # Daily work: the screens staff open every day. Everything else sits in the folded groups below.
             {
-                "title": "Navigation",
+                "title": "Daily work",
                 "items": [
                     {
-                        "title": "Dashboard",
+                        "title": "Back to Control",
                         "icon": "dashboard",
-                        "link": reverse_lazy("admin:index"),
+                        "link": reverse_lazy("control:overview"),
                     },
                     {
-                        "title": "Competitive Operations",
-                        "icon": "sports_mma",
-                        "link": reverse_lazy("competitive_operations_admin"),
+                        "title": "Database home",
+                        "icon": "database",
+                        "link": "/admin/?db=1",
+                    },
+                    {
+                        "title": "Tournaments",
+                        "icon": "emoji_events",
+                        "link": reverse_lazy("admin:tournaments_tournament_changelist"),
+                    },
+                    {
+                        "title": "Registrations",
+                        "icon": "how_to_reg",
+                        "link": reverse_lazy("admin:tournaments_registration_changelist"),
+                    },
+                    {
+                        "title": "Matches",
+                        "icon": "sports_esports",
+                        "link": reverse_lazy("admin:tournaments_match_changelist"),
+                    },
+                    {
+                        "title": "Disputes",
+                        "icon": "gavel",
+                        "link": reverse_lazy("admin:tournaments_disputerecord_changelist"),
+                    },
+                    {
+                        "title": "Payment checks",
+                        "icon": "payments",
+                        "link": reverse_lazy("admin:tournaments_paymentverification_changelist"),
+                    },
+                    {
+                        "title": "Withdrawals",
+                        "icon": "account_balance_wallet",
+                        "link": reverse_lazy("admin:economy_withdrawalrequest_changelist"),
+                    },
+                    {
+                        "title": "Users",
+                        "icon": "person",
+                        "link": reverse_lazy("admin:accounts_user_changelist"),
+                    },
+                    {
+                        "title": "Teams",
+                        "icon": "groups",
+                        "link": reverse_lazy("admin:organizations_team_changelist"),
+                    },
+                    {
+                        "title": "Organizations",
+                        "icon": "apartment",
+                        "link": reverse_lazy("admin:organizations_organization_changelist"),
+                    },
+                    {
+                        "title": "Reports",
+                        "icon": "flag",
+                        "link": reverse_lazy("admin:moderation_abusereport_changelist"),
+                    },
+                    {
+                        "title": "Sanctions",
+                        "icon": "block",
+                        "link": reverse_lazy("admin:moderation_moderationsanction_changelist"),
                     },
                 ],
             },
             # ── Esports Management ──
             {
-                "title": "Esports Management",
+                "title": "Esports management",
                 "separator": True,
+                "collapsible": True,
                 "items": [
                     {
                         "title": "Games",
@@ -1932,11 +1993,6 @@ if _HAS_UNFOLD:
                         "title": "Registrations",
                         "icon": "how_to_reg",
                         "link": reverse_lazy("admin:tournaments_registration_changelist"),
-                    },
-                    {
-                        "title": "Add Player",
-                        "icon": "person_add",
-                        "link": reverse_lazy("admin_add_player"),
                     },
                     {
                         "title": "Matches",
@@ -1964,7 +2020,7 @@ if _HAS_UNFOLD:
                         "link": reverse_lazy("admin:challenges_challenge_changelist"),
                     },
                     {
-                        "title": "Group Stages",
+                        "title": "Group stages",
                         "icon": "grid_view",
                         "link": reverse_lazy("admin:tournaments_groupstage_changelist"),
                     },
@@ -1977,8 +2033,9 @@ if _HAS_UNFOLD:
             },
             # ── Rankings & Seasons ──
             {
-                "title": "Rankings & Seasons",
+                "title": "Rankings & seasons",
                 "separator": True,
+                "collapsible": True,
                 "items": [
                     {
                         "title": "Seasons",
@@ -1986,17 +2043,17 @@ if _HAS_UNFOLD:
                         "link": reverse_lazy("admin:leaderboards_season_changelist"),
                     },
                     {
-                        "title": "Leaderboard Entries",
+                        "title": "Leaderboard entries",
                         "icon": "leaderboard",
                         "link": reverse_lazy("admin:leaderboards_leaderboardentry_changelist"),
                     },
                     {
-                        "title": "Ranking Snapshots",
+                        "title": "Ranking snapshots",
                         "icon": "history",
                         "link": reverse_lazy("admin:leaderboards_leaderboardsnapshot_changelist"),
                     },
                     {
-                        "title": "Game Rankings",
+                        "title": "Game rankings",
                         "icon": "emoji_events",
                         "link": reverse_lazy("admin:competition_gamerankingconfig_changelist"),
                     },
@@ -2004,12 +2061,12 @@ if _HAS_UNFOLD:
             },
             # ── Tournament Configuration ──
             {
-                "title": "Tournament Config",
+                "title": "Tournament config",
                 "separator": True,
                 "collapsible": True,
                 "items": [
                     {
-                        "title": "Hosting & Pricing",
+                        "title": "Hosting & pricing",
                         "icon": "sell",
                         "link": reverse_lazy("admin:tournaments_tournamenthostingconfig_changelist"),
                     },
@@ -2020,37 +2077,37 @@ if _HAS_UNFOLD:
                         "link": reverse_lazy("admin:tournaments_tournamenttemplate_changelist"),
                     },
                     {
-                        "title": "Form Configs",
+                        "title": "Form configs",
                         "icon": "dynamic_form",
                         "link": reverse_lazy("admin:tournaments_tournamentformconfiguration_changelist"),
                     },
                     {
-                        "title": "Reg Form Templates",
+                        "title": "Registration form templates",
                         "icon": "description",
                         "link": reverse_lazy("admin:tournaments_registrationformtemplate_changelist"),
                     },
                     {
-                        "title": "Reg Forms",
+                        "title": "Registration forms",
                         "icon": "edit_note",
                         "link": reverse_lazy("admin:tournaments_tournamentregistrationform_changelist"),
                     },
                     {
-                        "title": "Form Responses",
+                        "title": "Form responses",
                         "icon": "checklist",
                         "link": reverse_lazy("admin:tournaments_formresponse_changelist"),
                     },
                     {
-                        "title": "Custom Fields",
+                        "title": "Custom fields",
                         "icon": "tune",
                         "link": reverse_lazy("admin:tournaments_customfield_changelist"),
                     },
                     {
-                        "title": "Payment Methods",
+                        "title": "Payment methods",
                         "icon": "payments",
                         "link": reverse_lazy("admin:tournaments_tournamentpaymentmethod_changelist"),
                     },
                     {
-                        "title": "Payment Verifications",
+                        "title": "Payment verifications",
                         "icon": "verified",
                         "link": reverse_lazy("admin:tournaments_paymentverification_changelist"),
                     },
@@ -2075,12 +2132,12 @@ if _HAS_UNFOLD:
                         "link": reverse_lazy("admin:tournaments_tournamentversion_changelist"),
                     },
                     {
-                        "title": "Staff Assignments",
+                        "title": "Staff assignments",
                         "icon": "assignment_ind",
                         "link": reverse_lazy("admin:tournaments_tournamentstaffassignment_changelist"),
                     },
                     {
-                        "title": "Staff Roles",
+                        "title": "Staff roles",
                         "icon": "admin_panel_settings",
                         "link": reverse_lazy("admin:tournaments_tournamentstaffrole_changelist"),
                     },
@@ -2090,17 +2147,17 @@ if _HAS_UNFOLD:
                         "link": reverse_lazy("admin:tournaments_formwebhook_changelist"),
                     },
                     {
-                        "title": "Webhook Deliveries",
+                        "title": "Webhook deliveries",
                         "icon": "send",
                         "link": reverse_lazy("admin:tournaments_webhookdelivery_changelist"),
                     },
                     {
-                        "title": "Game Configs",
+                        "title": "Game configs",
                         "icon": "settings_applications",
                         "link": reverse_lazy("admin:games_gametournamentconfig_changelist"),
                     },
                     {
-                        "title": "Game Roster Configs",
+                        "title": "Game roster configs",
                         "icon": "groups",
                         "link": reverse_lazy("admin:games_gamerosterconfig_changelist"),
                     },
@@ -2108,8 +2165,9 @@ if _HAS_UNFOLD:
             },
             # ── User & Org Management ──
             {
-                "title": "Users & Organizations",
+                "title": "Users & organizations",
                 "separator": True,
+                "collapsible": True,
                 "items": [
                     {
                         "title": "Users",
@@ -2117,12 +2175,12 @@ if _HAS_UNFOLD:
                         "link": reverse_lazy("admin:accounts_user_changelist"),
                     },
                     {
-                        "title": "User Profiles",
+                        "title": "User profiles",
                         "icon": "badge",
                         "link": reverse_lazy("admin:user_profile_userprofile_changelist"),
                     },
                     {
-                        "title": "Game Profiles",
+                        "title": "Game profiles",
                         "icon": "stadia_controller",
                         "link": reverse_lazy("admin:user_profile_gameprofile_changelist"),
                     },
@@ -2132,7 +2190,7 @@ if _HAS_UNFOLD:
                         "link": reverse_lazy("admin:organizations_organization_changelist"),
                     },
                     {
-                        "title": "Org Memberships",
+                        "title": "Org memberships",
                         "icon": "group",
                         "link": reverse_lazy("admin:organizations_organizationmembership_changelist"),
                     },
@@ -2142,22 +2200,22 @@ if _HAS_UNFOLD:
                         "link": reverse_lazy("admin:organizations_team_changelist"),
                     },
                     {
-                        "title": "Team Memberships",
+                        "title": "Team memberships",
                         "icon": "person_add",
                         "link": reverse_lazy("admin:organizations_teammembership_changelist"),
                     },
                     {
-                        "title": "Team Rankings",
+                        "title": "Team rankings",
                         "icon": "military_tech",
                         "link": reverse_lazy("admin:organizations_teamranking_changelist"),
                     },
                     {
-                        "title": "Org Rankings",
+                        "title": "Org rankings",
                         "icon": "workspace_premium",
                         "link": reverse_lazy("admin:organizations_organizationranking_changelist"),
                     },
                     {
-                        "title": "Pending Signups",
+                        "title": "Pending signups",
                         "icon": "person_search",
                         "link": reverse_lazy("admin:accounts_pendingsignup_changelist"),
                     },
@@ -2165,33 +2223,33 @@ if _HAS_UNFOLD:
             },
             # ── Finance & Rewards ── (Fortress-managed; ALL ledger access via Fortress SPA only)
             {
-                "title": "Finance & Rewards",
+                "title": "Finance & rewards",
                 "separator": True,
                 "collapsible": True,
                 "items": [
                     {
-                        "title": "\U0001f6e1️ Financial Fortress",
+                        "title": "Economy overview",
                         "icon": "shield",
                         "link": reverse_lazy("economy:fortress_dashboard"),
                         "permission": lambda request: request.user.is_superuser,
                     },
                     {
-                        "title": "Daily Reward Config",
+                        "title": "Daily reward config",
                         "icon": "calendar_month",
                         "link": reverse_lazy("admin:economy_dailyrewardconfig_changelist"),
                     },
                     {
-                        "title": "Streak Milestones",
+                        "title": "Streak milestones",
                         "icon": "military_tech",
                         "link": reverse_lazy("admin:economy_dailyrewardmilestone_changelist"),
                     },
                     {
-                        "title": "Login Streaks",
+                        "title": "Login streaks",
                         "icon": "local_fire_department",
                         "link": reverse_lazy("admin:economy_dailyloginstreak_changelist"),
                     },
                     {
-                        "title": "Claim Log",
+                        "title": "Claim log",
                         "icon": "receipt_long",
                         "link": reverse_lazy("admin:economy_dailyrewardclaim_changelist"),
                     },
@@ -2199,12 +2257,12 @@ if _HAS_UNFOLD:
             },
             # ── Shop & E-Commerce ──            # ── Shop & E-Commerce ──
             {
-                "title": "Shop & E-Commerce",
+                "title": "Shop",
                 "separator": True,
                 "collapsible": True,
                 "items": [
                     {
-                        "title": "Shop Items",
+                        "title": "Shop items",
                         "icon": "storefront",
                         "link": reverse_lazy("admin:shop_shopitem_changelist"),
                     },
@@ -2244,7 +2302,7 @@ if _HAS_UNFOLD:
                         "link": reverse_lazy("admin:ecommerce_wishlist_changelist"),
                     },
                     {
-                        "title": "Loyalty Program",
+                        "title": "Loyalty program",
                         "icon": "loyalty",
                         "link": reverse_lazy("admin:ecommerce_loyaltyprogram_changelist"),
                     },
@@ -2252,22 +2310,22 @@ if _HAS_UNFOLD:
             },
             # ── Competition & Rankings ──
             {
-                "title": "Competition & Rankings",
+                "title": "Competition & rankings",
                 "separator": True,
                 "collapsible": True,
                 "items": [
                     {
-                        "title": "Ranking Configs",
+                        "title": "Ranking configs",
                         "icon": "tune",
                         "link": reverse_lazy("admin:competition_gamerankingconfig_changelist"),
                     },
                     {
-                        "title": "Match Reports",
+                        "title": "Match reports",
                         "icon": "summarize",
                         "link": reverse_lazy("admin:competition_matchreport_changelist"),
                     },
                     {
-                        "title": "Match Verifications",
+                        "title": "Match verifications",
                         "icon": "fact_check",
                         "link": reverse_lazy("admin:competition_matchverification_changelist"),
                     },
@@ -2277,22 +2335,22 @@ if _HAS_UNFOLD:
                         "link": reverse_lazy("admin:competition_bounty_changelist"),
                     },
                     {
-                        "title": "Bounty Claims",
+                        "title": "Bounty claims",
                         "icon": "redeem",
                         "link": reverse_lazy("admin:competition_bountyclaim_changelist"),
                     },
                     {
-                        "title": "Comp. Challenges",
+                        "title": "Competitive challenges",
                         "icon": "bolt",
                         "link": reverse_lazy("admin:competition_challenge_changelist"),
                     },
                     {
-                        "title": "Ranking Adj. Logs",
+                        "title": "Ranking adjustments",
                         "icon": "trending_up",
                         "link": reverse_lazy("admin:organizations_teamrankingadjustmentlog_changelist"),
                     },
                     {
-                        "title": "Team Activity Logs",
+                        "title": "Team activity logs",
                         "icon": "history",
                         "link": reverse_lazy("admin:organizations_teamactivitylog_changelist"),
                     },
@@ -2300,11 +2358,12 @@ if _HAS_UNFOLD:
             },
             # ── Platform Content & Support ──
             {
-                "title": "Content & Support",
+                "title": "Content & support",
                 "separator": True,
+                "collapsible": True,
                 "items": [
                     {
-                        "title": "Home Page",
+                        "title": "Home page",
                         "icon": "home",
                         "link": reverse_lazy("admin:siteui_homepagecontent_changelist"),
                     },
@@ -2319,7 +2378,7 @@ if _HAS_UNFOLD:
                         "link": reverse_lazy("admin:support_faq_changelist"),
                     },
                     {
-                        "title": "Contact Messages",
+                        "title": "Contact messages",
                         "icon": "mail",
                         "link": reverse_lazy("admin:support_contactmessage_changelist"),
                     },
@@ -2332,26 +2391,27 @@ if _HAS_UNFOLD:
             },
             # ── Arena Management ──
             {
-                "title": "Arena Management",
+                "title": "Arena management",
                 "separator": True,
+                "collapsible": True,
                 "items": [
                     {
-                        "title": "Arena Highlights",
+                        "title": "Arena highlights",
                         "icon": "movie",
                         "link": reverse_lazy("admin:siteui_arenahighlight_changelist"),
                     },
                     {
-                        "title": "Arena Streams",
+                        "title": "Arena streams",
                         "icon": "live_tv",
                         "link": reverse_lazy("admin:siteui_arenastream_changelist"),
                     },
                     {
-                        "title": "Arena Widgets (Polls)",
+                        "title": "Arena polls",
                         "icon": "poll",
                         "link": reverse_lazy("admin:siteui_arenaglobalwidget_changelist"),
                     },
                     {
-                        "title": "Arena Votes",
+                        "title": "Arena votes",
                         "icon": "how_to_vote",
                         "link": reverse_lazy("admin:siteui_arenaglobalwidgetvote_changelist"),
                     },
@@ -2359,8 +2419,9 @@ if _HAS_UNFOLD:
             },
             # ── Moderation & Security ──
             {
-                "title": "Moderation & Security",
+                "title": "Moderation & security",
                 "separator": True,
+                "collapsible": True,
                 "items": [
                     {
                         "title": "Sanctions",
@@ -2368,22 +2429,22 @@ if _HAS_UNFOLD:
                         "link": reverse_lazy("admin:moderation_moderationsanction_changelist"),
                     },
                     {
-                        "title": "Abuse Reports",
+                        "title": "Abuse reports",
                         "icon": "report",
                         "link": reverse_lazy("admin:moderation_abusereport_changelist"),
                     },
                     {
-                        "title": "Audit Trail",
+                        "title": "Audit trail",
                         "icon": "security",
                         "link": reverse_lazy("admin:moderation_moderationaudit_changelist"),
                     },
                     {
-                        "title": "User Audit Events",
+                        "title": "User audit events",
                         "icon": "manage_search",
                         "link": reverse_lazy("admin:user_profile_userauditevent_changelist"),
                     },
                     {
-                        "title": "Account Deletions",
+                        "title": "Account deletions",
                         "icon": "person_remove",
                         "link": reverse_lazy("admin:accounts_accountdeletionrequest_changelist"),
                     },
@@ -2391,7 +2452,7 @@ if _HAS_UNFOLD:
             },
             # ── User Profile Features ──
             {
-                "title": "Profile Features",
+                "title": "Profile features",
                 "separator": True,
                 "collapsible": True,
                 "items": [
@@ -2401,42 +2462,42 @@ if _HAS_UNFOLD:
                         "link": reverse_lazy("admin:user_profile_badge_changelist"),
                     },
                     {
-                        "title": "User Badges",
+                        "title": "User badges",
                         "icon": "workspace_premium",
                         "link": reverse_lazy("admin:user_profile_userbadge_changelist"),
                     },
                     {
-                        "title": "Skill Endorsements",
+                        "title": "Skill endorsements",
                         "icon": "thumb_up",
                         "link": reverse_lazy("admin:user_profile_skillendorsement_changelist"),
                     },
                     {
-                        "title": "Highlight Clips",
+                        "title": "Highlight clips",
                         "icon": "movie",
                         "link": reverse_lazy("admin:user_profile_highlightclip_changelist"),
                     },
                     {
-                        "title": "Stream Configs",
+                        "title": "Stream configs",
                         "icon": "live_tv",
                         "link": reverse_lazy("admin:user_profile_streamconfig_changelist"),
                     },
                     {
-                        "title": "Hardware Gear",
+                        "title": "Hardware gear",
                         "icon": "mouse",
                         "link": reverse_lazy("admin:user_profile_hardwaregear_changelist"),
                     },
                     {
-                        "title": "Privacy Settings",
+                        "title": "Privacy settings",
                         "icon": "lock",
                         "link": reverse_lazy("admin:user_profile_privacysettings_changelist"),
                     },
                     {
-                        "title": "Game Roles",
+                        "title": "Game roles",
                         "icon": "assignment_ind",
                         "link": reverse_lazy("admin:games_gamerole_changelist"),
                     },
                     {
-                        "title": "Game ID Configs",
+                        "title": "Game ID configs",
                         "icon": "fingerprint",
                         "link": reverse_lazy("admin:games_gameplayeridentityconfig_changelist"),
                     },
@@ -2445,8 +2506,9 @@ if _HAS_UNFOLD:
 
             # ── System Operations ──────────────────────────────────────────────
             {
-                "title": "System Operations",
+                "title": "System operations",
                 "separator": True,
+                "collapsible": True,
                 "items": [
                     {
                         "title": "Maintenance",
@@ -2455,13 +2517,13 @@ if _HAS_UNFOLD:
                         "permission": lambda request: request.user.is_superuser or request.user.has_perm("games.can_run_maintenance_tasks"),
                     },
                     {
-                        "title": "Media Cleanup",
+                        "title": "Media cleanup",
                         "icon": "cleaning_services",
                         "link": reverse_lazy("admin:games_mediacleanupcandidate_changelist"),
                         "permission": lambda request: request.user.is_superuser or request.user.has_perm("games.can_run_maintenance_tasks"),
                     },
                     {
-                        "title": "Maintenance Logs",
+                        "title": "Maintenance logs",
                         "icon": "history",
                         "link": reverse_lazy("admin:games_maintenancerunlog_changelist"),
                         "permission": lambda request: request.user.is_superuser or request.user.has_perm("games.can_run_maintenance_tasks"),
@@ -2474,5 +2536,5 @@ if _HAS_UNFOLD:
     # ---------------------------------------------------------------------------
     # Dashboard callback (Phase 1.5.2)
     # ---------------------------------------------------------------------------
-    "DASHBOARD_CALLBACK": "deltacrown.admin_callbacks.dashboard_callback",
+    "STYLES": [lambda request: static_url("ownlobby/admin.css")],
 }

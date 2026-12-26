@@ -43,7 +43,7 @@ def _build_match_stub(*, slug, category, game_type, policy=None):
     "slug,category,game_type,expected_mode",
     [
         ("r6siege", "FPS", "TEAM_VS_TEAM", "veto"),
-        ("dota2", "MOBA", "TEAM_VS_TEAM", "draft"),
+        ("dota2", "MOBA", "TEAM_VS_TEAM", "direct"),
         ("pubgm", "BR", "BATTLE_ROYALE", "direct"),
     ],
 )
@@ -355,7 +355,7 @@ def test_direct_ready_progressed_room_never_re_emits_ready_confirmation_blocker(
     )
 
     assert changed is True
-    assert message == "Host broadcasted lobby credentials."
+    assert message == "The room details are shared."
     assert workflow["phase"] == "lobby_setup"
     assert lobby_info["lobby_code"] == "ROOM-910"
 
@@ -548,14 +548,14 @@ def test_build_room_payload_uses_dynamic_match_configuration_schema(monkeypatch)
     rules = payload["game"]["match_rules"]
     rule_map = {row["title"]: row["value"] for row in rules}
 
-    assert rule_map["Match Type"] == "Exhibition"
-    assert rule_map["Match Time"] == "10 min"
+    assert rule_map["Match type"] == "Exhibition"
+    assert rule_map["Match time"] == "10 min"
     assert rule_map["Injuries"] == "Disabled"
-    assert rule_map["Extra Time"] == "Enabled"
+    assert rule_map["Extra time"] == "Enabled"
     assert rule_map["Penalties"] == "Enabled"
     assert rule_map["Substitutions"] == "5"
-    assert rule_map["Condition (Home)"] == "Excellent"
-    assert rule_map["Condition (Away)"] == "Normal"
+    assert rule_map["Player condition, home"] == "Excellent"
+    assert rule_map["Player condition, away"] == "Normal"
     assert "Pipeline" not in rule_map
 
 
@@ -730,7 +730,7 @@ def test_direct_ready_marks_side_ready_without_separate_match_checkin_gate():
     )
 
     assert changed is True
-    assert message == "Ready status updated."
+    assert message.endswith("is ready.")
     assert workflow["direct_ready"]["1"] is True
     assert match.participant1_checked_in is True
     assert workflow["phase"] == "phase1"
@@ -795,7 +795,7 @@ def test_start_live_after_both_direct_ready_no_longer_raises_waiting_for_checkin
     )
 
     assert changed is True
-    assert message == "Match marked live."
+    assert message == "The match is live."
     assert match.state == Match.LIVE
     assert match.started_at is not None
 

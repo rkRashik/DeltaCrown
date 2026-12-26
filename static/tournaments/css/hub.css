@@ -36,8 +36,7 @@ body.hub-mobile-nav-open, body.hub-outcome-open { overflow: hidden !important; }
 .hub-shell [data-tone="danger"], .hub-shell .is-live { --tc: var(--olc-danger); --g: #ff5a4e; --gi: #1a0603; }
 .hub-shell [data-tone="success"], .hub-shell .is-ok { --tc: var(--olc-success); --g: #3dcb80; --gi: #052012; }
 .hub-shell [data-tone="warning"] { --tc: var(--olc-warning); --g: #f59a3c; --gi: #241203; }
-.hub-shell [data-tone="info"] { --tc: var(--olc-info); --g: #4c9dff; --gi: #03152c; }
-.hub-shell [data-tone="gold"] { --tc: var(--olc-accent-text); --g: #f2c14e; --gi: #231904; }
+.hub-shell :is([data-tone="info"], [data-tone="gold"]) { --tc: var(--olc-accent-text); --g: #f2c14e; --gi: #231904; }
 .hx-glyph, .hx-nav__g {
   --gs: 36px;
   width: var(--gs); height: var(--gs); flex: none; display: grid; place-items: center;
@@ -65,6 +64,10 @@ body.hub-mobile-nav-open, body.hub-outcome-open { overflow: hidden !important; }
   transition: transform .2s var(--olc-spring), background .2s, filter .2s;
 }
 .hx-btn > :is(i, svg) { width: 18px; height: 18px; }
+.hx-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.hx-chips[hidden] { display: none; }
+.hx-chips .hx-btn[aria-pressed="true"] { background: var(--olc-accent-soft); color: var(--olc-accent-text); }
+.hx-h { margin: 0 0 12px; font-size: 16px; font-weight: 700; color: var(--olc-ink); }
 .hx-btn:active { transform: scale(.97); }
 .hx-btn:disabled { opacity: .5; pointer-events: none; }
 .hx-btn--primary { background: var(--olc-accent); color: var(--olc-on-accent); box-shadow: inset 0 1px 0 rgb(255 255 255 / .35), 0 8px 20px -12px rgb(226 183 97 / .7); }
@@ -345,6 +348,8 @@ body.hub-mobile-nav-open, body.hub-outcome-open { overflow: hidden !important; }
 .hx-tile__big { margin: 0; font-size: 26px; line-height: 1.05; font-weight: 820; letter-spacing: -.03em; color: var(--tc, var(--olc-ink)); }
 .hx-tile__big small { font-size: 14px; font-weight: 650; letter-spacing: 0; color: var(--olc-muted); }
 .hx-tile__s { font-size: 12.5px; color: var(--olc-ink-2); overflow-wrap: anywhere; }
+/* No countdown and no later dates: the schedule tile has nothing to say. */
+.hx-tile:has(#hub-countdown[hidden]):has(#hub-later-milestones[hidden]) { display: none; }
 .hx-tile .hx-link { min-height: 32px; padding: 0; font-size: 13px; }
 .hx-miles { margin: 4px 0 0; padding: 0; list-style: none; font-size: 12px; color: var(--olc-muted); }
 .hx-miles[hidden] { display: none; }
@@ -830,10 +835,6 @@ body.hub-mobile-nav-open, body.hub-outcome-open { overflow: hidden !important; }
   letter-spacing: 0;
 }
 
-/* ── Squad / Roster Slot Colors ───────────────────────────── */
-.roster-starter { border-left: 2px solid var(--ol-saffron, #e2b761); }
-.roster-sub { border-left: 2px solid #FFB800; }
-.roster-coach { border-left: 2px solid var(--olc-muted, #a8a196); }
 
 /* ── Check-In Button ──────────────────────────────────────── */
 .hub-checkin-btn {
@@ -858,7 +859,7 @@ body.hub-mobile-nav-open, body.hub-outcome-open { overflow: hidden !important; }
 .hub-checkin-btn.done {
   background: rgba(127,211,160, 0.15);
   border: 1px solid rgba(127,211,160, 0.3);
-  color: #7fd3a0;
+  color: var(--olc-success);
   cursor: default;
 }
 .hub-checkin-btn.disabled {
@@ -1094,9 +1095,9 @@ body.hub-mobile-nav-open, body.hub-outcome-open { overflow: hidden !important; }
   background: color-mix(in srgb, var(--olc-ink) 2%, transparent);
 }
 .bk-label:first-child { margin-top: 0; }
-.bk-ub { color: #7fd3a0; border-left-color: #7fd3a0; background: rgba(127,211,160,0.04); }
-.bk-lb { color: #f0857b; border-left-color: #f0857b; background: rgba(240,133,123,0.04); }
-.bk-gf { color: #FFB800; border-left-color: #FFB800; background: rgba(255,184,0,0.04); }
+.bk-ub { color: var(--olc-success); border-left-color: #7fd3a0; background: rgba(127,211,160,0.04); }
+.bk-lb { color: var(--olc-danger); border-left-color: #f0857b; background: rgba(240,133,123,0.04); }
+.bk-gf { color: var(--olc-accent-text); border-left-color: #FFB800; background: rgba(255,184,0,0.04); }
 
 /* ── Section Container (horizontal flex of rounds) ── */
 .bk-section {
@@ -1194,7 +1195,7 @@ body.hub-mobile-nav-open, body.hub-outcome-open { overflow: hidden !important; }
   font-size: 0.75rem;
   font-weight: 900;
   letter-spacing: 0;
-  color: #f0857b;
+  color: var(--olc-danger);
   display: flex;
   align-items: center;
   gap: 3px;
@@ -1255,7 +1256,7 @@ body.hub-mobile-nav-open, body.hub-outcome-open { overflow: hidden !important; }
   min-width: 1.4rem;
   text-align: center;
 }
-.bk-w .bk-sc { color: #7fd3a0; text-shadow: none; }
+.bk-w .bk-sc { color: var(--olc-success); text-shadow: none; }
 
 /* ── VS Divider ── */
 .bk-vs {
@@ -1579,7 +1580,7 @@ body.hub-mobile-nav-open, body.hub-outcome-open { overflow: hidden !important; }
    RICH TEXT CONTENT (Rulebook / Resources)
    ═══════════════════════════════════════════════════════════════ */
 .hub-rich-text {
-  color: #CBD5E1;
+  color: var(--olc-ink-2);
   line-height: 1.75;
 }
 .hub-rich-text h1,
@@ -1603,7 +1604,7 @@ body.hub-mobile-nav-open, body.hub-outcome-open { overflow: hidden !important; }
 }
 .hub-rich-text li { margin-bottom: 0.25em; }
 .hub-rich-text a {
-  color: var(--ol-saffron, #e2b761);
+  color: var(--olc-accent-text);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
@@ -1612,7 +1613,7 @@ body.hub-mobile-nav-open, body.hub-outcome-open { overflow: hidden !important; }
   border-left: 3px solid rgb(226 183 97 / 0.3);
   padding-left: 1em;
   margin: 1em 0;
-  color: #94A3B8;
+  color: var(--olc-muted);
 }
 .hub-rich-text table {
   width: 100%;
@@ -2495,11 +2496,8 @@ body.hub-mobile-nav-open, body.hub-outcome-open { overflow: hidden !important; }
 .hx-row:hover { background: rgb(246 241 231 / .025); }
 .hx-row:active { background: rgb(246 241 231 / .05); }
 .hx-row:focus-visible { outline: 2px solid var(--hx-gold); outline-offset: -2px; border-radius: 12px; }
-.hx-row::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 0 3px 3px 0; background: transparent; }
-.hx-row.is-mine { background: linear-gradient(90deg, rgb(231 192 111 / .07), transparent 55%); }
-.hx-row.is-mine::before { background: var(--hx-gold); }
-.hx-row.is-soon::before { background: var(--hx-soon); }
-.hx-row.is-live::before { background: var(--hx-live); }
+/* Your rows are marked only in a list that also has other people's. */
+:is(#schedule-match-list, #hub-overview-my-fixtures):has(.hx-row:not(.is-mine)) .hx-row.is-mine { background: color-mix(in srgb, var(--olc-accent) 8%, transparent); }
 
 .hx-mside { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; text-align: center; }
 .hx-mside__crest { position: relative; width: 64px; height: 64px; border-radius: 20px; overflow: hidden; display: grid; place-items: center; font-size: 16px; font-weight: 800; color: var(--olc-ink); flex: none; }
@@ -2859,7 +2857,7 @@ html.hub-sheet-open, html.hub-sheet-open body { overflow: hidden; }
 .hx-ar:hover { background: var(--olc-glass); }
 .hx-ar:focus-visible { outline: 2px solid var(--olc-accent); outline-offset: -2px; }
 .hx-ar.is-live { background: linear-gradient(90deg, rgb(255 77 63 / .12), transparent 55%); }
-.hx-ar.is-live::before, .hx-ar.is-mine::before { content: ""; position: absolute; left: 0; top: 14px; bottom: 14px; width: 3px; border-radius: 0 3px 3px 0; background: var(--olc-accent); }
+.hx-ar.is-live, .hx-ar.is-mine { background: color-mix(in srgb, var(--olc-accent) 8%, transparent); }
 .hx-ar.is-live::before { background: var(--olc-danger); }
 .hx-ar__d { display: grid; place-items: center; color: var(--olc-muted); }
 .hx-ar__d :is(i, svg) { width: 22px; height: 22px; }
@@ -2947,7 +2945,7 @@ html.hub-sheet-open, html.hub-sheet-open body { overflow: hidden; }
 /* ── Announcements: one calm card each ── */
 .hx-feed--full:has(.hx-ann) { display: grid; gap: 12px; padding: 0; background: none; border: 0; box-shadow: none; }
 .hx-ann { --tn: var(--olc-accent); display: grid; gap: 10px; padding: 16px 16px 14px; border-radius: 22px; background: linear-gradient(165deg, color-mix(in srgb, var(--tn) 8%, var(--olc-raised)), var(--olc-raised) 55%); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tn) 26%, var(--olc-rule)); }
-.hx-ann.is-urgent { --tn: var(--olc-danger); } .hx-ann.is-warning { --tn: var(--olc-warning); } .hx-ann.is-success { --tn: var(--olc-success); } .hx-ann.is-info { --tn: #0A84FF; }
+.hx-ann.is-urgent { --tn: var(--olc-danger); } .hx-ann.is-warning { --tn: var(--olc-warning); } .hx-ann.is-success { --tn: var(--olc-success); } .hx-ann.is-info { --tn: var(--olc-accent-text); }
 .hx-ann header { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .hx-ann__i { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; background: color-mix(in srgb, var(--tn) 18%, transparent); color: var(--tn); }
 .hx-ann__i > :is(i, svg) { width: 16px; height: 16px; }
@@ -2988,3 +2986,12 @@ html.hub-sheet-open, html.hub-sheet-open body { overflow: hidden; }
 .hx-pens { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: 6px; font-size: 11px; font-weight: 700;
   font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--hub-text-2, #c9ccd3); background: rgba(127, 127, 127, .14); }
 .fx-mid .hx-pens { margin-top: 6px; }
+
+/* Room of a battle royale lobby: tap to copy */
+.hub-room-codes { display: flex; flex-wrap: wrap; gap: 8px; }
+.hub-room-code { display: grid; grid-template-columns: auto auto; align-items: center; gap: 0 14px; flex: 1 1 150px; min-height: 56px; padding: 8px 14px; border: 1px solid var(--olc-accent); border-radius: 12px;
+  background: var(--olc-accent-soft); color: var(--olc-ink); text-align: left; cursor: pointer; }
+.hub-room-code small { grid-column: 1; color: var(--olc-muted); font-size: 12px; }
+.hub-room-code strong { grid-column: 1; font-size: 18px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; user-select: all; }
+.hub-room-code :is(svg, i) { grid-column: 2; grid-row: 1 / span 2; justify-self: end; width: 18px; height: 18px; color: var(--olc-accent-text); }
+.hub-room-code:focus-visible { outline: 2px solid var(--olc-accent); outline-offset: 2px; }

@@ -13,7 +13,7 @@ import time
 from django.core.cache import cache
 from django.http import Http404
 from rest_framework import status
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import SAFE_METHODS, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -22,6 +22,26 @@ from apps.tournaments.services.lifecycle_service import TournamentLifecycleServi
 
 
 logger = logging.getLogger("toc.request")
+
+
+# Which staff permission a change needs, by API module. Views can set their own with
+# required_capabilities. The organizer and a head admin pass every check.
+WRITE_CAPABILITIES = {
+    'alerts': (),
+    'announcements': ('make_announcements',),
+    'notifications': ('make_announcements',),
+    'brackets': ('manage_brackets',),
+    'matches': ('manage_brackets', 'resolve_disputes'),
+    'lobby': ('manage_brackets',),
+    'checkin': ('manage_registrations', 'manage_brackets'),
+    'disputes': ('resolve_disputes',),
+    'participants_advanced': ('manage_registrations',),
+    'rosters': ('manage_registrations',),
+    'payments': ('approve_payments',),
+    'streams': ('make_announcements', 'manage_media', 'edit_settings'),
+    'prizes': ('edit_settings', 'approve_payments'),
+    'rbac': ('manage_staff',),
+}
 
 
 class TOCBaseView(APIView):
@@ -48,9 +68,10 @@ class TOCBaseView(APIView):
         """Verify user has organizer-level access to this tournament."""
         from apps.tournaments.services.staff_permission_checker import StaffPermissionChecker
         checker = StaffPermissionChecker(tournament, user)
-        return checker.can_access_organizer_hub() and (
-            not self.required_capabilities or checker.has_any(self.required_capabilities)
-        )
+        needed = self.required_capabilities
+        if not needed and self.request.method not in SAFE_METHODS:
+            needed = WRITE_CAPABILITIES.get(type(self).__module__.rsplit('.', 1)[-1], ('edit_settings',))
+        return checker.can_access_organizer_hub() and (not needed or checker.has_any(needed))
 
     def initial(self, request, *args, **kwargs):
         self._toc_request_started_at = time.perf_counter()

@@ -1,0 +1,39 @@
+<div id="view-payments" data-tab-content="payments" class="hidden-view">
+    <header class="tc-head">
+        <div><h1>{{ tab.label }}</h1><p>{{ tab.hint }}</p></div>
+        <div class="tc-head__actions"><a class="tc-btn" href="/api/toc/{{ tournament.slug }}/payments/export/" download><i data-lucide="download" aria-hidden="true"></i>Download list</a></div>
+    </header>
+    <div id="payments-stats"></div>
+    <div class="tc-split">
+        <div>
+            <div class="tc-toolbar">
+                <div id="payments-filter" class="tc-seg" role="group" aria-label="Show">
+                    <button type="button" data-filter="review" aria-pressed="true">To check</button>
+                    <button type="button" data-filter="verified" aria-pressed="false">Paid</button>
+                    <button type="button" data-filter="" aria-pressed="false">All</button>
+                </div>
+                <label class="tc-find"><i data-lucide="search" aria-hidden="true"></i><input id="payments-find" type="search" class="tc-input" placeholder="Transaction ID, phone or name" aria-label="Search payments"></label>
+            </div>
+            <div id="payments-bulk" class="tc-bulk" hidden>
+                <strong></strong>
+                <button type="button" class="tc-btn is-sm tc-btn-primary" data-click="TOC.payments.bulkVerify">Confirm them</button>
+                <button type="button" class="tc-btn is-sm is-quiet" data-click="TOC.payments.clearPicked">Clear</button>
+            </div>
+            <div id="payments-list" class="tc-card tc-rows"><div class="tc-skel"><i></i><i></i><i></i></div></div>
+            <div id="payments-pages"></div>
+        </div>
+        <aside class="tc-stack">
+            <section class="tc-panel">
+                <div class="tc-panel__head"><h2>Note for reviewers</h2><p>Only staff see this. Players see the steps you set in Settings.</p></div>
+                {% if 'full_access' in user_capabilities or 'edit_settings' in user_capabilities %}
+                <form class="tc-panel__body tc-form" data-toc-payment-note>
+                    <textarea class="tc-input w-full" id="toc-payment-note" name="note" maxlength="1000" rows="3" aria-label="Note for reviewers" placeholder="For example: match the last 4 digits of the sender's number">{{ tournament.config.payment_verification_note|default:'' }}</textarea>
+                    <div class="flex items-center gap-3"><button type="submit" class="tc-btn is-sm">Save note</button><span class="tc-hint" role="status"></span></div>
+                </form>
+                {% else %}
+                <p class="tc-panel__body">{{ tournament.config.payment_verification_note|default:"No note yet."|linebreaksbr }}</p>
+                {% endif %}
+            </section>
+        </aside>
+    </div>
+</div>

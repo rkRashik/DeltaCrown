@@ -106,7 +106,7 @@ class ResultsStandingsTests(CompletedTournamentFixtureMixin, TestCase):
         self.assertEqual(response.status_code, 200)
         html = response.content.decode()
         self.assertNotIn("Seed ", html)
-        self.assertIn("Participants", html)
+        self.assertIn("<small>Champion</small>", html)  # only the recorded winner has a place
 
 
 class StandingsIntegrityTests(CompletedTournamentFixtureMixin, TestCase):
@@ -224,7 +224,7 @@ class PublicDetailPresentationTests(CompletedTournamentFixtureMixin, TestCase):
         tpl = (Path(settings.BASE_DIR) / "templates/tournaments/registration/smart_success.html").read_text(encoding="utf-8")
         for phrase in ("VIP Access Secured", "Access Tier", "CONTENDERS", "CHALLENGER", "Servers</span>", "Tournament Ops", "neonPulse;", "animation: neonPulse"):
             self.assertNotIn(phrase, tpl)
-        self.assertIn("Registration confirmed", tpl)
+        self.assertIn("Registration {% if is_confirmed %}confirmed{% else %}sent{% endif %}", tpl)
 
     def test_featured_hero_shows_the_real_status(self):
         """The featured hero/carousel read t.effective_status; it was only set for the paginated cards, so an open

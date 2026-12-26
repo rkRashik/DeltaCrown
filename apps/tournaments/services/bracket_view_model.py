@@ -95,6 +95,8 @@ def build(tournament, *, viewer_ids=(), prize=''):
     except Exception:
         idents = {}
     seeds = _seeds(tournament, pids)
+    is_team = tournament.participation_type == 'team'
+    finished = 'Full time' if getattr(tournament.game, 'category', '') == 'SPORTS' else 'Finished'
     viewer_ids = {int(v) for v in viewer_ids or () if str(v).isdigit()}
     struct = bracket.bracket_structure or {}
     struct_rounds = {int(r.get('round_number') or 0): r for r in struct.get('rounds') or [] if isinstance(r, dict)}
@@ -177,7 +179,8 @@ def build(tournament, *, viewer_ids=(), prize=''):
         return {'kind': 'match', 'id': f'n{n.id}', 'w': weight(n), 'code': codes.get(n.id, ''), 'state': state,
                 'when': _when(m.scheduled_time if m else plan.get(n.id)), 'at': _iso(m.scheduled_time if m else plan.get(n.id)),
                 'bo': f"BO{getattr(m, 'best_of', None) or 1}",
-                'a': slots[0], 'b': slots[1], 'sa': sa, 'sb': sb, 'win': win, 'href': href(m), 'mid': m.id if m else None, 'end': end}
+                'a': slots[0], 'b': slots[1], 'sa': sa, 'sb': sb, 'win': win, 'href': href(m), 'mid': m.id if m else None,
+                'end': end or (finished if state == 'ft' else '')}
 
     items = {n.id: item(n) for lst in order.values() for n in lst}
     for n in main:  # where each winner goes, for the Matches view
@@ -213,7 +216,7 @@ def build(tournament, *, viewer_ids=(), prize=''):
         byes = sum(1 for p in order.get(rn, []) for k in kids.get(p.id, []) if k.is_bye)
         meta = f"{len(ms)} {'match' if len(ms) == 1 else 'matches'}"
         if byes:
-            meta = 'Group winners join' if tournament.format == 'group_playoff' else f'{byes} seeded players join'
+            meta = 'Group winners join' if tournament.format == 'group_playoff' else f"{byes} seeded {'teams' if is_team else 'players'} join"
         name = names[rn][0]
         short = {'Playoff Round': 'Playoff', 'Quarter-finals': 'QF', 'Semi-finals': 'Semis'}.get(name, name.replace('Round of ', 'R'))
         rounds.append({'n': rn, 'name': name, 'short': short, 'status': status, 'meta': meta, 'items': col})
@@ -251,7 +254,7 @@ def build(tournament, *, viewer_ids=(), prize=''):
                       'next': 'Winner takes third place'}
     return {
         'rounds': rounds, 'edges': edges, 'champion': champion, 'prize': prize, 'lede': lede,
-        'third': third_item,
+        'third': third_item, 'unit': 'team' if is_team else 'player',
     }
 
 

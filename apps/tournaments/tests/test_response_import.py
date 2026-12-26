@@ -8,6 +8,7 @@ from django.urls import reverse
 from apps.tournaments.models import Registration
 from apps.tournaments.models.join_link import TournamentJoinLink
 from apps.tournaments.services import quick_join_service as qj
+from apps.tournaments.services import registration_method as rm
 from apps.tournaments.services import response_import as ri
 from apps.tournaments.tests.test_quick_join import _game, _tournament
 from apps.user_profile.models import GameProfile
@@ -102,9 +103,13 @@ def test_import_page_flow_for_organizer_only(setup):
     client = Client()
     client.force_login(organizer)
     assert client.get(url).status_code == 200
+    hub = reverse('toc:hub', kwargs={'slug': tournament.slug})
+    assert url not in client.get(hub).content.decode()  # no Google Form yet
+    rm.set_method(tournament, organizer, google_form=True, google_form_url='https://forms.gle/abc123', default=rm.GOOGLE_FORM)
+    assert url in client.get(hub).content.decode()
     resp = client.post(url, {'step': 'upload', 'file': _csv('t,page@example.com,PAGE-000-000-001,pager,')})
     html = resp.content.decode()
-    assert resp.status_code == 200 and 'Import 1 players' in html and not User.objects.filter(email='page@example.com').exists()
+    assert resp.status_code == 200 and 'Import 1 player<' in html and not User.objects.filter(email='page@example.com').exists()
     resp = client.post(url, {'step': 'import', 'row': ['2'], 'confirm': 'on',
                              'col_email': '1', 'col_user_id': '2', 'col_username': '3', 'col_messenger': '4'})
     assert '1 added' in resp.content.decode()

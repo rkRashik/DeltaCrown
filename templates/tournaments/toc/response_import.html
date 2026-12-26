@@ -1,109 +1,65 @@
-{% load static %}<!doctype html>
-<html lang="en" class="qj-root toc-task-root">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="robots" content="noindex, nofollow">
-  <title>Import responses · {{ tournament.name }}</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  {% include "partials/brand_head.html" %}
-  <link rel="stylesheet" href="{% static 'tournaments/toc/css/toc-workspace.css' %}?v={{ STATIC_VERSION }}">
-  <script src="{% static 'tournaments/toc/js/toc-workspace-theme.js' %}?v={{ STATIC_VERSION }}"></script>
-  <link rel="stylesheet" href="{% static 'tournaments/quick_join/quick-join.css' %}?v={{ STATIC_VERSION|default:'ownlobby-1' }}">
-  <script src="{% static 'tournaments/quick_join/quick-join.js' %}?v={{ STATIC_VERSION|default:'ownlobby-1' }}" defer></script>
-  <script src="https://unpkg.com/lucide@latest" defer></script>
-  <script src="{% static 'tournaments/toc/js/toc-task-shell.js' %}" defer></script>
-</head>
-<body class="qj-body toc-task-app">
-<div class="toc-registration-shell toc-task-shell">
-  {% include "tournaments/toc/_task_sidebar.html" with workspace_group="registration" %}
-  <main class="toc-registration-main">
-    {% include "tournaments/toc/_task_header.html" with workspace_title="Import responses" %}
-<div class="qj-ops qj-ops--wide">
-  {% include "tournaments/toc/_task_navigation.html" with workspace_section="registration" %}
-  <h1 class="qj-ops__title">Import responses</h1>
-  <p class="qj-lead">{{ tournament.name }}</p>
-
-  {% if error %}<p class="qj-alert qj-alert--error" role="alert">{% include "tournaments/quick_join/_icon.html" with name="alert" %}<span>{{ error }}</span></p>{% endif %}
-
-  {% if result %}
-    <div class="qj-card qj-done qj-done--confirmed">
-      <span class="qj-done__badge">{% include "tournaments/quick_join/_icon.html" with name="check" %}</span>
-      <h2 class="qj-title">{{ result.added }} added</h2>
-      <p class="qj-lead">{% if result.skipped %}{{ result.skipped }} already registered. {% endif %}{% if result.problems %}{{ result.problems|length }} need a look.{% endif %}</p>
-      {% if result.problems %}
-      <ul class="qj-rows">
-        {% for p in result.problems %}<li class="qj-rowcard is-invalid"><span class="qj-rowcard__n">#{{ p.row }}</span><span class="qj-rowcard__main"><strong>{{ p.email }}</strong><span class="qj-rowcard__note">{{ p.note }}</span></span></li>{% endfor %}
-      </ul>
-      {% endif %}
-      <a class="qj-btn qj-btn--primary" href="{% url 'toc:registration_method' tournament.slug %}">Done</a>
-    </div>
-
-  {% elif preview %}
-    {% if missing %}<p class="qj-alert qj-alert--error" role="alert">{% include "tournaments/quick_join/_icon.html" with name="alert" %}<span>Pick a column for: {{ missing|join:", " }}</span></p>{% else %}
-    <ul class="qj-counts" aria-label="Summary">
-      <li class="is-new">{% include "tournaments/quick_join/_icon.html" with name="user" %}<strong>{{ counts.new|default:0 }}</strong> new</li>
-      <li class="is-existing">{% include "tournaments/quick_join/_icon.html" with name="check" %}<strong>{{ counts.existing|default:0 }}</strong> have account</li>
-      <li class="is-registered">{% include "tournaments/quick_join/_icon.html" with name="ticket" %}<strong>{{ counts.registered|default:0 }}</strong> already in</li>
-      <li class="is-invalid">{% include "tournaments/quick_join/_icon.html" with name="alert" %}<strong>{{ problems }}</strong> problems</li>
-    </ul>{% endif %}
-
-    <form method="post" class="qj-form" data-qj-form>
-      {% csrf_token %}
-      <details class="qj-map"{% if missing %} open{% endif %}>
-        <summary>{% include "tournaments/quick_join/_icon.html" with name="sheet" %} Columns</summary>
-        {% for col in columns %}
-        <label class="qj-map__row"><span>{{ col.label }}{% if not col.required %} <span class="qj-optional">optional</span>{% endif %}</span>
-          <select class="qj-input qj-select" name="col_{{ col.key }}">
-            <option value="">—</option>
-            {% for h in headers %}<option value="{{ forloop.counter0 }}"{% for k, v in mapping.items %}{% if k == col.key and v == forloop.parentloop.counter0 %} selected{% endif %}{% endfor %}>{{ h|truncatechars:40 }}</option>{% endfor %}
-          </select>
-        </label>
-        {% endfor %}
-        <button class="qj-btn qj-btn--quiet" type="submit" name="step" value="remap">{% include "tournaments/quick_join/_icon.html" with name="refresh" %} Check again</button>
-      </details>
-
-      <ul class="qj-rows">
-        {% for e in entries %}
-        <li class="qj-rowcard is-{{ e.status }}">
-          {% if e.status == 'new' or e.status == 'existing' %}<input type="checkbox" name="row" value="{{ e.row }}" checked aria-label="Import row {{ e.row }}">{% else %}<span class="qj-rowcard__skip" aria-hidden="true">{% include "tournaments/quick_join/_icon.html" with name="x" %}</span>{% endif %}
-          <span class="qj-rowcard__main">
-            <strong>{{ e.email|default:'(no email)' }}</strong>
-            <span class="qj-rowcard__vals">{% for k, v in e.values.items %}{% if v %}<span>{{ v }}</span>{% endif %}{% endfor %}</span>
-          </span>
-          <span class="qj-pill qj-pill--{{ e.status }}">{% if e.status == 'new' %}New{% elif e.status == 'existing' %}@{{ e.username }}{% elif e.status == 'registered' %}In{% else %}Fix{% endif %}</span>
-          {% if e.note %}<span class="qj-rowcard__note">#{{ e.row }} · {{ e.note }}</span>{% endif %}
-        </li>
-        {% endfor %}
-      </ul>
-
-      {% if importable %}
-      <label class="qj-check"><input type="checkbox" name="confirm" checked> <span>Confirm their spots now</span></label>
-      <button class="qj-btn qj-btn--primary" type="submit" name="step" value="import" data-busy="Importing…">{% include "tournaments/quick_join/_icon.html" with name="upload" %} Import {{ importable }} players</button>
-      {% endif %}
+{% extends "tournaments/toc/tool.html" %}
+{% block actions %}<a class="tc-btn" href="{% url 'toc:registration_method' tournament.slug %}"><i data-lucide="arrow-left" aria-hidden="true"></i>Ways to join</a>{% endblock %}
+{% block tool %}
+{% if sign_up_closed and not result %}<div class="tc-notice is-flush" role="status"><i data-lucide="door-closed" aria-hidden="true"></i><p>Sign-up is closed, so nobody can be added now. You can check a file, and import it when sign-up is open.</p></div>{% endif %}
+{% if result %}
+<section class="tc-panel">
+    <div class="tc-empty"><i data-lucide="circle-check" aria-hidden="true"></i><strong>{{ result.added }} added</strong>
+        <p>{% if result.skipped %}{{ result.skipped }} had already signed up. {% endif %}{% if result.problems %}{{ result.problems|length }} could not be added.{% endif %}</p>
+        <a class="tc-btn tc-btn-primary" href="{% url 'toc:hub' tournament.slug %}#participants">See participants</a></div>
+    {% if result.problems %}<ul class="tc-rows">{% for p in result.problems %}<li class="tc-row"><span class="tc-row__icon is-bad">{{ p.row }}</span><span class="tc-row__main"><strong>{{ p.email }}</strong><small>{{ p.note }}</small></span></li>{% endfor %}</ul>{% endif %}
+</section>
+{% elif preview %}
+<form method="post" class="tc-stack">
+    {% csrf_token %}
+    {% if missing %}<div class="tc-notice is-flush is-danger" role="alert"><i data-lucide="circle-alert" aria-hidden="true"></i><p>Choose a column for: {{ missing|join:", " }}</p></div>
+    {% else %}
+    <div class="tc-stats is-flush">
+        <div class="tc-stat"><span>New players</span><strong>{{ counts.new|default:0 }}</strong></div>
+        <div class="tc-stat"><span>Have an account</span><strong>{{ counts.existing|default:0 }}</strong></div>
+        <div class="tc-stat"><span>Already signed up</span><strong>{{ counts.registered|default:0 }}</strong></div>
+        <div class="tc-stat {% if problems %}is-alert{% endif %}"><span>Problems</span><strong>{{ problems }}</strong></div>
+    </div>{% endif %}
+    <details class="tc-fold" {% if missing %}open{% endif %}>
+        <summary><span>Columns<small>Which column holds which answer</small></span></summary>
+        <div class="tc-form">
+            <div class="tc-form-row">
+                {% for col in columns %}
+                <label class="tc-field"><span>{{ col.label }}{% if not col.required %} (optional){% endif %}</span>
+                    <select class="tc-input" name="col_{{ col.key }}"><option value="">Not in the file</option>{% for h in headers %}<option value="{{ forloop.counter0 }}"{% for k, v in mapping.items %}{% if k == col.key and v == forloop.parentloop.counter0 %} selected{% endif %}{% endfor %}>{{ h|truncatechars:40 }}</option>{% endfor %}</select></label>
+                {% endfor %}
+            </div>
+            <div><button type="submit" name="step" value="remap" class="tc-btn">Check again</button></div>
+        </div>
+    </details>
+    {% if entries %}
+    <section class="tc-panel">
+        <div class="tc-panel__head"><h2>Players in the file</h2></div>
+        <ul class="tc-rows tc-panel__list">
+            {% for e in entries %}
+            <li><label class="tc-row is-wide">
+                {% if e.status == 'new' or e.status == 'existing' %}<input type="checkbox" class="tc-check" name="row" value="{{ e.row }}" checked aria-label="Import row {{ e.row }}">{% else %}<input type="checkbox" class="tc-check" disabled aria-label="Row {{ e.row }} cannot be imported">{% endif %}
+                <span class="tc-row__main"><strong>{{ e.email|default:'No email' }}</strong><small>{% for k, v in e.values.items %}{% if v %}{{ v }}{% if not forloop.last %}, {% endif %}{% endif %}{% endfor %}</small>{% if e.note %}<small>Row {{ e.row }}: {{ e.note }}</small>{% endif %}</span>
+                <span class="tc-row__badges">{% if e.status == 'new' %}<span class="tc-badge is-good">New</span>{% elif e.status == 'existing' %}<span class="tc-badge">@{{ e.username }}</span>{% elif e.status == 'registered' %}<span class="tc-badge">Already in</span>{% else %}<span class="tc-badge is-bad">Fix in the form</span>{% endif %}</span>
+            </label></li>
+            {% endfor %}
+        </ul>
+    </section>
+    {% endif %}
+    {% if importable and not sign_up_closed %}<div class="tc-savebar"><label class="tc-check-label"><input type="checkbox" class="tc-check" name="confirm" checked>Confirm their places now</label><button type="submit" name="step" value="import" class="tc-btn tc-btn-primary">Import {{ importable }} player{{ importable|pluralize }}</button></div>{% endif %}
+</form>
+{% elif solo %}
+<div class="tc-split">
+    <form method="post" enctype="multipart/form-data" class="tc-card tc-form">
+        {% csrf_token %}<input type="hidden" name="step" value="upload">
+        <div class="tc-field"><label for="csv">Answers file (CSV)</label><input id="csv" class="tc-input" type="file" name="file" accept=".csv,text/csv" required><p class="tc-hint">Up to 500 answers. You see every player before anything is saved.</p></div>
+        <div><button type="submit" class="tc-btn tc-btn-primary">Check the file</button></div>
     </form>
-
-  {% elif solo %}
-    <ol class="qj-howto" aria-label="How to get the file">
-      <li>{% include "tournaments/quick_join/_icon.html" with name="external" %}<span>Google Form → <strong>Responses</strong></span></li>
-      <li>{% include "tournaments/quick_join/_icon.html" with name="sheet" %}<span><strong>⋮</strong> → Download responses (.csv)</span></li>
-      <li>{% include "tournaments/quick_join/_icon.html" with name="upload" %}<span>Upload it here</span></li>
-    </ol>
-    <form method="post" enctype="multipart/form-data" class="qj-form" data-qj-form>
-      {% csrf_token %}<input type="hidden" name="step" value="upload">
-      <label class="qj-drop">
-        {% include "tournaments/quick_join/_icon.html" with name="sheet" %}
-        <span class="qj-drop__title">Choose CSV file</span>
-        <span class="qj-help">Up to 500 responses. Nothing is saved until you confirm.</span>
-        <input type="file" name="file" accept=".csv,text/csv" required>
-      </label>
-      <button class="qj-btn qj-btn--primary" type="submit" data-busy="Reading…">Preview {% include "tournaments/quick_join/_icon.html" with name="arrow" %}</button>
-    </form>
-  {% endif %}
-    </div>
-  </main>
+    <aside class="tc-card tc-form">
+        <h2>Get the file from Google</h2>
+        <ol class="tc-steps"><li>Open your Google Form and go to Responses.</li><li>Open the three-dot menu and choose Download responses (.csv).</li><li>Unzip it if needed, then upload the CSV here.</li></ol>
+    </aside>
 </div>
-</body>
-</html>
+{% else %}<section class="tc-panel"><div class="tc-empty"><i data-lucide="file-x-2" aria-hidden="true"></i><strong>Only for solo events</strong><p>Teams join with their own accounts, so there is nothing to import.</p></div></section>
+{% endif %}
+{% endblock %}

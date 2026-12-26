@@ -32,6 +32,7 @@ NOINDEX_PREFIXES = (
     "/notifications/",
     "/readiness/",
     "/search/",
+    "/teams/join/",
     "/toc/",
     "/wallet/",
     "/ws/",

@@ -170,7 +170,7 @@ def recompute_lifetime_earnings(wallet_id: int) -> int:
     UserProfile = apps.get_model('user_profile', 'UserProfile')
     
     with transaction.atomic():
-        wallet = DeltaCrownWallet.objects.select_for_update().select_related('profile').get(pk=wallet_id)
+        wallet = DeltaCrownWallet.objects.select_for_update(of=("self",)).select_related('profile').get(pk=wallet_id)
         profile = UserProfile.objects.select_for_update().get(pk=wallet.profile_id)
         
         # Sum all credit transactions

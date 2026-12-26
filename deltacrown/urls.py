@@ -22,7 +22,6 @@ from apps.siteui.pwa_views import (
 )
 from apps.tournaments.views.quick_join import QuickJoinView
 from apps.tournaments.views.clips import StandaloneClipUploadView
-from apps.tournaments.views.admin_add_player import add_player_view
 from apps.support import views as support_views
 from apps.common import seo_views
 from django.views.generic import RedirectView
@@ -43,7 +42,18 @@ except Exception:
     notifications_stream_alias = None
 
 # Import competition admin status view (safe - no model queries)
-from apps.competition.admin import competition_admin_status, competitive_operations_console
+from apps.competition.admin import competition_admin_status
+from apps.staffconsole import views as control_views
+
+admin.site.index_title = "Database"  # the raw Django admin, opened from OwnLobby Control
+# Staff work in OwnLobby Control; the raw Database is for super admins only.
+def _database_allowed(request):
+    from apps.staffconsole import twofactor
+    return (request.user.is_active and request.user.is_superuser
+            and (not twofactor.required() or twofactor.is_passed(request)))
+
+
+admin.site.has_permission = _database_allowed
 
 # User preferences API (consumed by match-room-core.js)
 from apps.user_profile.views.settings_api import get_platform_preferences as _user_prefs_view
@@ -86,14 +96,14 @@ urlpatterns = [
     path("admin/competition/status/",
          staff_member_required(competition_admin_status),
          name="competition_status"),
-    path("admin/players/add/", admin.site.admin_view(add_player_view), name="admin_add_player"),
-    path("admin/competition/operations/",
-         admin.site.admin_view(competitive_operations_console),
-         name="competitive_operations_admin"),
+    path("admin/players/add/", RedirectView.as_view(pattern_name="control:add_player"), name="admin_add_player"),
 
     # System maintenance panel — before admin catch-all
     path("admin/maintenance/", include(("apps.games.urls_maintenance", "maintenance"), namespace="maintenance")),
 
+    # /admin/ is the one door into OwnLobby Control; sign-in goes through the rate-limited site login
+    path("admin/", control_views.admin_entry, name="admin_entry"),
+    path("admin/login/", control_views.admin_login, name="admin_login_redirect"),
     path("admin/", admin.site.urls),
     path("account/", include(("apps.accounts.urls", "account"), namespace="account")),
 
@@ -142,6 +152,9 @@ urlpatterns = [
     
     # Tournament Operations Center (TOC) — organizer SPA (Sprint 0)
     path("toc/", include("apps.tournaments.urls_toc")),
+
+    # OwnLobby Control: the staff panel (reached through /admin/)
+    path("control/", include("apps.staffconsole.urls")),
     
     # REMOVED: Legacy apps.teams URL patterns — apps/teams is now a frozen stub
     # Organizations app handles all /teams/ routes at root level above

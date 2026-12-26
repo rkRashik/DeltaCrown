@@ -228,11 +228,9 @@ class TestTierPalette:
 
 
 class TestFindTeamAccessibility:
-    def test_find_team_controls_have_names_and_valid_aria(self):
-        tpl = _read("templates/organizations/teams/partials/find_team_v2.html")
-        js = _read("static/organizations/team_find/find_team_v2.js")
-        assert tpl.count('aria-label="Close') >= 2
-        for name in ('aria-label="Region"', 'aria-label="Platform"', 'aria-label="Sort by"'):
-            assert name in tpl
-        assert '<aside class="spotlight' not in tpl            # a complementary landmark nested in another landmark
-        assert 'getAttribute("role") === "tab" ? "aria-selected" : "aria-pressed"' in js
+    def test_find_team_controls_have_names(self):
+        tpl = _read("templates/organizations/teams/find_team.html")
+        assert tpl.count('aria-label="Close"') == tpl.count("<dialog") == 3
+        for name in ("Role", "Rank", "Region", "Platform", "Sort by"):
+            assert f'aria-label="{name}"' in tpl
+        assert tpl.count('aria-current="page"') == 4      # both modes, "All games" and the chosen game

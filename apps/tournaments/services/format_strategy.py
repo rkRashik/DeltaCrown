@@ -42,6 +42,7 @@ from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING, Dict, List, Optional, Tuple
 
 from django.core.exceptions import ValidationError
+from django.utils import timezone
 from django.db import transaction
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -497,11 +498,9 @@ class RoundRobinStrategy(FormatStrategy):
     def get_toc_tab_labels(self) -> Dict[str, str]:
         # Rename the generic "Matches" tab to "Fixtures" — it's the same data
         # (Match rows), just framed as a league fixture list rather than
-        # knockout matches.  "Schedule" becomes "Fixture Schedule" so the
-        # distinction from a bracket schedule is clear.
+        # knockout matches.
         return {
             "matches":  "Fixtures",
-            "schedule": "Fixture Schedule",
         }
 
     def get_hub_ui(self) -> Dict:
@@ -1152,8 +1151,7 @@ class BattleRoyaleStrategy(FormatStrategy):
 
     def get_toc_tab_labels(self) -> Dict[str, str]:
         return {
-            "matches":  "Lobby Sessions",
-            "schedule": "Lobby Schedule",
+            "matches": "Lobbies",
         }
 
     def get_hub_ui(self) -> Dict:

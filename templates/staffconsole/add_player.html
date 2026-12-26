@@ -1,0 +1,90 @@
+{% extends "staffconsole/base.html" %}
+{% block title %}Add a player{% endblock %}
+{% block heading %}Add a player{% endblock %}
+{% block content %}
+<header class="sc-head">
+  <div>
+    <h1>Add a player</h1>
+    <p>Create or find an account, put it on a team, and register it for a tournament in one go. Leave a step empty to skip it.</p>
+  </div>
+</header>
+
+<div class="sc-form-wrap">
+  {% if done_user %}
+  <div class="sc-alert sc-alert--ok" role="status">
+    <i class="ph ph-check-circle" aria-hidden="true"></i>
+    <div>
+      <strong>{{ done_user.username }}</strong>: {% if request.GET.new == '1' %}new account created{% else %}existing account{% endif %}
+      <ul>
+        {% if request.GET.team %}<li>Team: {% if request.GET.joined == '1' %}added{% else %}already on the team{% endif %}</li>{% endif %}
+        {% if request.GET.tournament %}<li>Tournament: {% if request.GET.reg == 'exists' %}already registered{% else %}{{ request.GET.reg }}{% endif %}</li>{% endif %}
+      </ul>
+      {% if perms.accounts.view_user %}<a class="sc-link" href="{% url 'control:section_detail' 'users' done_user.pk %}">Open account</a>{% endif %}
+      {% if '@noemail.ownlobby.invalid' in done_user.email %}<p class="sc-note sc-note--flush">No email yet. Add one so they can sign in.</p>{% endif %}
+    </div>
+  </div>
+  {% endif %}
+  {% if error %}
+  <div class="sc-alert sc-alert--err" role="alert">
+    <i class="ph ph-warning-circle" aria-hidden="true"></i>
+    <div>{{ error }}<p class="sc-note sc-note--flush">Nothing was saved.</p></div>
+  </div>
+  {% endif %}
+
+  <form method="post" novalidate class="sc-steps">
+    {% csrf_token %}
+    <section class="sc-card sc-step">
+      <span class="sc-step__num" aria-hidden="true">1</span>
+      <div class="sc-step__body">
+        <h2>Player</h2>
+        <p class="sc-note sc-note--flush">Finds an existing account by email, then username. Otherwise creates one with no password: they sign in with an email code.</p>
+        <div class="sc-form-grid">
+          <label class="sc-label">Username<input class="sc-input" type="text" name="username" value="{% if not done_user %}{{ form.username }}{% endif %}" autocomplete="off" required></label>
+          <label class="sc-label">Email <small>optional</small><input class="sc-input" type="email" name="email" value="{% if not done_user %}{{ form.email }}{% endif %}" autocomplete="off"></label>
+        </div>
+      </div>
+    </section>
+
+    <section class="sc-card sc-step">
+      <span class="sc-step__num" aria-hidden="true">2</span>
+      <div class="sc-step__body">
+        <h2>Team <small>optional</small></h2>
+        <p class="sc-note sc-note--flush">Adds them to the active roster.</p>
+        <div class="sc-form-grid">
+          <label class="sc-label">Team
+            <select class="sc-input" name="team"><option value="">No team</option>
+              {% for team in teams %}<option value="{{ team.pk }}"{% if form.team == team.pk|stringformat:"s" %} selected{% endif %}>{{ team.name }}</option>{% endfor %}
+            </select>
+          </label>
+          <label class="sc-label">Slot
+            <select class="sc-input" name="slot">
+              <option value="STARTER"{% if form.slot != 'SUBSTITUTE' %} selected{% endif %}>Starter</option>
+              <option value="SUBSTITUTE"{% if form.slot == 'SUBSTITUTE' %} selected{% endif %}>Substitute</option>
+            </select>
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <section class="sc-card sc-step">
+      <span class="sc-step__num" aria-hidden="true">3</span>
+      <div class="sc-step__body">
+        <h2>Tournament <small>optional</small></h2>
+        <p class="sc-note sc-note--flush">Solo events register the player. Team events register the team picked above.</p>
+        <div class="sc-form-grid">
+          <label class="sc-label sc-span-2">Tournament
+            <select class="sc-input" name="tournament"><option value="">No tournament</option>
+              {% for t in tournaments %}<option value="{{ t.pk }}"{% if form.tournament == t.pk|stringformat:"s" %} selected{% endif %}>{{ t.name }} ({{ t.game.display_name }}, {{ t.get_participation_type_display|lower }}, {{ t.get_status_display|lower }})</option>{% endfor %}
+            </select>
+          </label>
+          <label class="sc-label">Game ID <small>solo, optional</small><input class="sc-input" type="text" name="game_id" autocomplete="off"></label>
+          <label class="sc-label">In-game name <small>solo, optional</small><input class="sc-input" type="text" name="ign" autocomplete="off"></label>
+          <label class="sc-check"><input type="checkbox" name="confirm" checked> Confirm the spot now</label>
+        </div>
+      </div>
+    </section>
+
+    <div class="sc-form-foot"><button class="sc-btn sc-btn--gold" type="submit"><i class="ph ph-user-plus"></i>Add player</button></div>
+  </form>
+</div>
+{% endblock %}

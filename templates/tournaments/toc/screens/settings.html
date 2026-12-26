@@ -1,0 +1,195 @@
+<div id="view-settings" data-tab-content="settings" class="hidden-view" data-open="">
+    <header class="tc-head"><div><h1>{{ tab.label }}</h1><p>{{ tab.hint }}</p></div></header>
+    <div class="tc-settings">
+        <nav id="settings-nav" class="tc-settings__nav" aria-label="Settings">
+            <button type="button" data-section="general"><i data-lucide="type" aria-hidden="true"></i><span>Name and pictures<small>Title, description, banner</small></span></button>
+            <button type="button" data-section="dates"><i data-lucide="calendar-days" aria-hidden="true"></i><span>Dates and place<small>Sign-up, start, venue</small></span></button>
+            <button type="button" data-section="entry"><i data-lucide="users" aria-hidden="true"></i><span>Who can play<small>Format, size, waitlist</small></span></button>
+            <button type="button" data-section="fee"><i data-lucide="wallet" aria-hidden="true"></i><span>Entry fee<small>Price, refunds, where to pay</small></span></button>
+            <button type="button" data-section="play"><i data-lucide="swords" aria-hidden="true"></i><span>Matches and points<small>Match length, table points, maps</small></span></button>
+            <button type="button" data-section="contact"><i data-lucide="message-circle" aria-hidden="true"></i><span>Contact and links<small>Help, social pages, Discord</small></span></button>
+            <button type="button" data-section="staff"><i data-lucide="shield-check" aria-hidden="true"></i><span>Staff<small>Who can help you and with what</small></span></button>
+            <button type="button" data-section="more"><i data-lucide="ellipsis" aria-hidden="true"></i><span>Copy, archive, delete<small>And the text for search engines</small></span></button>
+        </nav>
+
+        <div id="settings-body" class="tc-settings__body tc-stack">
+            <button type="button" class="tc-link tc-settings__back" data-click="TOC.settings.open" data-click-args='[""]'><i data-lucide="chevron-left" aria-hidden="true"></i>All settings</button>
+            <div id="settings-loading" class="tc-card"><div class="tc-skel"><i></i><i></i><i></i></div></div>
+
+            <div data-panel="general" class="tc-stack" hidden>
+                <form class="tc-card tc-form" data-settings data-lock data-submit-action="TOC.settings.save">
+                    <h2>Name and description</h2>
+                    <div class="tc-field"><label for="set-name">Event name</label><input id="set-name" name="name" class="tc-input" maxlength="255" required></div>
+                    <div class="tc-field"><span>Description</span>
+                        <textarea id="set-description" name="description" hidden></textarea>
+                        <div class="tournament-editor"><div id="set-description-toolbar"></div><div id="set-description-editor" class="tournament-editor-body" contenteditable="true" data-placeholder="What is this event, and who is it for?"></div></div></div>
+                    {% if request.user.is_staff %}
+                    <label class="tc-option"><span><strong>Official OwnLobby event</strong><small>Shows the official badge. Only OwnLobby staff see this switch.</small></span><input type="checkbox" name="is_official" class="toc-switch" role="switch"></label>
+                    <label class="tc-option"><span><strong>Feature on the home page</strong><small>Only OwnLobby staff see this switch.</small></span><input type="checkbox" name="is_featured" class="toc-switch" role="switch"></label>
+                    {% endif %}
+                    <div class="tc-form-foot"><button type="submit" class="tc-btn tc-btn-primary">Save</button><span data-state class="tc-hint" aria-live="polite"></span></div>
+                </form>
+                <section class="tc-card tc-form">
+                    <div><h2>Pictures</h2><p class="tc-hint">JPG, PNG or WebP. A picture is saved as soon as you choose it.</p></div>
+                    <div id="settings-pictures" class="tc-pictures"></div>
+                </section>
+                <form class="tc-card tc-form" data-settings data-lock data-submit-action="TOC.settings.save">
+                    <div><h2>Video links</h2><p class="tc-hint">Shown on the event page and in the player hub.</p></div>
+                    <div class="tc-field"><label for="set-promo">Trailer</label><input id="set-promo" name="promo_video_url" type="url" class="tc-input" placeholder="https://"></div>
+                    <div class="tc-form-row">
+                        <div class="tc-field"><label for="set-yt">YouTube live stream</label><input id="set-yt" name="stream_youtube_url" type="url" class="tc-input" placeholder="https://"></div>
+                        <div class="tc-field"><label for="set-tw">Twitch channel</label><input id="set-tw" name="stream_twitch_url" type="url" class="tc-input" placeholder="https://"></div>
+                    </div>
+                    <div class="tc-form-foot"><button type="submit" class="tc-btn tc-btn-primary">Save</button><span data-state class="tc-hint" aria-live="polite"></span></div>
+                </form>
+            </div>
+
+            <form data-panel="dates" class="tc-card tc-form" data-settings data-lock data-submit-action="TOC.settings.save" hidden>
+                <h2>Dates</h2>
+                <div class="tc-field"><label for="set-zone">Time zone of the event</label><select id="set-zone" name="timezone_name" class="tc-input">
+                    <option value="Asia/Dhaka">Bangladesh (Dhaka)</option><option value="Asia/Kolkata">India</option><option value="Asia/Singapore">Singapore</option><option value="Asia/Tokyo">Japan</option><option value="Asia/Seoul">South Korea</option><option value="Asia/Dubai">Dubai</option><option value="Europe/London">London</option><option value="Europe/Berlin">Central Europe</option><option value="America/New_York">New York</option><option value="America/Chicago">Chicago</option><option value="America/Los_Angeles">Los Angeles</option><option value="America/Sao_Paulo">São Paulo</option><option value="UTC">UTC</option></select>
+                    <p class="tc-hint">All dates below are in this time zone.</p></div>
+                <div class="tc-form-row">
+                    <div class="tc-field"><label for="set-rs">Sign-up opens</label><input id="set-rs" name="registration_start" type="datetime-local" class="tc-input"></div>
+                    <div class="tc-field"><label for="set-re">Sign-up closes</label><input id="set-re" name="registration_end" type="datetime-local" class="tc-input"></div>
+                </div>
+                <div class="tc-form-row">
+                    <div class="tc-field"><label for="set-ts">Event starts</label><input id="set-ts" name="tournament_start" type="datetime-local" class="tc-input"></div>
+                    <div class="tc-field"><label for="set-te">Event ends</label><input id="set-te" name="tournament_end" type="datetime-local" class="tc-input"></div>
+                </div>
+                <h2>Place</h2>
+                <div class="tc-field"><label for="set-mode">Where it is played</label><select id="set-mode" name="mode" class="tc-input"><option value="online">Online</option><option value="lan">At a venue</option><option value="hybrid">Online, with finals at a venue</option></select></div>
+                <div data-when="mode=lan,hybrid" class="tc-form">
+                    <div class="tc-form-row">
+                        <div class="tc-field"><label for="set-venue">Venue name</label><input id="set-venue" name="venue_name" class="tc-input" maxlength="200"></div>
+                        <div class="tc-field"><label for="set-city">City</label><input id="set-city" name="venue_city" class="tc-input" maxlength="100"></div>
+                    </div>
+                    <div class="tc-field"><label for="set-address">Address</label><textarea id="set-address" name="venue_address" class="tc-input" rows="2"></textarea></div>
+                    <div class="tc-field"><label for="set-map">Map link</label><input id="set-map" name="venue_map_url" type="url" class="tc-input" placeholder="https://"></div>
+                </div>
+                <div class="tc-form-foot"><button type="submit" class="tc-btn tc-btn-primary">Save</button><span data-state class="tc-hint" aria-live="polite"></span></div>
+            </form>
+
+            <form data-panel="entry" class="tc-card tc-form" data-settings data-lock data-submit-action="TOC.settings.save" hidden>
+                <h2>Format and size</h2>
+                <div class="tc-form-row">
+                    <div class="tc-field"><label for="set-format">Format</label><select id="set-format" name="format" class="tc-input"><option value="single_elimination">Single elimination</option><option value="double_elimination">Double elimination</option><option value="group_playoff">Groups, then knockout</option><option value="round_robin">Round robin (league)</option><option value="swiss">Swiss</option><option value="battle_royale">Battle royale lobbies</option></select><p id="settings-format-lock" class="tc-hint" hidden>The matches are already made. Start the bracket again to change the format.</p></div>
+                    <div class="tc-field"><label for="set-type">Who signs up</label><select id="set-type" name="participation_type" class="tc-input"><option value="solo">Single players</option><option value="team">Teams</option></select><p id="settings-type-lock" class="tc-hint" hidden>Fixed, because sign-ups already came in.</p></div>
+                    <div class="tc-field"><label for="set-platform">Platform</label><select id="set-platform" name="platform" class="tc-input"><option value="mobile">Mobile</option><option value="pc">PC</option><option value="ps5">PlayStation 5</option><option value="xbox">Xbox</option><option value="switch">Nintendo Switch</option></select></div>
+                </div>
+                <div class="tc-form-row">
+                    <div class="tc-field"><label for="set-max">Places</label><input id="set-max" name="max_participants" type="number" min="2" inputmode="numeric" class="tc-input"></div>
+                    <div class="tc-field"><label for="set-min">Fewest needed to start</label><input id="set-min" name="min_participants" type="number" min="0" inputmode="numeric" class="tc-input"></div>
+                    <div class="tc-field"><label for="set-wait">Waitlist places</label><input id="set-wait" name="max_waitlist_size" type="number" min="0" inputmode="numeric" class="tc-input"><p class="tc-hint">0 means no waitlist limit.</p></div>
+                </div>
+                <h2>Sign-up rules</h2>
+                <label id="settings-passport" class="tc-option"><span><strong>Game Passport needed</strong><small>Players connect their game ID before they sign up</small></span><input type="checkbox" name="require_game_passport" class="toc-switch" role="switch"></label>
+                <label class="tc-option"><span><strong>Players may choose a display name</strong><small>Used only in this event</small></span><input type="checkbox" name="allow_display_name_override" class="toc-switch" role="switch"></label>
+                <div data-when="participation_type=team" class="tc-field"><label for="set-guest">Guest teams allowed</label><input id="set-guest" name="max_guest_teams" type="number" min="0" inputmode="numeric" class="tc-input is-auto"><p class="tc-hint">Teams without an OwnLobby team page. 0 means none.</p></div>
+                <h2>Players who don't show up</h2>
+                <label class="tc-option"><span><strong>End the match when a side is missing</strong><small>The side that checked in wins. When both are missing, the match is cancelled.</small></span><input type="checkbox" name="enable_no_show_timer" class="toc-switch" role="switch"></label>
+                <div data-when="enable_no_show_timer=on" class="tc-field"><label for="set-noshow">Minutes to wait after the match time</label><input id="set-noshow" name="no_show_timeout_minutes" type="number" min="1" inputmode="numeric" class="tc-input is-auto"></div>
+                <div class="tc-form-foot"><button type="submit" class="tc-btn tc-btn-primary">Save</button><span data-state class="tc-hint" aria-live="polite"></span></div>
+            </form>
+
+            <div data-panel="fee" class="tc-stack" hidden>
+                <form class="tc-card tc-form" data-settings data-lock data-submit-action="TOC.settings.save">
+                    <h2>Price</h2>
+                    <label class="tc-option"><span><strong>Players pay to join</strong><small>Turn off for a free event</small></span><input type="checkbox" name="has_entry_fee" class="toc-switch" role="switch"></label>
+                    <div data-when="has_entry_fee=on" class="tc-form">
+                        <div class="tc-form-row">
+                            <div class="tc-field"><label for="set-fee">Entry fee</label><input id="set-fee" name="entry_fee_amount" type="number" min="0" step="0.01" inputmode="decimal" class="tc-input"></div>
+                            <div class="tc-field"><label for="set-cur">Currency</label><select id="set-cur" name="entry_fee_currency" class="tc-input"><option value="BDT">BDT (৳)</option><option value="USD">USD ($)</option><option value="INR">INR (₹)</option></select></div>
+                            <div class="tc-field"><label for="set-coins">Price in OwnLobby coins</label><input id="set-coins" name="entry_fee_deltacoin" type="number" min="0" step="1" inputmode="numeric" class="tc-input"></div>
+                        </div>
+                        <div class="tc-form-row">
+                            <div class="tc-field"><label for="set-deadline">Hours to pay after sign-up</label><input id="set-deadline" name="payment_deadline_hours" type="number" min="0" inputmode="numeric" class="tc-input"></div>
+                            <div class="tc-field"><label for="set-refund">Refunds</label><select id="set-refund" name="refund_policy" class="tc-input"><option value="no_refund">No refunds</option><option value="refund_until_checkin">Until check-in opens</option><option value="refund_until_bracket">Until the bracket is made</option><option value="full_refund">Any time</option><option value="custom">I write my own rule</option></select></div>
+                        </div>
+                        <div data-when="refund_policy=custom" class="tc-field"><label for="set-refund-text">Your refund rule</label><textarea id="set-refund-text" name="refund_policy_text" class="tc-input" rows="3"></textarea></div>
+                    </div>
+                    <div class="tc-form-foot"><button type="submit" class="tc-btn tc-btn-primary">Save</button><span data-state class="tc-hint" aria-live="polite"></span></div>
+                </form>
+                <section class="tc-panel">
+                    <div class="tc-panel__head"><h2>Where players send the money</h2><button type="button" id="settings-add-method" class="tc-btn is-sm" data-click="TOC.settings.editMethod"><i data-lucide="plus" aria-hidden="true"></i>Add</button></div>
+                    <div id="settings-methods" class="tc-rows tc-panel__list"></div>
+                </section>
+                <form id="settings-pay-note" class="tc-card tc-form" data-lock data-submit-action="TOC.settings.saveNote">
+                    <div class="tc-field"><label for="set-note">Message while you check a payment</label><textarea id="set-note" name="note" class="tc-input" rows="2" maxlength="1000" placeholder="We check payments every evening before 10 PM."></textarea><p class="tc-hint">Players see it after they send their payment.</p></div>
+                    <div class="tc-form-foot"><button type="submit" class="tc-btn">Save message</button></div>
+                </form>
+            </div>
+
+            <div data-panel="play" class="tc-stack" hidden>
+                <form id="settings-play" class="tc-card tc-form" data-settings data-lock data-submit-action="TOC.settings.save">
+                    <h2>Matches</h2>
+                    <div class="tc-field"><label for="set-length">Usual match length</label><select id="set-length" name="default_match_format" class="tc-input is-auto"><option value="bo1">One game</option><option value="bo3">Best of 3</option><option value="bo5">Best of 5</option><option value="bo7">Best of 7</option></select><p class="tc-hint">Used when matches are made. You can choose another length for one match in Matches.</p></div>
+                    <div id="settings-points" class="tc-form">
+                        <div><h2>Points in the table</h2><p class="tc-hint">Used in groups and leagues. Tables are counted again as soon as you save.</p></div>
+                        <div class="tc-form-row is-three">
+                            <div class="tc-field"><label for="set-win">Win</label><input id="set-win" name="points_win" type="number" min="-100" max="100" inputmode="numeric" class="tc-input"></div>
+                            <div class="tc-field"><label for="set-draw">Draw</label><input id="set-draw" name="points_draw" type="number" min="-100" max="100" inputmode="numeric" class="tc-input"></div>
+                            <div class="tc-field"><label for="set-loss">Loss</label><input id="set-loss" name="points_loss" type="number" min="-100" max="100" inputmode="numeric" class="tc-input"></div>
+                        </div>
+                    </div>
+                    <div class="tc-form-foot"><button type="submit" class="tc-btn tc-btn-primary">Save</button><span data-state class="tc-hint" aria-live="polite"></span></div>
+                </form>
+                <section id="settings-maps-card" class="tc-panel" hidden>
+                    <div class="tc-panel__head"><h2>Maps in play</h2><button type="button" class="tc-btn is-sm" data-click="TOC.settings.addMap"><i data-lucide="plus" aria-hidden="true"></i>Add a map</button></div>
+                    <div id="settings-maps" class="tc-options"></div>
+                </section>
+                <section class="tc-card tc-form">
+                    <h2>Set on other screens</h2>
+                    <div class="tc-links"><a class="tc-link" href="#rules">Rules and settings inside the game</a><a class="tc-link" href="#checkin">Check-in</a><a class="tc-link" href="#lobby">Match rooms, coin toss and map picks</a><a class="tc-link" href="#prizes">Prizes and certificates</a></div>
+                </section>
+            </div>
+
+            <div data-panel="contact" class="tc-stack" hidden>
+                <form class="tc-card tc-form" data-settings data-lock data-submit-action="TOC.settings.save">
+                    <div><h2>Help for players</h2><p class="tc-hint">Shown in the player hub.</p></div>
+                    <div class="tc-form-row">
+                        <div class="tc-field"><label for="set-email">Email</label><input id="set-email" name="contact_email" type="email" class="tc-input"></div>
+                        <div class="tc-field"><label for="set-phone">Phone or WhatsApp</label><input id="set-phone" name="contact_phone" type="tel" class="tc-input" maxlength="20"></div>
+                    </div>
+                    <div class="tc-field"><label for="set-help">How to get help</label><textarea id="set-help" name="support_info" class="tc-input" rows="3" placeholder="Write in our Discord help channel. We answer within an hour on match days."></textarea></div>
+                    <h2>Social pages</h2>
+                    <div class="tc-form-row">
+                        <div class="tc-field"><label for="set-discord">Discord invite</label><input id="set-discord" name="social_discord" type="url" class="tc-input" placeholder="https://"></div>
+                        <div class="tc-field"><label for="set-facebook">Facebook</label><input id="set-facebook" name="social_facebook" type="url" class="tc-input" placeholder="https://"></div>
+                        <div class="tc-field"><label for="set-youtube">YouTube</label><input id="set-youtube" name="social_youtube" type="url" class="tc-input" placeholder="https://"></div>
+                        <div class="tc-field"><label for="set-instagram">Instagram</label><input id="set-instagram" name="social_instagram" type="url" class="tc-input" placeholder="https://"></div>
+                        <div class="tc-field"><label for="set-tiktok">TikTok</label><input id="set-tiktok" name="social_tiktok" type="url" class="tc-input" placeholder="https://"></div>
+                        <div class="tc-field"><label for="set-twitter">X</label><input id="set-twitter" name="social_twitter" type="url" class="tc-input" placeholder="https://"></div>
+                        <div class="tc-field"><label for="set-website">Website</label><input id="set-website" name="social_website" type="url" class="tc-input" placeholder="https://"></div>
+                    </div>
+                    <div class="tc-form-foot"><button type="submit" class="tc-btn tc-btn-primary">Save</button><span data-state class="tc-hint" aria-live="polite"></span></div>
+                </form>
+                <form class="tc-card tc-form" data-settings data-lock data-submit-action="TOC.settings.save">
+                    <div><h2>Post updates to Discord</h2><p class="tc-hint">Results and news go to one channel by themselves. In Discord, open the channel settings, then Integrations, then Webhooks, and copy the link.</p></div>
+                    <div class="tc-field"><label for="set-hook">Channel webhook link</label><input id="set-hook" name="discord_webhook_url" type="url" class="tc-input" placeholder="https://discord.com/api/webhooks/" autocomplete="off"></div>
+                    <div class="tc-form-foot"><button type="submit" class="tc-btn tc-btn-primary">Save</button><button type="button" class="tc-btn" data-click="TOC.settings.testDiscord">Send a test message</button><span data-state class="tc-hint" aria-live="polite"></span></div>
+                </form>
+            </div>
+
+            <div data-panel="staff" class="tc-stack" hidden>
+                <section class="tc-panel">
+                    <div class="tc-panel__head"><h2>People who help you</h2><button type="button" class="tc-btn tc-btn-primary is-sm" data-click="TOC.settings.addStaff"><i data-lucide="user-plus" aria-hidden="true"></i>Add staff</button></div>
+                    <div id="settings-staff" class="tc-rows tc-panel__list"><div class="tc-skel"><i></i><i></i></div></div>
+                </section>
+                <details class="tc-fold"><summary><i data-lucide="key-round" aria-hidden="true"></i><span>What each role can do<small>A helper only sees the screens their role needs</small></span></summary><div id="settings-roles" class="tc-rows"></div></details>
+            </div>
+
+            <div data-panel="more" class="tc-stack" hidden>
+                <form class="tc-card tc-form" data-settings data-lock data-submit-action="TOC.settings.save">
+                    <div class="tc-field"><label for="set-meta">Text in search results and shared links</label><textarea id="set-meta" name="meta_description" class="tc-input" rows="2" maxlength="300"></textarea><p class="tc-hint">One or two sentences. Leave it empty to use your description.</p></div>
+                    <div class="tc-form-foot"><button type="submit" class="tc-btn tc-btn-primary">Save</button><span data-state class="tc-hint" aria-live="polite"></span></div>
+                </form>
+                <section class="tc-options tc-card">
+                    <div class="tc-option"><span><strong>Copy this event</strong><small>A new draft with the same settings. Players, matches and results are not copied.</small></span><button type="button" class="tc-btn" data-click="TOC.settings.copyEvent">Copy</button></div>
+                    <div class="tc-option"><span><strong>Archive</strong><small>Closes the event for good. The page and results stay visible.</small></span><button type="button" class="tc-btn is-danger" data-click="TOC.settings.archive">Archive</button></div>
+                    {% if request.user == tournament.organizer or request.user.is_superuser %}<div class="tc-option"><span><strong>Delete</strong><small>Removes the event, its players and its results. This cannot be undone.</small></span><button type="button" class="tc-btn is-danger" data-click="TOC.settings.remove">Delete</button></div>{% endif %}
+                </section>
+            </div>
+        </div>
+    </div>
+</div>

@@ -464,14 +464,12 @@ button{background:none;border:none;cursor:pointer;color:inherit;font-family:inhe
     </div>
     {% endif %}
 
-    {% if is_owner or permissions.can_view_game_passports %}
     {% with all_passports=pinned_passports|add:unpinned_passports %}
     {% if all_passports %}
     <div class="pm-sec" style="padding-top:4px">
       <div class="pm-eyebrow"><i class="fa-solid fa-id-card" style="font-size:12px;color:#6849E5"></i>Game Passports</div>
       <div class="pm-glass" style="padding:0">
         {% for passport in all_passports %}
-        {% if passport.visibility == 'PUBLIC' or is_owner %}
         <div style="display:flex;align-items:center;gap:13px;padding:12px 16px;border-bottom:{% if not forloop.last %}1px solid rgba(255,255,255,.06){% else %}none{% endif %}">
           {% if passport.game.icon %}<img {% image_attrs passport.game.icon "icon" %} alt="{{ passport.game.name }}" class="pp-icon" data-hide-on-error>{% else %}<div class="pp-icon-ph">{{ passport.game.short_code|default:passport.game.name|slice:":2"|upper }}</div>{% endif %}
           <div style="flex:1;min-width:0">
@@ -481,16 +479,14 @@ button{background:none;border:none;cursor:pointer;color:inherit;font-family:inhe
           {% if passport.verification_status == 'VERIFIED' %}
           <div style="display:flex;align-items:center;gap:4px"><i class="fa-solid fa-circle-check" style="font-size:16px;color:#0A84FF"></i><span style="font-family:'Inter',sans-serif;font-size:10px;font-weight:600;color:#0A84FF">Verified</span></div>
           {% else %}
-          <div style="display:flex;align-items:center;gap:4px"><i class="fa-solid fa-clock" style="font-size:14px;color:rgba(255,255,255,.26)"></i><span style="font-family:'Inter',sans-serif;font-size:10px;color:rgba(255,255,255,.26)">Pending</span></div>
+          <div style="display:flex;align-items:center;gap:4px"><i class="fa-solid fa-clock" style="font-size:14px;color:rgba(255,255,255,.26)"></i><span style="font-family:'Inter',sans-serif;font-size:10px;color:rgba(255,255,255,.26)">Not verified</span></div>
           {% endif %}
         </div>
-        {% endif %}
         {% endfor %}
       </div>
     </div>
     {% endif %}
     {% endwith %}
-    {% endif %}
 
     {% if is_owner %}
     <div class="pm-sec" style="padding-top:4px">
