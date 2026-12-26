@@ -4,7 +4,6 @@ from io import BytesIO
 import os
 import re
 import uuid
-from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 import xml.etree.ElementTree as ET
@@ -82,16 +81,13 @@ class BrandIdentityTests(SimpleTestCase):
         self.assertEqual(build_seo(description="&lt;p&gt;Tournament description&lt;/p&gt;")["description"], "Tournament description")
         self.assertNotIn("<", schema_json({"description": truncate_meta("&lt;p&gt;x&lt;/p&gt;")})[0])
 
-    def test_toc_official_social_defaults_match_between_js_and_backend(self):
+    def test_toc_official_social_defaults(self):
         from apps.tournaments.api.toc.settings_service import TOCSettingsService
-        js = (Path(settings.BASE_DIR) / "static/tournaments/toc/js/toc-settings.js").read_text(encoding="utf-8")
-        block = re.search(r"OFFICIAL_SOCIAL_DEFAULTS\s*=\s*\{(.*?)\};", js, re.S).group(1)
-        frontend = dict(re.findall(r"(\w+):\s*'([^']*)'", block))
-        self.assertEqual(frontend, TOCSettingsService.OFFICIAL_SOCIAL_DEFAULTS)
-        self.assertEqual(frontend["social_facebook"], "https://www.facebook.com/ownlobbygg")
-        self.assertEqual(frontend["social_instagram"], "https://www.instagram.com/ownlobbygg/")
-        self.assertEqual(frontend["social_website"], "https://ownlobby.com")
-        self.assertEqual(frontend["social_youtube"], "")  # never auto-fill the retired DeltaCrown channel
+        defaults = TOCSettingsService.OFFICIAL_SOCIAL_DEFAULTS
+        self.assertEqual(defaults["social_facebook"], "https://www.facebook.com/ownlobbygg")
+        self.assertEqual(defaults["social_instagram"], "https://www.instagram.com/ownlobbygg/")
+        self.assertEqual(defaults["social_website"], "https://ownlobby.com")
+        self.assertEqual(defaults["social_youtube"], "")  # never auto-fill the retired DeltaCrown channel
 
     @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend", DEFAULT_FROM_EMAIL="noreply@deltacrown.xyz", SITE_URL="https://deltacrown.xyz")
     def test_otp_email_uses_official_png_and_keeps_verified_sender(self):

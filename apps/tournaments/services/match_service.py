@@ -65,6 +65,7 @@ from asgiref.sync import async_to_sync  # Module 6.1: Wrap async broadcast helpe
 
 # Module 2.x: In-app notification dispatch
 from apps.notifications.services import notify as _notify_users
+from apps.tournaments.services.notification_service import TournamentNotificationService
 
 logger = logging.getLogger(__name__)
 
@@ -290,17 +291,11 @@ class MatchService:
         
         # Notify opponent that this participant has checked in (Module 2.x)
         try:
-            from django.contrib.auth import get_user_model
-            _User = get_user_model()
-            _opponent_id = (
-                match.participant2_id
-                if participant_id == match.participant1_id
-                else match.participant1_id
-            )
-            _opponent = _User.objects.filter(id=_opponent_id).first()
-            if _opponent:
+            _opponents = TournamentNotificationService.match_players(
+                match, match.participant2_id if participant_id == match.participant1_id else match.participant1_id)
+            if _opponents:
                 _notify_users(
-                    [_opponent],
+                    _opponents,
                     event='match_checkin',
                     title=f"{match.participant1_name} vs {match.participant2_name} — opponent checked in",
                     body="Your opponent has checked in. Please check in to begin the match.",
@@ -525,17 +520,12 @@ class MatchService:
         
         # Notify opponent to confirm the submitted result (Module 2.x)
         try:
-            from django.contrib.auth import get_user_model
-            _User = get_user_model()
-            _opponent_id = (
-                match.participant2_id
-                if submitted_by_id == match.participant1_id
-                else match.participant1_id
-            )
-            _opponent = _User.objects.filter(id=_opponent_id).first()
-            if _opponent:
+            _side_one = {user.id for user in TournamentNotificationService.match_players(match, match.participant1_id)}
+            _opponents = TournamentNotificationService.match_players(
+                match, match.participant2_id if submitted_by_id in _side_one else match.participant1_id)
+            if _opponents:
                 _notify_users(
-                    [_opponent],
+                    _opponents,
                     event='match_result_pending',
                     title=f"{match.participant1_name} vs {match.participant2_name} — confirm result",
                     body="Your opponent has submitted a match result. Please review and confirm.",
@@ -934,8 +924,9 @@ class MatchService:
         ):
             def _notify_profile():
                 try:
-                    winner_user_ids = [match.winner_id] if match.winner_id else []
-                    loser_user_ids = [match.loser_id] if match.loser_id else []
+                    winner_user_ids, loser_user_ids = (
+                        [user.id for user in TournamentNotificationService.match_players(match, side)] if side else []
+                        for side in (match.winner_id, match.loser_id))
                     on_match_finalized(
                         match_id=match.id,
                         tournament_id=match.tournament_id,
@@ -950,10 +941,7 @@ class MatchService:
 
         # Notify both participants of dispute resolution
         try:
-            from django.contrib.auth import get_user_model
-            _User = get_user_model()
-            _pids = [p for p in [match.participant1_id, match.participant2_id] if p]
-            _participants = list(_User.objects.filter(id__in=_pids))
+            _participants = TournamentNotificationService.match_players(match)
             if _participants:
                 _notify_users(
                     _participants,
@@ -1090,10 +1078,7 @@ class MatchService:
         
         # Notify match participants of cancellation (Module 2.x)
         try:
-            from django.contrib.auth import get_user_model
-            _User = get_user_model()
-            _pids = [p for p in [match.participant1_id, match.participant2_id] if p]
-            _participants = list(_User.objects.filter(id__in=_pids))
+            _participants = TournamentNotificationService.match_players(match)
             if _participants:
                 _notify_users(
                     _participants,
@@ -1165,10 +1150,7 @@ class MatchService:
         
         # Notify match participants of forfeit (Module 2.x)
         try:
-            from django.contrib.auth import get_user_model
-            _User = get_user_model()
-            _pids = [p for p in [match.participant1_id, match.participant2_id] if p]
-            _participants = list(_User.objects.filter(id__in=_pids))
+            _participants = TournamentNotificationService.match_players(match)
             if _participants:
                 _notify_users(
                     _participants,
@@ -1322,8 +1304,8 @@ class MatchService:
             return False
 
         format_token = str(getattr(tournament, 'format', '') or '').strip().lower()
-        if match.bracket_id and format_token == str(Tournament.GROUP_PLAYOFF).lower():
-            return False  # a playoff tie needs a winner; only the group matches can be drawn
+        if match.bracket_id and format_token in (Tournament.GROUP_PLAYOFF, Tournament.SINGLE_ELIM, Tournament.DOUBLE_ELIM, Tournament.SWISS):
+            return False  # the next round needs a winner; only group and league matches can be drawn
         format_default = format_token in {
             str(Tournament.ROUND_ROBIN).lower(),
             str(Tournament.GROUP_PLAYOFF).lower(),
@@ -1408,12 +1390,15 @@ class MatchService:
         if match.tournament.status in (Tournament.COMPLETED, Tournament.ARCHIVED):
             return 'The tournament is already completed; this result can no longer change the winner.'
         from apps.brackets.models import BracketNode
-        node = BracketNode.objects.select_related('parent_node').filter(match=match).first()
-        parent_match_id = node.parent_node.match_id if node and node.parent_node_id else None
-        if parent_match_id:
+        node = BracketNode.objects.select_related('parent_node', 'bracket').filter(match=match).first()
+        next_match_ids = [node.parent_node.match_id] if node and node.parent_node_id else []
+        if node:
+            from apps.tournaments.services.bracket_service import BracketService
+            next_match_ids += [place.match_id for place, _slot in BracketService.loser_path(node)]
+        for next_match_id in filter(None, next_match_ids):
             # Only an untouched SCHEDULED downstream match may be re-seeded; check-in, ready, live,
             # result, dispute, forfeit or cancelled states (or any recorded check-in) are commitments.
-            downstream = Match.objects.select_for_update().filter(pk=parent_match_id).first()
+            downstream = Match.objects.select_for_update().filter(pk=next_match_id).first()
             if downstream and (
                 downstream.state != Match.SCHEDULED
                 or downstream.participant1_checked_in

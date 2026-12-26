@@ -210,6 +210,8 @@ class TournamentService:
             
             # Rules
             rules_text=clean_rich_text_source(data.get('rules_text', '')),
+            config=data.get('config', {}),
+            match_settings=data.get('match_settings', {}),
             social_discord=data.get('social_discord', ''),
             social_website=data.get('social_website', ''),
             support_info=clean_rich_text_source(data.get('support_info', '')),

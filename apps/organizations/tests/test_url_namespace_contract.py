@@ -26,11 +26,6 @@ class TestOrganizationsAPINamespace:
         url = reverse('organizations_api:validate_organization_name')
         assert url == '/organizations/api/vnext/organizations/validate-name/'
     
-    def test_validate_organization_badge_url_reverses(self):
-        """organizations_api:validate_organization_badge must be reversible."""
-        url = reverse('organizations_api:validate_organization_badge')
-        assert url == '/organizations/api/vnext/organizations/validate-badge/'
-    
     def test_validate_organization_slug_url_reverses(self):
         """organizations_api:validate_organization_slug must be reversible."""
         url = reverse('organizations_api:validate_organization_slug')
@@ -45,7 +40,6 @@ class TestOrganizationsAPINamespace:
         """All API endpoints must use organizations_api namespace (not just 'organizations')."""
         expected_urls = [
             'validate_organization_name',
-            'validate_organization_badge',
             'validate_organization_slug',
             'create_organization',
             'validate_team_name',

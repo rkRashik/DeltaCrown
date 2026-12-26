@@ -1960,7 +1960,8 @@ def build_profile_context(request_user: Optional[User], profile_user: User) -> D
             is_deleted=False
         ).filter(
             models.Q(participant1_id=profile_user.id) | 
-            models.Q(participant2_id=profile_user.id)
+            models.Q(participant2_id=profile_user.id),
+            tournament__participation_type=Tournament.SOLO,
         ).select_related('tournament').first()
         
         if live_match:
@@ -1982,7 +1983,7 @@ def build_profile_context(request_user: Optional[User], profile_user: User) -> D
             context['live_feed'] = {
                 'is_live': True,
                 'title': live_match.tournament.name if live_match.tournament else 'Live Match',
-                'subtitle': f'Round {live_match.round_number} â€¢ vs {opponent_name}',
+                'subtitle': f'Round {live_match.round_number} • vs {opponent_name}',
                 'cta_label': 'Watch Match',
                 'cta_url': match_url,
                 'stream_url': live_match.stream_url if live_match.stream_url else None,

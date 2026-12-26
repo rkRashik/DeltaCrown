@@ -10,6 +10,7 @@ import logging
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
+from django.db.models import Q
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import slugify
@@ -29,6 +30,7 @@ from apps.organizations.services.team_authority import (
     can_access_team_hq,
     can_manage_training,
 )
+from apps.organizations.services.team_invite_service import notify_team, team_admins
 
 logger = logging.getLogger(__name__)
 
@@ -96,7 +98,7 @@ class TeamTrainingService:
     @staticmethod
     @transaction.atomic
     def accept_scrim_request(*, scrim_request, accepting_team, actor, room_details=""):
-        scrim_request = ScrimRequest.objects.select_for_update().select_related(
+        scrim_request = ScrimRequest.objects.select_for_update(of=("self",)).select_related(
             "requesting_team", "accepted_team", "game"
         ).get(pk=scrim_request.pk)
 
@@ -131,7 +133,49 @@ class TeamTrainingService:
                 "Training scrim Match Room spawn failed for booking %s. Booking kept without match room.",
                 booking.pk,
             )
+        host = scrim_request.requesting_team
+        notify_team(team_admins(host), type="generic", title=f"{accepting_team.name} accepted your scrim",
+                    body=f"{timezone.localtime(scrim_request.scheduled_at):%a %d %b, %I:%M %p}. The match room is in Training.",
+                    url=f"/teams/{host.slug}/manage/#training", action_label="Open Training")
         return booking
+
+    @staticmethod
+    @transaction.atomic
+    def cancel(*, team, actor, kind, item_id):
+        """Call off a scrim or practice, or close a VOD review. Returns what to tell the person."""
+        TeamTrainingService.verify_team_ops_authority(actor, team, "change training plans")
+        if kind == "vods":
+            done = VodReview.objects.filter(pk=item_id, team=team, status=VodReview.Status.OPEN).update(
+                status=VodReview.Status.REVIEWED, updated_at=timezone.now())
+            message = "Marked as reviewed."
+        elif kind == "practice":
+            done = PracticeSession.objects.filter(pk=item_id, team=team, status=PracticeSession.Status.SCHEDULED).update(
+                status=PracticeSession.Status.CANCELLED, updated_at=timezone.now())
+            message = "Practice cancelled."
+        else:
+            from apps.tournaments.models import Match
+
+            scrim = ScrimRequest.objects.select_for_update(of=("self",)).filter(
+                Q(requesting_team=team) | Q(accepted_team=team), pk=item_id,
+                status__in=[ScrimRequest.Status.OPEN, ScrimRequest.Status.ACCEPTED],
+            ).select_related("requesting_team", "accepted_team").first()
+            done, message = bool(scrim), "Scrim cancelled."
+            if scrim:
+                booking = ScrimBooking.objects.filter(scrim_request=scrim).first()
+                if booking and booking.match_id:
+                    if not Match.objects.filter(pk=booking.match_id, state__in=[Match.SCHEDULED, Match.CHECK_IN, Match.READY]).update(state=Match.CANCELLED):
+                        raise ValidationError("This scrim has started, so it can't be cancelled.")
+                scrim.status = ScrimRequest.Status.CANCELLED
+                scrim.save(update_fields=["status", "updated_at"])
+                ScrimBooking.objects.filter(scrim_request=scrim).update(status=ScrimBooking.Status.CANCELLED, updated_at=timezone.now())
+                other = scrim.accepted_team if scrim.requesting_team_id == team.pk else scrim.requesting_team
+                if other:
+                    notify_team(team_admins(other), type="generic", title=f"{team.name} cancelled your scrim",
+                                body=f"It was planned for {timezone.localtime(scrim.scheduled_at):%a %d %b, %I:%M %p}.",
+                                url=f"/teams/{other.slug}/manage/#training", action_label="Open Training")
+        if not done:
+            raise ValidationError("This is already closed.")
+        return message
 
     @staticmethod
     def spawn_scrim_match_room(booking, *, actor=None):
@@ -231,7 +275,7 @@ class TeamTrainingService:
         ).exists():
             raise ValidationError("There is already an active tryout application for this player.")
 
-        return TryoutApplication.objects.create(
+        application = TryoutApplication.objects.create(
             team=team,
             applicant=applicant,
             game=game or TeamTrainingService.default_game_for_team(team),
@@ -242,6 +286,10 @@ class TeamTrainingService:
             profile_links=_clean_links(profile_links),
             notes=(notes or "")[:1200],
         )
+        notify_team(team_admins(team, exclude=applicant), type="join_request_received",
+                    title=f"@{applicant.username} wants to try out", body=f"New tryout application for {team.name}.",
+                    url=f"/teams/{team.slug}/manage/#tryouts", action_label="Review")
+        return application
 
     @staticmethod
     @transaction.atomic
@@ -269,7 +317,7 @@ class TeamTrainingService:
             ],
         ).exists():
             raise ValidationError("There is already an active tryout application for this player.")
-        return TryoutApplication.objects.create(
+        application = TryoutApplication.objects.create(
             team=team,
             applicant=applicant,
             invited_by=actor,
@@ -278,6 +326,10 @@ class TeamTrainingService:
             notes=(notes or "")[:1200],
             status=TryoutApplication.Status.INVITED,
         )
+        notify_team([applicant], type="generic", title=f"{team.name} invited you to a tryout",
+                    body="They will send you a time. You can see the status on the team page.",
+                    url=f"/teams/{team.slug}/", action_label="Open team page")
+        return application
 
     @staticmethod
     @transaction.atomic
@@ -295,6 +347,14 @@ class TeamTrainingService:
         application.review_notes = (review_notes or application.review_notes or "")[:1600]
         application.reviewed_by = actor
         application.save(update_fields=["status", "review_notes", "reviewed_by", "updated_at"])
+        team = application.team
+        told = {
+            TryoutApplication.Status.ACCEPTED: (f"You passed the tryout for {team.name}", "They can send you an offer to join the roster now."),
+            TryoutApplication.Status.REJECTED: (f"{team.name} declined your tryout", "Thanks for applying. You can try out for other teams."),
+        }.get(status)
+        if told:
+            notify_team([application.applicant], type="generic", title=told[0], body=told[1],
+                        url=f"/teams/{team.slug}/", action_label="Open team page")
         return application
 
     @staticmethod
@@ -332,7 +392,7 @@ class TeamTrainingService:
                 [application.applicant],
                 event="tryout.scheduled",
                 title=f"Tryout scheduled with {application.team.name}",
-                body=f"Your tryout is scheduled for {timezone.localtime(scheduled_at).strftime('%b %d, %I:%M %p')}.",
+                body=f"{timezone.localtime(scheduled_at):%a %d %b, %I:%M %p}. {session.room_details}".strip(),
                 url=f"/teams/{application.team.slug}/",
                 category="team",
                 fingerprint=f"tryout-scheduled:{session.pk}",
@@ -350,7 +410,7 @@ class TeamTrainingService:
         flow remains the roster source of truth.
         """
         application = (
-            TryoutApplication.objects.select_for_update()
+            TryoutApplication.objects.select_for_update(of=("self",))
             .select_related("team", "applicant", "join_request")
             .get(pk=application.pk)
         )
@@ -424,9 +484,9 @@ class TeamTrainingService:
                 recipient=application.applicant,
                 type=Notification.Type.JOIN_REQUEST_ACCEPTED,
                 title=f"Join offer from {team.name}",
-                body=f"{team.name} moved your tryout into the roster offer pipeline.",
+                body="Accept or decline it on the team page.",
                 url=f"/teams/{team.slug}/",
-                action_label="View Team",
+                action_label="Answer the offer",
                 action_url=f"/teams/{team.slug}/",
                 category="team",
                 action_object_id=join_request.pk,
@@ -467,6 +527,10 @@ class TeamTrainingService:
             focus=(focus or "")[:160],
             goals=(goals or "")[:1200],
         )
+        members = [m.user for m in team.vnext_memberships.filter(status=MembershipStatus.ACTIVE).exclude(user=actor).select_related("user")]
+        notify_team(members, type="generic", title=f"Practice: {session.title}",
+                    body=f"{timezone.localtime(session.scheduled_at):%a %d %b, %I:%M %p}, {session.duration_minutes} minutes.",
+                    url=f"/teams/{team.slug}/manage/#training", action_label="Open Training")
         if participant_ids:
             allowed_ids = list(
                 TeamMembership.objects.filter(

@@ -1,0 +1,50 @@
+/* Team invitations (/teams/invites/) and the join-by-link page (/teams/join/<code>/). Shared --olc tokens, light and dark. */
+.tiv { font-family: var(--olc-ui); color: var(--olc-ink); background: var(--olc-canvas); min-height: 100vh; padding: 40px 0 72px; }
+.tiv *, .tiv *::before { box-sizing: border-box; }
+.tiv :where(h1, h2, p, ul) { margin: 0; padding: 0; }
+.tiv ul { list-style: none; }
+.tiv :where(a) { color: inherit; text-decoration: none; }
+.tiv-wrap { max-width: 760px; margin: 0 auto; padding: 0 20px; display: grid; gap: 28px; }
+.tiv h1 { font-size: clamp(28px, 4vw, 38px); font-weight: 800; letter-spacing: -.025em; line-height: 1.1; }
+.tiv-lead { margin-top: 8px; font-size: 16px; line-height: 1.5; color: var(--olc-ink-2); }
+.tiv h2 { margin-bottom: 10px; font-size: 18px; font-weight: 750; letter-spacing: -.01em; }
+
+.tiv-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid var(--olc-rule-strong); background: transparent; color: var(--olc-ink) !important; font: 600 15px/1 var(--olc-ui); cursor: pointer; white-space: nowrap; transition: border-color .15s, background .15s, filter .15s; }
+.tiv-btn:hover { border-color: var(--olc-accent); }
+.tiv-btn--go { background: var(--olc-accent); border-color: var(--olc-accent); color: var(--olc-on-accent) !important; }
+.tiv-btn--go:hover { filter: brightness(1.06); }
+.tiv-btn:disabled { opacity: .5; cursor: progress; }
+.tiv :is(a, button):focus-visible { outline: 2px solid var(--olc-accent); outline-offset: 2px; }
+
+.tiv-list { border: 1px solid var(--olc-rule); border-radius: 20px; background: var(--olc-raised); overflow: hidden; }
+.tiv-list li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 16px; }
+.tiv-list li + li { border-top: 1px solid var(--olc-rule); }
+.tiv-crest { --size: 52px; display: grid; place-items: center; width: var(--size); height: var(--size); border-radius: 15px; overflow: hidden; background: var(--olc-high); box-shadow: 0 0 0 1px var(--olc-rule-strong); font-size: 15px; font-weight: 800; color: var(--olc-ink-2); }
+.tiv-crest img { width: 100%; height: 100%; object-fit: cover; }
+.tiv-t b { display: block; font-size: 16px; font-weight: 700; overflow-wrap: anywhere; }
+.tiv-t b a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.tiv-t span { display: block; margin-top: 2px; font-size: 14px; line-height: 1.45; color: var(--olc-muted); }
+.tiv-act { display: flex; gap: 8px; }
+
+.tiv-empty { padding: 36px 20px; border: 1px dashed var(--olc-rule-strong); border-radius: 20px; text-align: center; }
+.tiv-empty b { display: block; font-size: 17px; }
+.tiv-empty p { max-width: 44ch; margin: 6px auto 18px; font-size: 15px; line-height: 1.5; color: var(--olc-muted); }
+
+/* Join by link */
+.tiv-join { max-width: 480px; margin: 4vh auto 0; padding: 36px 28px 28px; border: 1px solid var(--olc-rule); border-radius: 26px; background: var(--olc-raised); box-shadow: var(--olc-shadow-card); text-align: center; }
+.tiv-join .tiv-crest { --size: 96px; margin: 0 auto 18px; border-radius: 26px; font-size: 26px; }
+.tiv-join h1 { font-size: 28px; }
+.tiv-facts { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin: 18px 0 24px !important; }
+.tiv-facts li { padding: 8px 14px; border-radius: 999px; background: var(--olc-high); font-size: 14px; font-weight: 600; color: var(--olc-ink-2); }
+.tiv-join .tiv-btn { width: 100%; min-height: 50px; }
+.tiv-join .tiv-btn + .tiv-btn, .tiv-join form + .tiv-btn { margin-top: 10px; }
+.tiv-note { margin: 0 0 18px !important; padding: 12px 14px; border-radius: 14px; background: color-mix(in oklab, var(--olc-warning) 13%, transparent); font-size: 15px; line-height: 1.5; text-align: left; }
+
+@media (max-width: 600px) {
+  .tiv { padding: 22px 0 96px; }
+  .tiv-wrap { padding: 0 16px; }
+  .tiv-list li { grid-template-columns: auto minmax(0, 1fr); }
+  .tiv-act { grid-column: 1 / -1; }
+  .tiv-act .tiv-btn { flex: 1; }
+  .tiv-join { margin-top: 0; padding: 28px 18px 18px; }
+}

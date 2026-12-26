@@ -1,296 +1,98 @@
-"""
-Tests for organization creation endpoints (P3-T7).
+"""Creating an organization: the page, the live name and address checks, and what gets saved."""
+from io import BytesIO
 
-Test Coverage:
-- Validation endpoints (name, badge, slug)
-- Creation endpoint (success + failure cases)
-- Field validation
-- Authentication requirements
-"""
-
-import pytest
-from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase
 from django.urls import reverse
-from rest_framework import status
-from rest_framework.test import APIClient
+from PIL import Image
 
-from apps.organizations.models import Organization, OrganizationProfile, OrganizationMembership
-
-User = get_user_model()
+from apps.organizations.models import Organization, OrganizationMembership
+from apps.organizations.tests.factories import TeamFactory, UserFactory
 
 
-@pytest.mark.django_db
-class TestValidateOrganizationName:
-    """Tests for /api/vnext/organizations/validate-name/"""
-    
-    def test_validate_name_available(self):
-        """Test that unique name is marked available"""
-        user = User.objects.create_user(username='testuser', password='pass123')
-        client = APIClient()
-        client.force_authenticate(user=user)
-        
-        url = reverse('organizations_api:validate_organization_name')
-        response = client.get(url, {'name': 'Unique Org Name'})
-        
-        assert response.status_code == status.HTTP_200_OK
-        assert response.data['ok'] is True
-        assert response.data['available'] is True
-    
-    def test_validate_name_taken(self):
-        """Test that existing name is marked unavailable"""
-        user = User.objects.create_user(username='testuser', password='pass123')
-        Organization.objects.create(name='Existing Org', slug='existing-org', ceo=user)
-        
-        client = APIClient()
-        client.force_authenticate(user=user)
-        
-        url = reverse('organizations_api:validate_organization_name')
-        response = client.get(url, {'name': 'Existing Org'})
-        
-        assert response.status_code == status.HTTP_200_OK
-        assert response.data['ok'] is False
-        assert response.data['available'] is False
-        assert 'name' in response.data['field_errors']
-    
-    def test_validate_name_case_insensitive(self):
-        """Test that name uniqueness check is case-insensitive"""
-        user = User.objects.create_user(username='testuser', password='pass123')
-        Organization.objects.create(name='TestOrg', slug='testorg', ceo=user)
-        
-        client = APIClient()
-        client.force_authenticate(user=user)
-        
-        url = reverse('organizations_api:validate_organization_name')
-        response = client.get(url, {'name': 'TESTORG'})
-        
-        assert response.status_code == status.HTTP_200_OK
-        assert response.data['available'] is False
-    
-    def test_validate_name_too_short(self):
-        """Test that short names are rejected"""
-        user = User.objects.create_user(username='testuser', password='pass123')
-        client = APIClient()
-        client.force_authenticate(user=user)
-        
-        url = reverse('organizations_api:validate_organization_name')
-        response = client.get(url, {'name': 'AB'})
-        
-        assert response.status_code == status.HTTP_200_OK
-        assert response.data['available'] is False
-        assert 'name' in response.data['field_errors']
-    
-    def test_validate_name_requires_auth(self):
-        """Test that authentication is required"""
-        client = APIClient()
-        url = reverse('organizations_api:validate_organization_name')
-        response = client.get(url, {'name': 'TestOrg'})
-        
-        assert response.status_code in [status.HTTP_401_UNAUTHORIZED, status.HTTP_403_FORBIDDEN]
+def png(name='crest.png'):
+    buf = BytesIO()
+    Image.new('RGB', (32, 32), '#CFA75A').save(buf, 'PNG')
+    return SimpleUploadedFile(name, buf.getvalue(), content_type='image/png')
 
 
-@pytest.mark.django_db
-class TestValidateOrganizationSlug:
-    """Tests for /api/vnext/organizations/validate-slug/"""
-    
-    def test_validate_slug_available(self):
-        """Test that unique slug is marked available"""
-        user = User.objects.create_user(username='testuser', password='pass123')
-        client = APIClient()
-        client.force_authenticate(user=user)
-        
-        url = reverse('organizations_api:validate_organization_slug')
-        response = client.get(url, {'slug': 'unique-slug'})
-        
-        assert response.status_code == status.HTTP_200_OK
-        assert response.data['ok'] is True
-        assert response.data['available'] is True
-    
-    def test_validate_slug_taken(self):
-        """Test that existing slug is marked unavailable"""
-        user = User.objects.create_user(username='testuser', password='pass123')
-        Organization.objects.create(name='Test Org', slug='test-org', ceo=user)
-        
-        client = APIClient()
-        client.force_authenticate(user=user)
-        
-        url = reverse('organizations_api:validate_organization_slug')
-        response = client.get(url, {'slug': 'test-org'})
-        
-        assert response.status_code == status.HTTP_200_OK
-        assert response.data['ok'] is False
-        assert response.data['available'] is False
+class CreateOrganizationTests(TestCase):
+    def setUp(self):
+        self.user = UserFactory()
+        self.client.force_login(self.user)
+        self.url = reverse('organizations_api:create_organization')
+
+    def create(self, **data):
+        return self.client.post(self.url, {'name': 'Syntax Esports', 'slug': 'syntax-esports', **data})
+
+    def test_saves_every_field_the_form_sends(self):
+        r = self.create(tag='syn', organization_type='pro', hq_city='Dhaka', region_code='BD', description='We play.', logo=png())
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertEqual(r.json()['organization_url'], '/orgs/syntax-esports/')
+        org = Organization.objects.get(slug='syntax-esports')
+        p = org.profile
+        self.assertEqual((org.ceo, org.description, p.tag, p.organization_type, p.hq_city, p.region_code),
+                         (self.user, 'We play.', 'SYN', 'pro', 'Dhaka', 'BD'))
+        self.assertTrue(org.logo)
+        self.assertFalse(org.badge)
+        self.assertEqual(OrganizationMembership.objects.get(organization=org).role, 'CEO')
+        org.logo.delete(save=False)
+
+    def test_crest_must_be_an_image(self):
+        r = self.create(logo=SimpleUploadedFile('crest.png', b'<script>1</script>', content_type='image/png'))
+        self.assertEqual((r.status_code, r.json()['details']['field']), (400, 'logo'))
+        self.assertFalse(Organization.objects.exists())
+
+    def test_settings_crest_must_be_an_image(self):
+        self.create()
+        r = self.client.post('/api/vnext/orgs/syntax-esports/settings/',
+                             {'logo': SimpleUploadedFile('a.svg', b'<svg onload="1"/>', content_type='image/svg+xml')})
+        self.assertEqual((r.status_code, r.json()['details']['field']), (400, 'logo'))
+
+    def test_errors_name_the_field(self):
+        Organization.objects.create(name='Taken', slug='taken', ceo=UserFactory())
+        for data, field in (({'name': 'TAKEN'}, 'name'), ({'slug': 'taken'}, 'slug'), ({'slug': 'settings'}, 'slug'), ({'tag': 'a b'}, 'tag')):
+            with self.subTest(data):
+                self.assertEqual(self.create(**data).json()['details'].get('field'), field)
+        self.assertIn('name', self.client.post(self.url, {}).json()['details'])
+
+    def test_name_without_latin_letters_needs_an_address(self):
+        r = self.client.post(self.url, {'name': 'ঢাকা ক্লাব'})
+        self.assertEqual(r.json()['details']['field'], 'slug')
+        self.assertEqual(self.create(name='ঢাকা ক্লাব', slug='dhaka-club').status_code, 201)
+
+    def test_one_organization_each(self):
+        self.create()
+        self.assertEqual(self.create(name='Second', slug='second').status_code, 403)
+        page = self.client.get(reverse('organizations:org_create'))
+        self.assertContains(page, 'You already own Syntax Esports')
+        self.assertNotContains(page, 'id="oc-form"')
+
+    def test_live_checks(self):
+        Organization.objects.create(name='Taken', slug='taken', ceo=UserFactory())
+        for field, value, ok in (('name', 'taken', False), ('name', 'Fresh', True), ('slug', 'taken', False),
+                                 ('slug', 'hub', False), ('slug', 'fresh', True)):
+            with self.subTest(value):
+                r = self.client.get(reverse(f'organizations_api:validate_organization_{field}'), {field: value})
+                self.assertIs(r.json()['ok'], ok)
+
+    def test_signed_out(self):
+        self.client.logout()
+        self.assertEqual(self.client.get(reverse('organizations:org_create')).status_code, 302)
+        self.assertIn(self.create().status_code, (401, 403))
 
 
-@pytest.mark.django_db
-class TestCreateOrganization:
-    """Tests for /api/vnext/organizations/create/"""
-    
-    def test_create_organization_minimal(self):
-        """Test creating organization with minimal required fields"""
-        user = User.objects.create_user(username='testuser', password='pass123')
-        client = APIClient()
-        client.force_authenticate(user=user)
-        
-        url = reverse('organizations_api:create_organization')
-        data = {
-            'name': 'Test Organization',
-            'slug': 'test-organization',
-        }
-        response = client.post(url, data)
-        
-        assert response.status_code == status.HTTP_200_OK
-        assert response.data['ok'] is True
-        assert 'organization_id' in response.data['data']
-        assert 'organization_slug' in response.data['data']
-        assert 'organization_url' in response.data['data']
-        
-        # Verify organization was created
-        org = Organization.objects.get(slug='test-organization')
-        assert org.name == 'Test Organization'
-        assert org.ceo == user
-        
-        # Verify profile was created
-        assert hasattr(org, 'profile')
-        assert org.profile.organization_type == 'club'
-        
-        # Verify CEO membership was created
-        membership = OrganizationMembership.objects.get(organization=org, user=user)
-        assert membership.role == 'CEO'
-    
-    def test_create_organization_full_data(self):
-        """Test creating organization with all fields"""
-        user = User.objects.create_user(username='testuser', password='pass123')
-        client = APIClient()
-        client.force_authenticate(user=user)
-        
-        url = reverse('organizations_api:create_organization')
-        data = {
-            'name': 'Pro Esports Org',
-            'slug': 'pro-esports',
-            'description': 'Professional esports organization',
-            'founded_year': 2020,
-            'organization_type': 'pro',
-            'hq_city': 'Dhaka',
-            'hq_address': 'Gulshan-1, Dhaka',
-            'business_email': 'business@pro-esports.com',
-            'region_code': 'BD',
-            'currency': 'BDT',
-            'payout_method': 'bank',
-            'brand_color': '#FF0000',
-        }
-        response = client.post(url, data)
-        
-        assert response.status_code == status.HTTP_200_OK
-        assert response.data['ok'] is True
-        
-        org = Organization.objects.get(slug='pro-esports')
-        assert org.description == 'Professional esports organization'
-        
-        profile = org.profile
-        assert profile.founded_year == 2020
-        assert profile.organization_type == 'pro'
-        assert profile.hq_city == 'Dhaka'
-        assert profile.business_email == 'business@pro-esports.com'
-        assert profile.currency == 'BDT'
-    
-    def test_create_organization_duplicate_name(self):
-        """Test that duplicate names are rejected"""
-        user = User.objects.create_user(username='testuser', password='pass123')
-        Organization.objects.create(name='Existing Org', slug='existing', ceo=user)
-        
-        client = APIClient()
-        client.force_authenticate(user=user)
-        
-        url = reverse('organizations_api:create_organization')
-        data = {
-            'name': 'Existing Org',
-            'slug': 'different-slug',
-        }
-        response = client.post(url, data)
-        
-        assert response.status_code == status.HTTP_400_BAD_REQUEST
-        assert response.data['ok'] is False
-        assert 'name' in response.data['field_errors']
-    
-    def test_create_organization_duplicate_slug(self):
-        """Test that duplicate slugs are rejected"""
-        user = User.objects.create_user(username='testuser', password='pass123')
-        Organization.objects.create(name='Org 1', slug='same-slug', ceo=user)
-        
-        client = APIClient()
-        client.force_authenticate(user=user)
-        
-        url = reverse('organizations_api:create_organization')
-        data = {
-            'name': 'Org 2',
-            'slug': 'same-slug',
-        }
-        response = client.post(url, data)
-        
-        assert response.status_code == status.HTTP_400_BAD_REQUEST
-        assert response.data['ok'] is False
-        assert 'slug' in response.data['field_errors']
-    
-    def test_create_organization_auto_slug(self):
-        """Test that slug is auto-generated from name if not provided"""
-        user = User.objects.create_user(username='testuser', password='pass123')
-        client = APIClient()
-        client.force_authenticate(user=user)
-        
-        url = reverse('organizations_api:create_organization')
-        data = {
-            'name': 'Auto Slug Org',
-        }
-        response = client.post(url, data)
-        
-        assert response.status_code == status.HTTP_200_OK
-        assert response.data['data']['organization_slug'] == 'auto-slug-org'
-    
-    def test_create_organization_requires_auth(self):
-        """Test that authentication is required"""
-        client = APIClient()
-        url = reverse('organizations_api:create_organization')
-        data = {'name': 'TestOrg'}
-        response = client.post(url, data)
-        
-        assert response.status_code in [status.HTTP_401_UNAUTHORIZED, status.HTTP_403_FORBIDDEN]
-    
-    def test_create_organization_missing_name(self):
-        """Test that name is required"""
-        user = User.objects.create_user(username='testuser', password='pass123')
-        client = APIClient()
-        client.force_authenticate(user=user)
-        
-        url = reverse('organizations_api:create_organization')
-        data = {}
-        response = client.post(url, data)
-        
-        assert response.status_code == status.HTTP_400_BAD_REQUEST
-        assert 'name' in response.data['field_errors']
+class DirectoryPagesTests(TestCase):
+    def test_every_page_number_is_reachable(self):
+        owner = UserFactory()
+        Organization.objects.bulk_create([
+            Organization(name=f'Org {i}', slug=f'org-{i}', public_id=f'ORG_T{i}', ceo=owner) for i in range(43)])
+        r = self.client.get(reverse('organizations:org_directory'))
+        self.assertContains(r, 'href="?page=2"')
 
-
-@pytest.mark.django_db
-class TestOrgCreatePageView:
-    """Tests for /orgs/create/ UI view"""
-    
-    def test_page_loads_authenticated(self):
-        """Test that page loads for authenticated users"""
-        user = User.objects.create_user(username='testuser', password='pass123')
-        client = APIClient()
-        client.force_authenticate(user=user)
-        
-        url = reverse('organizations:org_create')
-        response = client.get(url)
-        
-        assert response.status_code == status.HTTP_200_OK
-        assert b'Create Organization' in response.content
-    
-    def test_page_requires_auth(self):
-        """Test that page redirects for anonymous users"""
-        client = APIClient()
-        url = reverse('organizations:org_create')
-        response = client.get(url)
-        
-        # Should redirect to login
-        assert response.status_code == status.HTTP_302_FOUND
-        assert '/accounts/login/' in response.url
+    def test_a_new_empty_organization_does_not_start_at_the_top(self):
+        club = Organization.objects.create(name='Zeta club', slug='zeta', ceo=UserFactory())
+        TeamFactory(organization=club)
+        Organization.objects.create(name='Brand new', slug='brand-new', ceo=UserFactory())
+        r = self.client.get(reverse('organizations:org_directory'))
+        self.assertEqual([o.name for o in r.context['top_three_orgs']], ['Zeta club', 'Brand new'])

@@ -53,7 +53,7 @@ def test_week_schedule_lists_a_solo_players_own_match_and_skips_cancelled_ones()
     now = timezone.now()
     tournament = Tournament.objects.create(
         name="Solo Cup", slug=f"solo-{uuid.uuid4().hex[:8]}", game=game, organizer=organizer, format=Tournament.SINGLE_ELIMINATION,
-        participation_type="SOLO", max_participants=2, min_participants=2, registration_start=now, registration_end=now, tournament_start=now,
+        participation_type=Tournament.SOLO, max_participants=2, min_participants=2, registration_start=now, registration_end=now, tournament_start=now,
     )
     soon = now + timedelta(days=1)
     for n, state in enumerate((Match.SCHEDULED, Match.CANCELLED), start=1):
@@ -74,7 +74,7 @@ def _tournament(game, organizer, status="live", **extra):
     now = timezone.now()
     return Tournament.objects.create(
         name="Desk Cup", slug=f"desk-{uuid.uuid4().hex[:8]}", game=game, organizer=organizer, format=Tournament.SINGLE_ELIMINATION,
-        participation_type="SOLO", max_participants=4, min_participants=2, registration_start=now, registration_end=now, tournament_start=now,
+        participation_type=Tournament.SOLO, max_participants=4, min_participants=2, registration_start=now, registration_end=now, tournament_start=now,
         status=status, **extra,
     )
 

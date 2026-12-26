@@ -169,47 +169,6 @@ class TestPhase12TeamManagement:
         # Should be redirected or get 403
         assert response.status_code in [302, 403]
 
-    def test_member_invite_api_endpoint_exists(self, client):
-        """Test that member invite API endpoint is accessible"""
-        # Create user
-        user = User.objects.create_user(
-            username="team_captain",
-            email="captain@test.com",
-            password="testpass123"
-        )
-        
-        # Create game
-        game = Game.objects.create(
-            name="Test Game",
-            slug="test-game",
-            is_active=True
-        )
-        
-        # Create independent team
-        team = Team.objects.create(
-            name="Test Team",
-            slug="test-team",
-            game_id=game.id,
-            created_by=user,
-            status="ACTIVE",
-            organization=None
-        )
-        
-        # Create owner membership
-        TeamMembership.objects.create(
-            team=team,
-            user=user,
-            role="OWNER",
-            status="ACTIVE"
-        )
-        
-        # Login
-        client.force_login(user)
-        
-        # Check that invite endpoint exists
-        url = reverse('organizations_api:team_add_member', kwargs={'team_slug': team.slug})
-        assert url == f'/api/vnext/teams/{team.slug}/members/add/'
-
     def test_member_remove_api_endpoint_exists(self, client):
         """Test that member remove API endpoint is accessible"""
         # Create user

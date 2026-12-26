@@ -128,101 +128,17 @@ def organization_detail(request, org_slug):
 
 @login_required
 def org_create(request):
-    """
-    Organization creation wizard UI (P3-T7).
-    
-    Multi-step form for creating new organizations with:
-    - Step 1: Identity (name, ticker, slug, manifesto)
-    - Step 2: Operations (type, location, socials)
-    - Step 3: Treasury (payout method, currency)
-    - Step 4: Branding (logo, banner, colors)
-    - Step 5: Ratification (terms acceptance)
-    
-    Returns:
-        - 200: Renders org_create.html (Tailwind + custom JS wizard)
-        - 302: Redirects to login if not authenticated
-    
-    Note:
-        - Phase A: Demo UI only
-        - Phase B: Will wire to /api/vnext/organizations/create/
-    """
-    logger.info(
-        f"Organization create page accessed",
-        extra={
-            'event_type': 'org_create_accessed',
-            'user_id': request.user.id,
-            'username': request.user.username,
-        }
-    )
-    
+    """One-page create form; it posts to /api/vnext/organizations/create/. An owner sees their organization instead."""
     return render(request, 'organizations/org/org_create.html', {
-        'page_title': 'Create Organization',
+        'owned_org': Organization.objects.filter(ceo=request.user).first(),
         'countries': COUNTRIES,
         'default_country': DEFAULT_COUNTRY,
     })
 
 
-@login_required
 def org_hub(request, org_slug):
-    """
-    Organization Hub page (P3-T8 - Production).
-    
-    Centralized dashboard for organization management showing:
-    - Quick stats and overview (global rank, CP, earnings, team count)
-    - Active teams roster grid with game icons and rosters
-    - Recent activity feed
-    - Management actions (if authorized)
-    - Leadership panel
-    
-    Args:
-        org_slug: Organization URL slug
-    
-    Returns:
-        - 200: Renders org_hub.html with full context
-        - 404: Organization not found
-    
-    Performance:
-        - Optimized with select_related and prefetch_related
-        - Target: ≤15 queries per request
-    """
-    from apps.organizations.services.org_hub_service import get_org_hub_context
-    from apps.organizations.models import Organization
-    from django.http import Http404
-    from django.shortcuts import render
-    
-    try:
-        context = get_org_hub_context(org_slug=org_slug, user=request.user)
-        
-        logger.info(
-            f"Organization hub rendered",
-            extra={
-                'event_type': 'org_hub_rendered',
-                'user_id': request.user.id if request.user.is_authenticated else None,
-                'username': request.user.username if request.user.is_authenticated else 'anonymous',
-                'org_slug': org_slug,
-                'org_id': context['organization'].id,
-                'can_manage': context['can_manage'],
-                'team_count': context['stats']['team_count'],
-            }
-        )
-        
-        # Merge service context with page metadata
-        context.update({
-            'page_title': f"{context['organization'].name} Hub",
-        })
-        
-        return render(request, 'organizations/org/org_hub.html', context)
-        
-    except Organization.DoesNotExist:
-        logger.warning(
-            f"Organization hub 404",
-            extra={
-                'event_type': 'org_hub_not_found',
-                'user_id': request.user.id if request.user.is_authenticated else None,
-                'org_slug': org_slug,
-            }
-        )
-        raise Http404("Organization not found")
+    """Old hub address: the organization page shows the same things, so keep saved links working."""
+    return redirect('organizations:organization_detail', org_slug=org_slug)
 
 
 @login_required

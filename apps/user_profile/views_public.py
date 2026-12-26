@@ -399,7 +399,7 @@ def public_profile(request: HttpRequest, username: str) -> HttpResponse:
                 activity.append({
                     'type': 'ecommerce_order',
                     'description': f'Order #{order.id} - {order.get_status_display()}',
-                    'title': f'${order.total_price} â€¢ {order.items.count()} items',
+                    'title': f'${order.total_price} • {order.items.count()} items',
                     'date': order.created_at,
                     'order': order,
                     'url': f'/shop/orders/{order.id}/'

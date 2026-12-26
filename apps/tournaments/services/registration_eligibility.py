@@ -9,6 +9,7 @@ from django.contrib.auth.models import User
 from apps.tournaments.models import Tournament
 from apps.organizations.models import Organization, Team, TeamMembership
 from apps.common.display_time import format_local
+from apps.tournaments.services.lineup_limits import lineup_limits
 
 
 class EligibilityResult:
@@ -142,7 +143,7 @@ class RegistrationEligibilityService:
         """Check team-specific eligibility requirements including minimum roster size."""
         
         # Game-derived minimum roster size
-        min_roster = getattr(tournament.game, 'min_team_size', 1) or 1
+        min_roster = lineup_limits(tournament)['min_players']
         
         # Get user's teams for this game (via membership)
         user_teams = Team.objects.filter(

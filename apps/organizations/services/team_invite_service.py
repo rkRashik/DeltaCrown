@@ -6,6 +6,7 @@ Handles invite listing, acceptance, and decline operations for:
 2. TeamInvite records (email-based invites)
 """
 
+import logging
 from typing import Dict, List, Any, Optional
 from django.db import transaction
 from django.db.models import Q
@@ -14,10 +15,11 @@ from django.utils import timezone
 from dataclasses import dataclass
 
 from apps.organizations.models import Team, TeamMembership, TeamInvite, TeamMembershipEvent
-from apps.organizations.choices import MembershipStatus, MembershipEventType, TeamStatus
+from apps.organizations.choices import MembershipEventType, MembershipRole, MembershipStatus, RosterSlot, TeamStatus
 from apps.organizations.services.roster_capacity import roster_full_message, roster_locked_message
 
 User = get_user_model()
+logger = logging.getLogger(__name__)
 
 
 # ============================================================================
@@ -101,11 +103,11 @@ class InviteExpiredError(InviteServiceError):
 
 class InviteForbiddenError(InviteServiceError):
     """User not authorized to accept/decline this invite."""
-    def __init__(self):
+    def __init__(self, safe_message: str = "You are not authorized to respond to this invitation."):
         super().__init__(
             error_code="INVITE_FORBIDDEN",
             message="User not authorized for this invite",
-            safe_message="You are not authorized to respond to this invitation."
+            safe_message=safe_message
         )
 
 
@@ -130,6 +132,7 @@ class InviteConflictError(InviteServiceError):
                 f"({conflicting_team_name}). Leave that team first to accept this invitation."
             )
         )
+        self.team_name = conflicting_team_name
 
 
 class InviteRosterFullError(InviteConflictError):
@@ -153,6 +156,95 @@ def _assert_no_active_game_membership(user, team):
     )
     if conflicting_membership:
         raise InviteConflictError(conflicting_membership.team.name)
+
+
+# ============================================================================
+# Joining a team (the one door: invitations, links, join requests and offers all end here)
+# ============================================================================
+
+def team_admins(team, *, exclude=None):
+    """Everyone who runs this team: its owner and managers, and the organization's CEO and managers."""
+    who = Q(pk=team.created_by_id) | Q(
+        team_memberships__team=team, team_memberships__status=MembershipStatus.ACTIVE,
+        team_memberships__role__in=(MembershipRole.OWNER, MembershipRole.MANAGER))
+    if team.organization_id:
+        who |= Q(pk=team.organization.ceo_id) | Q(
+            organization_memberships__organization_id=team.organization_id,
+            organization_memberships__role__in=('CEO', 'MANAGER'))
+    return User.objects.filter(who, is_active=True).exclude(pk=getattr(exclude, 'pk', None)).distinct()
+
+
+def notify_team(users, *, type, title, body, url, action_label, action_type='', action_object_id=None):
+    """Team notices for these people. A failed notice never undoes the change it is about."""
+    from apps.notifications.models import Notification
+    try:
+        with transaction.atomic():
+            for user in users:
+                Notification.objects.create(
+                    recipient=user, type=type, title=title[:140], body=body, url=url, action_label=action_label, action_url=url,
+                    category='team', action_type=action_type, action_object_id=action_object_id)
+    except Exception:
+        logger.exception('Team notification failed: %s', title)
+
+
+def _slot_for(team, role):
+    """Where a new member stands: players start while there is room in the lineup, then wait as substitutes."""
+    if role in (MembershipRole.COACH, MembershipRole.ANALYST, MembershipRole.SUBSTITUTE):
+        return role
+    if role != MembershipRole.PLAYER:
+        return None
+    from apps.games.models.roster_config import GameRosterConfig
+    size = GameRosterConfig.objects.filter(game_id=team.game_id).values_list('max_team_size', flat=True).first()
+    starters = team.vnext_memberships.filter(status=MembershipStatus.ACTIVE, roster_slot=RosterSlot.STARTER).count()
+    return RosterSlot.STARTER if size is None or starters < size else RosterSlot.SUBSTITUTE
+
+
+@transaction.atomic
+def join_team(team, user, *, role=MembershipRole.PLAYER, actor=None, source=''):
+    """Put `user` on `team` and return the membership, or raise an InviteServiceError that says why not.
+
+    `actor` is who let them in (a manager answering a request); without one the player joined by themselves.
+    """
+    actor = actor or user
+    team = Team.objects.select_for_update(of=('self',)).select_related('organization').get(pk=team.pk)  # two people cannot take the last spot
+    if team.status != TeamStatus.ACTIVE:
+        raise InviteNotFoundError("The team is no longer active")
+    rows = {m.status: m for m in team.vnext_memberships.filter(user=user).order_by('joined_at', 'id')}
+    if MembershipStatus.ACTIVE in rows:
+        raise InviteAlreadyAcceptedError()
+    if MembershipStatus.SUSPENDED in rows:  # only the team can lift a suspension, never an invitation or a link
+        raise InviteForbiddenError("This player is suspended from the team. A manager can lift that in the roster.")
+    _assert_no_active_game_membership(user, team)
+    refused = roster_locked_message(team, actor) or roster_full_message(team, role)
+    if refused:
+        raise InviteRosterFullError(refused)
+
+    membership = rows.get(MembershipStatus.INVITED) or rows.get(MembershipStatus.INACTIVE) or TeamMembership(team=team, user=user)
+    returning = bool(membership.pk)
+    membership.status, membership.role, membership.roster_slot = MembershipStatus.ACTIVE, role, _slot_for(team, role)
+    membership.left_at, membership.left_reason, membership.is_tournament_captain = None, '', False
+    membership.save()
+    if returning:
+        TeamMembership.objects.filter(pk=membership.pk).update(joined_at=timezone.now())
+    TeamMembershipEvent.objects.create(
+        membership=membership, team=team, user=user, actor=actor, event_type=MembershipEventType.JOINED,
+        new_role=role, new_status=MembershipStatus.ACTIVE, metadata={'source': source})
+
+    # Whatever else was open between this player and this team is settled now.
+    now = timezone.now()
+    _paired_invites(user).filter(team=team, status='PENDING').update(status='ACCEPTED', responded_at=now)
+    from apps.organizations.models.join_request import TeamJoinRequest
+    TeamJoinRequest.objects.filter(team=team, user=user, status__in=TeamJoinRequest.OPEN).update(
+        status='ACCEPTED', reviewed_at=now, updated_at=now)
+
+    from apps.organizations.services.hub_cache import invalidate_hub_cache
+    from apps.organizations.services.profile_sync import sync_primary_team
+    invalidate_hub_cache(game_id=team.game_id)
+    sync_primary_team(user)
+    if actor == user:
+        notify_team(team_admins(team, exclude=user), type='roster_changed', title=f'@{user.username} joined {team.name}',
+                    body=f'@{user.username} is on the roster now.', url=f'/teams/{team.slug}/manage/#roster', action_label='Open roster')
+    return membership
 
 
 # ============================================================================
@@ -241,7 +333,7 @@ class TeamInviteService:
         
         # 2. Email invites (status=PENDING, matching user email)
         email_invites_qs = TeamInvite.objects.filter(
-            invited_email__iexact=user.email,
+            invited_email__iexact=user.email or 'no address',  # an account without an address never matches a blank one
             status='PENDING'
         ).select_related(
             'team',
@@ -405,41 +497,20 @@ class TeamInviteService:
         if state == 'revoked':
             raise InviteNotFoundError("Invite was withdrawn")
 
-        _assert_no_active_game_membership(membership.user, membership.team)
-        full = roster_locked_message(membership.team, membership.user) or roster_full_message(membership.team, membership.role)
-        if full:
-            raise InviteRosterFullError(full)
-        
-        # Accept: change status to ACTIVE
-        membership.status = MembershipStatus.ACTIVE
-        membership.save(update_fields=['status'])
-        _close_invites(pairs, 'ACCEPTED')
+        membership = join_team(membership.team, membership.user, role=membership.role, source='invite')
+        return TeamInviteService._joined(membership)
 
+    @staticmethod
+    def _joined(membership) -> Dict[str, Any]:
         team = membership.team
-        
-        # Create JOINED event for audit trail
-        TeamMembershipEvent.objects.create(
-            membership=membership,
-            team=team,
-            user=membership.user,
-            actor=membership.user,  # User accepted their own invite
-            event_type=MembershipEventType.JOINED,
-            new_role=membership.role,
-            new_status=MembershipStatus.ACTIVE,
-            metadata={'invite_accepted': True, 'invite_type': 'membership'},
-        )
-        
-        # Return team details
-        team_url = team.get_absolute_url()
-        
         return {
             'team_id': team.id,
             'team_slug': team.slug,
             'team_name': team.name,
-            'team_url': team_url,
+            'team_url': team.get_absolute_url(),
             'role': membership.role,
         }
-    
+
     @staticmethod
     @transaction.atomic
     def decline_membership_invite(membership_id: int, actor_user_id: int) -> Dict[str, Any]:
@@ -555,79 +626,15 @@ class TeamInviteService:
         if invite.team.status != TeamStatus.ACTIVE:
             raise InviteNotFoundError("The team is no longer active")
 
-        _assert_no_active_game_membership(user, invite.team)
-        
-        # Check if user already has membership (edge case: invited via both methods)
-        existing_membership = TeamMembership.objects.filter(
-            team=invite.team,
-            user=user
-        ).first()
-        
-        if existing_membership:
-            if existing_membership.status == MembershipStatus.SUSPENDED:
-                raise InviteForbiddenError()  # an old invitation never lifts a suspension
-            if existing_membership.status == MembershipStatus.ACTIVE:
-                # Already a member - just mark invite accepted
-                invite.status = 'ACCEPTED'
-                invite.responded_at = timezone.now()
-                invite.save(update_fields=['status', 'responded_at'])
-                raise InviteAlreadyAcceptedError()
-            else:
-                # Reactivate existing membership
-                existing_membership.status = MembershipStatus.ACTIVE
-                existing_membership.role = invite.role
-                existing_membership.save(update_fields=['status', 'role'])
-                
-                # Create JOINED event for reactivation
-                TeamMembershipEvent.objects.create(
-                    membership=existing_membership,
-                    team=invite.team,
-                    user=user,
-                    actor=user,
-                    event_type=MembershipEventType.JOINED,
-                    new_role=invite.role,
-                    new_status=MembershipStatus.ACTIVE,
-                    metadata={'invite_accepted': True, 'invite_type': 'email', 'reactivated': True},
-                )
-        else:
-            # Create new membership
-            membership = TeamMembership.objects.create(
-                team=invite.team,
-                user=user,
-                role=invite.role,
-                status=MembershipStatus.ACTIVE
-            )
-            
-            # Create JOINED event for new membership
-            TeamMembershipEvent.objects.create(
-                membership=membership,
-                team=invite.team,
-                user=user,
-                actor=user,
-                event_type=MembershipEventType.JOINED,
-                new_role=invite.role,
-                new_status=MembershipStatus.ACTIVE,
-                metadata={'invite_accepted': True, 'invite_type': 'email'},
-            )
-        
-        # Mark invite accepted
-        invite.status = 'ACCEPTED'
-        invite.responded_at = timezone.now()
-        invite.invited_user = user  # Link user
-        invite.save(update_fields=['status', 'responded_at', 'invited_user'])
-        
-        # Return team details
-        team = invite.team
-        team_url = team.get_absolute_url()
-        
-        return {
-            'team_id': team.id,
-            'team_slug': team.slug,
-            'team_name': team.name,
-            'team_url': team_url,
-            'role': invite.role,
-        }
-    
+        if invite.team.vnext_memberships.filter(user=user, status=MembershipStatus.ACTIVE).exists():
+            invite.status, invite.responded_at = 'ACCEPTED', timezone.now()
+            invite.save(update_fields=['status', 'responded_at'])
+            raise InviteAlreadyAcceptedError()
+
+        membership = join_team(invite.team, user, role=invite.role, source='email invite')
+        TeamInvite.objects.filter(pk=invite.pk).update(status='ACCEPTED', responded_at=timezone.now(), invited_user=user)
+        return TeamInviteService._joined(membership)
+
     @staticmethod
     @transaction.atomic
     def decline_email_invite(token: str, actor_user_id: int) -> Dict[str, Any]:

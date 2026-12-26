@@ -5,7 +5,7 @@ Sprint 1: Overview, Lifecycle Transition, Alert serializers.
 Sprint 2: Participant list, detail, bulk action serializers.
 Sprint 3: Emergency Sub, Free Agent, Waitlist, Guest/Fee Waiver serializers.
 Sprint 4: Payment, Revenue, Bounty, KYC serializers.
-Sprint 5: Bracket, Group, Schedule, Pipeline serializers.
+Sprint 5: Bracket, Group, Schedule serializers.
 """
 
 from rest_framework import serializers
@@ -392,7 +392,7 @@ class BountyCreateInputSerializer(serializers.Serializer):
 
 class BountyAssignInputSerializer(serializers.Serializer):
     """Input for assigning a bounty."""
-    user_id = serializers.IntegerField()
+    user_id = serializers.IntegerField(required=False, allow_null=True)
     registration_id = serializers.IntegerField(required=False, allow_null=True)
     reason = serializers.CharField(required=False, default='', allow_blank=True)
 
@@ -422,7 +422,7 @@ class KYCReviewInputSerializer(serializers.Serializer):
 
 
 # ═══════════════════════════════════════════════════════════════
-# Sprint 5 — Brackets, Groups, Schedule, Pipelines
+# Sprint 5 — Brackets, Groups, Schedule
 # ═══════════════════════════════════════════════════════════════
 
 class BracketSerializer(serializers.Serializer):
@@ -560,17 +560,4 @@ class BreakInsertInputSerializer(serializers.Serializer):
     label = serializers.CharField(default='Break', max_length=100)
 
 
-class PipelineSerializer(serializers.Serializer):
-    """Read serializer for qualifier pipeline."""
-    id = serializers.CharField()
-    name = serializers.CharField()
-    description = serializers.CharField(allow_blank=True)
-    status = serializers.CharField()
-    stages = serializers.ListField(child=serializers.DictField())
-    created_at = serializers.CharField()
 
-
-class PipelineCreateInputSerializer(serializers.Serializer):
-    """Input for creating a qualifier pipeline."""
-    name = serializers.CharField(max_length=200)
-    description = serializers.CharField(required=False, default='', allow_blank=True)

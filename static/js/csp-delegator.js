@@ -34,6 +34,7 @@
  *
  * SUBMIT:
  *   data-submit-action="Namespace.method"     → calls on form submit (preventDefault)
+ *   data-submit-args='[1]'                    → arguments before the event; the pressed button shows progress
  *
  * IMAGE FALLBACK:
  *   data-fallback-src="/path/to/fallback.png" → sets src on error
@@ -328,7 +329,7 @@
     if (form) {
       e.preventDefault();
       var resolvedSubmit = resolve(form.getAttribute('data-submit-action'));
-      if (resolvedSubmit) resolvedSubmit.fn.call(resolvedSubmit.ctx, e);
+      if (resolvedSubmit) markBusy(e.submitter, resolvedSubmit.fn.apply(resolvedSubmit.ctx, parseArgs(form.getAttribute('data-submit-args')).concat(e)), false);
       return;
     }
     // data-submit-confirm (window.confirm before submit)

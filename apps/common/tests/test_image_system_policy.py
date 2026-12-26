@@ -21,7 +21,7 @@ User = get_user_model()
 ON = override_settings(OWNLOBBY_PUBLIC_DERIVATIVES=True)
 
 EDITED_TEMPLATES = [
-    "organizations/teams/team_directory.html", "organizations/teams/partials/find_team_v2.html",
+    "organizations/teams/find_team.html",
     "teams/partials/_card.html", "organizations/org/org_directory.html", "tournaments/components/_tournament_card.html",
     "tournaments/detailPages/_hero.html", "tournaments/detailPages/detail.html", "tournaments/list.html",
     "tournaments/public/player/my_tournaments.html", "tournaments/hub/hub.html",

@@ -87,9 +87,13 @@ class MatchScoreView(TOCBaseView):
     """S6-B2: Submit / override score."""
 
     def post(self, request, slug, pk):
+        games = request.data.get('games')
         try:
-            p1_score = int(request.data.get('participant1_score'))
-            p2_score = int(request.data.get('participant2_score'))
+            if games is not None:  # a series: the score is the number of games won, counted on the server
+                p1_score = p2_score = 0
+            else:
+                p1_score = int(request.data.get('participant1_score'))
+                p2_score = int(request.data.get('participant2_score'))
         except (TypeError, ValueError):
             return Response(
                 {'error': 'participant1_score and participant2_score must be integers'},
@@ -139,6 +143,7 @@ class MatchScoreView(TOCBaseView):
                 winner_side=winner_side,
                 football_stats=football_stats,
                 admin_note=admin_note,
+                games=games,
             )
         except ValueError as exc:
             return Response({'error': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
@@ -150,7 +155,10 @@ class MatchMarkLiveView(TOCBaseView):
     """S6-B3: Mark match as live."""
 
     def post(self, request, slug, pk):
-        data = TOCMatchesService.mark_live(pk, self.tournament)
+        try:
+            data = TOCMatchesService.mark_live(pk, self.tournament)
+        except ValueError as exc:
+            return Response({'error': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         bump_toc_scopes(self.tournament.id, 'matches', 'overview', 'analytics')
         return Response(data)
 
@@ -354,7 +362,7 @@ class MatchVerifyView(TOCBaseView):
 
         p1_score = None
         p2_score = None
-        if action in ('confirm', 'dispute'):
+        if action == 'confirm':
             raw_p1 = request.data.get('participant1_score')
             raw_p2 = request.data.get('participant2_score')
             try:
@@ -416,15 +424,17 @@ class MatchSeriesStatusView(TOCBaseView):
         return Response(data)
 
     def patch(self, request, slug, pk):
-        """PATCH /series/ with {best_of: 1|3|5} to set series format."""
+        """PATCH /series/ with {best_of: 1|3|5|7} to set series format."""
         from apps.tournaments.models.match import Match
         try:
             match = Match.objects.get(pk=pk, tournament=self.tournament, is_deleted=False)
         except Match.DoesNotExist:
             return Response({'error': 'Match not found'}, status=status.HTTP_404_NOT_FOUND)
         best_of = request.data.get('best_of')
-        if best_of not in (1, 3, 5):
-            return Response({'error': 'best_of must be 1, 3, or 5'}, status=status.HTTP_400_BAD_REQUEST)
+        if best_of not in (1, 3, 5, 7):
+            return Response({'error': 'best_of must be 1, 3, 5 or 7'}, status=status.HTTP_400_BAD_REQUEST)
+        if match.state in (Match.COMPLETED, Match.FORFEIT, Match.CANCELLED):
+            return Response({'error': 'This match is finished, so its length cannot change.'}, status=status.HTTP_400_BAD_REQUEST)
         match.best_of = best_of
         match.save(update_fields=['best_of'])
         from apps.tournaments.services.match_service import MatchService
@@ -432,53 +442,16 @@ class MatchSeriesStatusView(TOCBaseView):
         return Response(MatchService.get_series_status(match))
 
 
-class MatchSeriesGameView(TOCBaseView):
-    """POST /api/toc/{slug}/matches/{pk}/series/game/ — Submit a single game score."""
-
-    def post(self, request, slug, pk):
-        from apps.tournaments.models.match import Match
-        from apps.tournaments.services.match_service import MatchService
-        from django.core.exceptions import ValidationError
-        try:
-            match = Match.objects.get(pk=pk, tournament=self.tournament, is_deleted=False)
-        except Match.DoesNotExist:
-            return Response({'error': 'Match not found'}, status=status.HTTP_404_NOT_FOUND)
-        try:
-            game_number = int(request.data.get('game_number', 0))
-            p1_score = int(request.data.get('participant1_score', 0))
-            p2_score = int(request.data.get('participant2_score', 0))
-            match = MatchService.submit_game_score(
-                match=match,
-                game_number=game_number,
-                participant1_score=p1_score,
-                participant2_score=p2_score,
-                submitted_by_id=request.user.id,
-            )
-            bump_toc_scopes(self.tournament.id, 'matches', 'overview', 'analytics')
-            return Response(MatchService.get_series_status(match))
-        except ValidationError as e:
-            return Response({'error': str(e)}, status=status.HTTP_400_BAD_REQUEST)
-        except (TypeError, ValueError) as e:
-            return Response({'error': f'Invalid data: {e}'}, status=status.HTTP_400_BAD_REQUEST)
-
-
 class MatchEvidenceActionView(TOCBaseView):
     """
     POST /api/toc/<slug>/matches/<pk>/evidence-action/
 
-    P3.4 — Admin review actions on the Evidence tab. Every action writes
-    an audit entry and preserves evidence. Available ``action`` values:
+    What the organizer can do with a result a player sent. The official score itself is
+    always saved through ``score/``.
 
-    ``mark_review``       — Flag for staff review (result_status=staff_review_required).
-    ``accept_ocr``        — Override submission scores with OCR extracted values
-                            and mark side's submission confirmed.
-    ``use_submitted``     — Discard OCR suggestion; keep participant submitted scores
-                            and mark submission confirmed.
     ``request_resubmit``  — Reject a side's submission (status=rejected) so they
                             can upload again. Param: ``side`` (1 or 2).
-    ``rescan``            — Re-run OCR on both sides. Wraps the existing scan
-                            endpoint logic.
-    ``clear_review_flag`` — Remove review flag from workflow (back to pending).
+    ``rescan``            — Read both sides' screenshots again in the background.
     """
 
     def post(self, request, slug, pk):
@@ -510,121 +483,6 @@ class MatchEvidenceActionView(TOCBaseView):
             li[WORKFLOW_KEY] = wf
             match.lobby_info = li
             match.save(update_fields=["lobby_info", "updated_at"])
-
-        if action == "mark_review":
-            li, wf = _get_workflow()
-            wf["result_status"] = "staff_review_required"
-            _save_workflow(li, wf)
-            _write_audit_entry(
-                match=match, action="mark_review",
-                detail=f"Flagged for staff review by {request.user.username}. {note}",
-                user_id=user_id,
-            )
-            _broadcast_evidence_update(match)
-            bump_toc_scopes(self.tournament.id, "matches")
-            return Response({"updated": True, "result_status": "staff_review_required"})
-
-        if action == "clear_review_flag":
-            li, wf = _get_workflow()
-            cur = str(wf.get("result_status") or "")
-            if cur in {"staff_review_required", "ocr_review_needed"}:
-                wf["result_status"] = "pending"
-            _save_workflow(li, wf)
-            _write_audit_entry(match=match, action="review_flag_cleared",
-                               detail=f"Review flag cleared by {request.user.username}. {note}",
-                               user_id=user_id)
-            _broadcast_evidence_update(match)
-            bump_toc_scopes(self.tournament.id, "matches")
-            return Response({"updated": True})
-
-        if action in {"accept_ocr", "use_submitted"}:
-            side = int(body.get("side") or 0)
-            if side not in (1, 2):
-                return Response({"error": "side (1 or 2) is required."}, status=status.HTTP_400_BAD_REQUEST)
-            team_id = match.participant1_id if side == 1 else match.participant2_id
-            sub = (
-                MatchResultSubmission.objects
-                .filter(match=match, submitted_by_team_id=team_id, is_archived=False)
-                .order_by("-submitted_at")
-                .first()
-            )
-            if not sub:
-                return Response({"error": f"No submission found for side {side}."}, status=status.HTTP_404_NOT_FOUND)
-
-            if action == "accept_ocr":
-                from apps.tournaments.services.evidence_flagging import _extracted_p1_p2
-                ep1, ep2 = _extracted_p1_p2(sub.ocr_extracted or {})
-                if ep1 is None or ep2 is None:
-                    return Response({"error": "No extracted scores available. Run scan first."}, status=status.HTTP_400_BAD_REQUEST)
-                # 1 — Update the submission row with OCR scores.
-                payload = sub.raw_result_payload if isinstance(sub.raw_result_payload, dict) else {}
-                payload["score_p1"] = ep1
-                payload["score_p2"] = ep2
-                payload["accepted_from_ocr"] = True
-                sub.raw_result_payload = payload
-                # score_for/against from each side's POV: side1.for=p1, side2.for=p2.
-                sub.score_for     = ep1 if side == 1 else ep2
-                sub.score_against = ep2 if side == 1 else ep1
-                sub.status = MatchResultSubmission.STATUS_CONFIRMED
-                sub.confirmed_at = timezone.now()
-                sub.confirmed_by_user_id = user_id
-                sub.save(update_fields=[
-                    "raw_result_payload", "score_for", "score_against",
-                    "status", "confirmed_at", "confirmed_by_user",
-                ])
-                # 2 — Sync workflow.result_submissions[side] so match-room
-                #     and TOC both reflect the accepted score on the next
-                #     lobby_info read. Without this, the participant's
-                #     original (rejected) scores stay in the workflow dict.
-                li, wf = _get_workflow()
-                rs = wf.get("result_submissions") if isinstance(wf.get("result_submissions"), dict) else {}
-                rs[str(side)] = {
-                    "submission_id": sub.id,
-                    "score_for":     int(sub.score_for),
-                    "score_against": int(sub.score_against),
-                    "submitted_at":  sub.submitted_at.isoformat() if sub.submitted_at else None,
-                    "note":          sub.submitter_notes or "",
-                    "accepted_from_ocr": True,
-                }
-                wf["result_submissions"] = rs
-                # If BOTH sides are now confirmed, update result_status to
-                # reflect the accepted state for re-verification.
-                other_side_str = "2" if side == 1 else "1"
-                other_rs = rs.get(other_side_str)
-                if isinstance(other_rs, dict):
-                    wf["result_status"] = "ocr_accepted_pending_verify"
-                _save_workflow(li, wf)
-                _write_audit_entry(
-                    match=match, action="accept_ocr",
-                    detail=f"Side {side} OCR result accepted ({ep1}–{ep2}) by {request.user.username}. Workflow updated. {note}",
-                    user_id=user_id,
-                )
-            else:  # use_submitted
-                sub.status = MatchResultSubmission.STATUS_CONFIRMED
-                sub.confirmed_at = timezone.now()
-                sub.confirmed_by_user_id = user_id
-                sub.save(update_fields=["status", "confirmed_at", "confirmed_by_user"])
-                # Sync workflow submission so both surfaces show the same scores.
-                li, wf = _get_workflow()
-                rs = wf.get("result_submissions") if isinstance(wf.get("result_submissions"), dict) else {}
-                rs[str(side)] = {
-                    "submission_id": sub.id,
-                    "score_for":     int(sub.score_for) if sub.score_for is not None else 0,
-                    "score_against": int(sub.score_against) if sub.score_against is not None else 0,
-                    "submitted_at":  sub.submitted_at.isoformat() if sub.submitted_at else None,
-                    "note":          sub.submitter_notes or "",
-                }
-                wf["result_submissions"] = rs
-                _save_workflow(li, wf)
-                _write_audit_entry(
-                    match=match, action="use_submitted",
-                    detail=f"Side {side} submitted scores confirmed (OCR discarded) by {request.user.username}. Workflow updated. {note}",
-                    user_id=user_id,
-                )
-
-            _broadcast_evidence_update(match)
-            bump_toc_scopes(self.tournament.id, "matches")
-            return Response({"updated": True, "submission_id": sub.id, "action": action})
 
         if action == "request_resubmit":
             side = int(body.get("side") or 0)
@@ -724,170 +582,8 @@ class MatchEvidenceActionView(TOCBaseView):
                 "message": "Scan tasks queued. Evidence tab will update when scans complete.",
             })
 
-        if action == "verify_result":
-            # Runs the full confirmation pipeline via TOCMatchesService so
-            # bracket advance, notifications, completion hooks, and analytics
-            # all fire correctly — NOT a direct score flip.
-            #
-            # Score resolution priority:
-            #   1. workflow.staged_override (admin-staged via override_score)
-            #   2. workflow.result_submissions[1/2] (participant-submitted)
-            #   3. match.participant1/2_score (legacy fallback)
-            from apps.tournaments.api.toc.matches_service import TOCMatchesService
-            li, wf = _get_workflow()
-
-            p1_score = None
-            p2_score = None
-            score_source = ""
-
-            # 1. Staged admin override takes priority.
-            staged = wf.get("staged_override") if isinstance(wf.get("staged_override"), dict) else {}
-            if staged.get("participant1_score") is not None:
-                try:
-                    p1_score = int(staged["participant1_score"])
-                    p2_score = int(staged["participant2_score"])
-                    score_source = "staged_override"
-                except (TypeError, ValueError):
-                    pass
-
-            # 2. Participant submissions.
-            if p1_score is None:
-                rs = wf.get("result_submissions") or {}
-                s1_rs = rs.get("1") or {}
-                s2_rs = rs.get("2") or {}
-                if isinstance(s1_rs, dict) and s1_rs.get("score_for") is not None:
-                    try:
-                        p1_score = int(s1_rs["score_for"])
-                        p2_score = int(s1_rs["score_against"])
-                        score_source = "participant_submission"
-                    except (TypeError, ValueError):
-                        pass
-
-            # 3. Match model direct (fallback).
-            if p1_score is None and match.participant1_score is not None:
-                p1_score = match.participant1_score
-                p2_score = match.participant2_score
-                score_source = "match_model"
-
-            if p1_score is None or p2_score is None:
-                return Response(
-                    {
-                        "error": (
-                            "No scores available to verify. Participants must submit scores, "
-                            "or use 'Stage Score Override' first."
-                        ),
-                        "code": "missing_scores",
-                    },
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
-
-            # Build a descriptive notes string so the pipeline audit trail
-            # (ResultVerificationLog, audit_service timeline) clearly shows
-            # the origin — e.g. "Result verified from Evidence Review via
-            # staged_override" rather than the vague "other" fallback.
-            verify_notes_parts = [
-                "Result verified from Evidence Review",
-                f"via {score_source.replace('_', ' ')}",
-            ]
-            if note:
-                verify_notes_parts.append(note)
-            verify_notes = ". ".join(verify_notes_parts)
-
-            try:
-                result = TOCMatchesService.verify_match(
-                    match_id=match.id,
-                    tournament=self.tournament,
-                    action="confirm",
-                    user_id=user_id,
-                    p1_score=p1_score,
-                    p2_score=p2_score,
-                    # ``notes`` is passed through to _action_confirm; the pipeline
-                    # stores it in ResultVerificationLog.notes so the audit trail
-                    # shows human-readable origin rather than a blank or "other".
-                    notes=verify_notes,
-                    reason_code="other",  # confirm path ignores reason_code; note carries detail
-                )
-            except Exception as exc:
-                return Response(
-                    {"error": f"Verification pipeline failed: {exc}"},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
-
-            # Clear any staged override now that result is confirmed.
-            if score_source == "staged_override":
-                li2, wf2 = _get_workflow()
-                if "staged_override" in wf2:
-                    wf2.pop("staged_override")
-                    _save_workflow(li2, wf2)
-
-            _write_audit_entry(
-                match=match, action="verify_result",
-                detail=(
-                    f"Result verified ({p1_score}–{p2_score}) by "
-                    f"{request.user.username}. Score source: {score_source}. {note}"
-                ),
-                user_id=user_id,
-            )
-            _broadcast_evidence_update(match)
-            bump_toc_scopes(self.tournament.id, "matches")
-            return Response({"updated": True, "verified": True,
-                             "score_source": score_source, "result": result})
-
-        if action == "override_score":
-            # B1 — Stage-only override. Does NOT run the bracket/completion
-            # pipeline. Admin must subsequently click "Verify Result" to
-            # finalize through the canonical path.
-            #
-            # Separating staging from finalization means:
-            #   * Bracket advances exactly once (in verify_result).
-            #   * Notifications / analytics fire once via the pipeline.
-            #   * The audit trail clearly shows two steps: stage → verify.
-            p1 = body.get("participant1_score")
-            p2 = body.get("participant2_score")
-            try:
-                p1_score = int(p1)
-                p2_score = int(p2)
-            except (TypeError, ValueError):
-                return Response(
-                    {"error": "participant1_score and participant2_score must be integers."},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
-
-            li, wf = _get_workflow()
-            # Record the staged override — verify_result will consume this.
-            wf["staged_override"] = {
-                "participant1_score": p1_score,
-                "participant2_score": p2_score,
-                "note": note,
-                "by_user_id": user_id,
-                "by_username": request.user.username,
-                "staged_at": timezone.now().isoformat(),
-            }
-            wf["result_status"] = "score_staged_for_override"
-            # Do NOT write to match.participant1_score / match.participant2_score
-            # and do NOT set final_result — the match is NOT yet finalized.
-            _save_workflow(li, wf)
-
-            _write_audit_entry(
-                match=match, action="stage_score_override",
-                detail=(
-                    f"Score override STAGED ({p1_score}–{p2_score}) by "
-                    f"{request.user.username}. Bracket unchanged. "
-                    f"Click Verify Result to finalize. {note}"
-                ),
-                user_id=user_id,
-            )
-            _broadcast_evidence_update(match)
-            bump_toc_scopes(self.tournament.id, "matches")
-            return Response({
-                "staged": True,
-                "participant1_score": p1_score,
-                "participant2_score": p2_score,
-                "message": "Score staged. Bracket unchanged. Click Verify Result to finalize through the pipeline.",
-            })
-
         return Response(
-            {"error": f"Unknown action '{action}'. Valid: mark_review, clear_review_flag, accept_ocr, use_submitted, request_resubmit, rescan, verify_result, override_score."},
+            {"error": f"Unknown action '{action}'. Valid: request_resubmit, rescan."},
             status=status.HTTP_400_BAD_REQUEST,
         )
 

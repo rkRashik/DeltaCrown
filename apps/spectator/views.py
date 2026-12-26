@@ -74,8 +74,7 @@ def tournament_list_view(request):
     GET /spectator/
 
     Lists public tournaments that are open for registration or live. Each card
-    links to the legacy ID route, which redirects to the canonical public page
-    (spectate page for live events, tournament page otherwise).
+    links to the legacy ID route, which redirects to the tournament page.
 
     Context:
         tournament_data (list): dicts with ``tournament`` and ``participant_count``
@@ -108,12 +107,9 @@ def tournament_spectator_view(request, tournament_id):
     Legacy spectator page: GET /spectator/tournaments/<int:tournament_id>/
 
     The ID-based spectator page was replaced by the public tournament pages.
-    Redirects to the live/completed spectate page, or to the tournament page
-    otherwise. Drafts and pending tournaments return 404.
+    Drafts and pending tournaments return 404.
     """
     tournament = _public_tournament_or_404(tournament_id)
-    if tournament.status in (Tournament.LIVE, Tournament.COMPLETED):
-        return redirect('tournaments:spectate', slug=tournament.slug)
     return redirect('tournaments:detail', slug=tournament.slug)
 
 

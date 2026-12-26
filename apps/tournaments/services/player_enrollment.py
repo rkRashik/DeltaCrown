@@ -89,8 +89,8 @@ def _team_snapshot(team, game):
             'player_role': m.player_role or '',
         }
         passport = passports.get(m.user_id)
-        if passport and passport.ign:
-            entry['game_id'] = passport.ign
+        if passport and passport.player_id:
+            entry['game_id'] = passport.player_id
         snapshot.append(entry)
     return snapshot
 
@@ -120,7 +120,7 @@ def register(actor, user, tournament: Tournament, *, team=None, game_id: str = '
                 return None
             from apps.tournaments.services.quick_join_service import existing_passport
             passport = existing_passport(user, tournament.game)
-            data['game_id'] = (game_id or '').strip() or (passport.ign if passport else '')
+            data['game_id'] = (game_id or '').strip() or (passport.player_id if passport else '')
             data['ign'] = (ign or '').strip() or (passport.in_game_name or passport.ign if passport else '') or user.username
             registration = RegistrationService.register_participant(
                 tournament_id=tournament.id, user=user, registration_data=data, waitlist=True,

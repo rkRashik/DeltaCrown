@@ -95,7 +95,7 @@ def is_match_participant(user: User, match) -> tuple[bool, Optional[str]]:
     """
     
     # Check if tournament is team-based
-    if match.tournament.registration_type == 'team':
+    if match.tournament.participation_type == 'team':
         # Team match: Check team rosters
         return is_team_match_participant(user, match)
     else:
@@ -160,7 +160,7 @@ def get_eligible_teammates(user: User, match) -> List[User]:
         return []
     
     # Check if team match
-    if match.tournament.registration_type != 'team':
+    if match.tournament.participation_type != 'team':
         # 1v1 match: No teammates (only opponent)
         return []
     
@@ -253,7 +253,7 @@ def create_endorsement(
     eligible_teammates = get_eligible_teammates(endorser, match)
     
     # For 1v1 matches, opponent is the only other participant
-    if match.tournament.registration_type != 'team':
+    if match.tournament.participation_type != 'team':
         # In 1v1, can only endorse opponent (no teammates)
         # Get opponent user
         opponent_id = (
@@ -528,7 +528,7 @@ def get_match_participants(match) -> List[User]:
     """
     participants = []
     
-    if match.tournament.registration_type == 'team':
+    if match.tournament.participation_type == 'team':
         # Team match: Get all team members
         from apps.organizations.models import TeamMembership
         

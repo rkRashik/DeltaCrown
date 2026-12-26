@@ -119,17 +119,31 @@
     $('[data-m-name]', msheet).textContent = member.name; $('[data-m-sub]', msheet).textContent = member.sub;
     $('[data-m-role]', msheet).value = member.role;
     $('[data-m-slot]', msheet).value = member.slot === 'SUBSTITUTE' ? 'SUBSTITUTE' : 'STARTER';
-    var cap = $('[data-m-captain]', msheet); if (cap) cap.checked = member.captain;
+    $('[data-m-player]', msheet).value = member.player_role; $('[data-m-display]', msheet).value = member.display_name;
+    $('[data-m-captain]', msheet).checked = member.captain;
+    var full = member.edit === 'full';
+    [['role-wrap', full], ['suspend', full], ['remove', full], ['captain-wrap', member.edit !== 'self']].forEach(function (x) { $('[data-m-' + x[0] + ']', msheet).hidden = !x[1]; });
     syncSlot(); msheet.showModal();
   });
-  function syncSlot() { var r = $('[data-m-role]', msheet).value; $('[data-m-slot-wrap]', msheet).hidden = !(r === 'PLAYER' || r === 'SUBSTITUTE'); }
+  function plays(role) { return member.edit !== 'self' && ['PLAYER', 'SUBSTITUTE', 'OWNER'].indexOf(role) > -1; }
+  function memberRole() { return member.edit === 'full' ? $('[data-m-role]', msheet).value : member.role; }
+  function syncSlot() { $('[data-m-slot-wrap]', msheet).hidden = !plays(memberRole()); }
   if (msheet) {
     $('[data-m-role]', msheet).addEventListener('change', syncSlot);
     $('[data-m-save]', msheet).addEventListener('click', function (e) {
-      var role = $('[data-m-role]', msheet).value, body = { role: role };
-      if (role === 'PLAYER' || role === 'SUBSTITUTE') body.roster_slot = $('[data-m-slot]', msheet).value;
-      var cap = $('[data-m-captain]', msheet); if (cap) body.assign_captain = cap.checked ? 'true' : 'false';
+      var body = { player_role: $('[data-m-player]', msheet).value.trim(), display_name: $('[data-m-display]', msheet).value.trim() };
+      if (member.edit === 'full') body.role = memberRole();
+      if (plays(memberRole())) body.roster_slot = $('[data-m-slot]', msheet).value;
+      if (member.edit !== 'self') body.assign_captain = $('[data-m-captain]', msheet).checked ? 'true' : 'false';
       busy(e.currentTarget, api('members/' + member.id + '/role/', body)).then(function () { toast('Saved'); reloadSoon(); }, function () {});
+    });
+    $('[data-m-photo]', msheet).addEventListener('change', function () {
+      var file = this.files[0]; this.value = ''; if (!file) return;
+      if (file.size > 5 * 1024 * 1024) { toast('That image is over 5 MB.', true); return; }
+      var fd = new FormData(); fd.append('roster_image', file); toast('Uploading…');
+      fetch(API + 'members/' + member.id + '/roster-photo/', { method: 'POST', credentials: 'same-origin', headers: { 'X-CSRFToken': CSRF }, body: fd })
+        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok) throw new Error(d.error || 'Upload failed. Try again.'); }); })
+        .then(function () { toast('Photo saved'); reloadSoon(); }, function (err) { toast(err.message, true); });
     });
     $('[data-m-remove]', msheet).addEventListener('click', function (e) {
       var btn = e.currentTarget;
@@ -146,6 +160,25 @@
     var who = $('[data-i-who]', inv).value.trim(); if (!who) { toast('Enter a username or email', true); return; }
     busy(e.currentTarget, api('invite/', { username_or_email: who, role: $('[data-i-role]', inv).value })).then(function () { toast('Invite sent'); reloadSoon(); }, function () {});
   });
+  if (inv) {
+    var who = $('[data-i-who]', inv), list = $('#hq-players', inv), typing;
+    who.addEventListener('input', function () {
+      clearTimeout(typing);
+      typing = setTimeout(function () {
+        if (who.value.trim().length < 2) return;
+        get('search-players/?q=' + encodeURIComponent(who.value.trim())).then(function (d) {
+          list.textContent = '';
+          d.results.forEach(function (u) { var o = document.createElement('option'); o.value = u.username; o.label = u.display_name; list.appendChild(o); });
+        }, function () {});
+      }, 250);
+    });
+    $('[data-i-reset]', inv).addEventListener('click', function (e) {
+      var btn = e.currentTarget;
+      ask({ title: 'Reset the invite link?', text: 'The old link stops working for everyone who has it. Share the new one again.', ok: 'Reset link' }).then(function (yes) {
+        if (yes) busy(btn, api('invite-link/', { regenerate: true })).then(function () { toast('Link reset. Use "share a link" to copy the new one.'); }, function () {});
+      });
+    });
+  }
   $$('[data-hq-share]').forEach(function (b) {
     b.addEventListener('click', function () {
       busy(b, api('invite-link/', {})).then(function (d) {
@@ -169,11 +202,11 @@
   });
 
   /* Profile and settings */
-  $$('[data-hq-form="settings"]').forEach(function (f) {
+  $$('[data-hq-form]').forEach(function (f) {
     f.addEventListener('submit', function (e) {
       e.preventDefault();
       var body = {}; new FormData(f).forEach(function (v, k) { body[k] = v; });
-      busy($('[type=submit]', f), api('settings/', body)).then(function () { toast('Saved'); f.dispatchEvent(new Event('hq:saved')); }, function () {});
+      busy($('[type=submit]', f), api(f.dataset.hqForm + '/', body)).then(function () { toast('Saved'); f.dispatchEvent(new Event('hq:saved')); }, function () {});
     });
   });
   /* Logo and banner upload, team colours */
@@ -215,11 +248,6 @@
       api('settings/', body).then(function () { toast('Saved'); }, function (err) { toast(err.message, true); });
     });
   });
-  var lock = $('[data-hq-lock]');
-  if (lock) lock.addEventListener('change', function () {
-    api('roster/lock/', { locked: lock.checked }).then(function () { toast(lock.checked ? 'Roster locked' : 'Roster unlocked'); }, function (err) { lock.checked = !lock.checked; toast(err.message, true); });
-  });
-
   /* Danger zone */
   var leave = $('[data-hq-leave]');
   if (leave) leave.addEventListener('click', function () {

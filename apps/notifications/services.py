@@ -384,8 +384,9 @@ class NotificationActionService:
     @staticmethod
     @transaction.atomic
     def _accept_team_invite(user: User, invite_id: int) -> dict:
+        from apps.organizations.services.team_invite_service import (
+            InviteAlreadyAcceptedError, InviteConflictError, InviteRosterFullError, InviteServiceError, join_team)
         TeamInvite = apps.get_model("organizations", "TeamInvite")
-        TeamMembership = apps.get_model("organizations", "TeamMembership")
 
         try:
             invite = TeamInvite.objects.select_related("team").select_for_update().get(id=invite_id)
@@ -410,10 +411,8 @@ class NotificationActionService:
                 error_code="team_invite_already_processed",
             )
 
-        now = timezone.now()
-        if invite.expires_at and invite.expires_at < now:
-            invite.status = "EXPIRED"
-            invite.save(update_fields=["status"])
+        if invite.is_expired():
+            invite.mark_expired_if_needed()
             raise NotificationActionError(
                 "This invite has expired.",
                 status_code=409,
@@ -421,45 +420,17 @@ class NotificationActionService:
             )
 
         team = invite.team
-        if not team.organization_id:
-            existing = TeamMembership.objects.filter(
-                user=user,
-                game_id=team.game_id,
-                organization_id__isnull=True,
-                status="ACTIVE",
-            ).exclude(team=team).first()
-            if existing:
-                raise NotificationActionError(
-                    "You already have an active independent team for this game.",
-                    status_code=409,
-                    error_code="independent_team_conflict",
-                )
-
-        from apps.organizations.services.roster_capacity import roster_locked_message
-        locked = roster_locked_message(team, user)
-        if locked:
-            raise NotificationActionError(locked, status_code=400, error_code="roster_locked")
-
-        invite.status = "ACCEPTED"
-        invite.responded_at = now
-        invite.save(update_fields=["status", "responded_at"])
-
-        membership, created = TeamMembership.objects.get_or_create(
-            team=team,
-            user=user,
-            defaults={
-                "role": invite.role,
-                "status": "ACTIVE",
-                "game_id": team.game_id,
-                "organization_id": team.organization_id,
-            },
-        )
-        if not created:
-            membership.role = invite.role
-            membership.status = "ACTIVE"
-            membership.game_id = team.game_id
-            membership.organization_id = team.organization_id
-            membership.save(update_fields=["role", "status", "game_id", "organization_id"])
+        try:
+            join_team(team, user, role=invite.role, source="invite")
+        except InviteAlreadyAcceptedError:
+            TeamInvite.objects.filter(pk=invite.pk).update(status="ACCEPTED", responded_at=timezone.now())
+        except InviteRosterFullError as exc:
+            raise NotificationActionError(
+                exc.safe_message, status_code=400, error_code="roster_locked" if team.roster_locked else "roster_full") from exc
+        except InviteConflictError as exc:
+            raise NotificationActionError(exc.safe_message, status_code=409, error_code="independent_team_conflict") from exc
+        except InviteServiceError as exc:
+            raise NotificationActionError(exc.safe_message, status_code=400, error_code=exc.error_code.lower()) from exc
 
         consumed = NotificationActionService._consume_action_notifications(
             user=user,
@@ -622,7 +593,7 @@ def _resolve_email(target: Any) -> Optional[str]:
 
 
 def _to_user_model(target: Any) -> Optional[User]:
-    """Normalize target to accounts.User (UserProfile ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ .user; User ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ itself)."""
+    """Normalize target to accounts.User (UserProfile -> .user; a User stays as it is)."""
     if getattr(target, "user", None) and getattr(getattr(target, "user"), "_meta", None):
         usr = target.user
         if getattr(usr._meta, "model_name", "") == "user":
@@ -963,7 +934,7 @@ class NotificationService:
                         _queue_after_commit(send_email_notification, [notification.id])
                     except Exception:
                         logger.warning(
-                            "Email notification queuing failed (broker down?) â€” "
+                            "Email notification queuing failed (broker down?) — "
                             "in-app notification %s still delivered", notification.id,
                         )
             
@@ -1253,10 +1224,10 @@ class NotificationService:
         
         if new_rank < old_rank:
             direction = "up"
-            emoji = "ðŸ“ˆ"
+            emoji = "📈"
         else:
             direction = "down"
-            emoji = "ðŸ“‰"
+            emoji = "📉"
         
         title = f"{emoji} Ranking Update: {team.name}"
         body = f"Your team moved {direction} from #{old_rank} to #{new_rank} ({points_change:+} points)"
@@ -1353,7 +1324,7 @@ class NotificationService:
         """
         from django.urls import reverse
         
-        title = f"ðŸ’° Payout Received: {amount} coins"
+        title = f"💰 Payout Received: {amount} coins"
         body = f"Your team received {amount} coins! Reason: {reason}"
         url = reverse('organizations:team_detail', kwargs={'team_slug': team.slug})
         
@@ -1379,7 +1350,7 @@ class NotificationService:
         """
         from django.urls import reverse
         
-        title = f"ðŸ† Achievement Unlocked: {achievement.title}"
+        title = f"🏆 Achievement Unlocked: {achievement.title}"
         body = f"Your team earned: {achievement.description}"
         url = reverse('organizations:team_detail', kwargs={'team_slug': team.slug})
         
@@ -1479,7 +1450,7 @@ class NotificationService:
             )
             
             logger.info(
-                f"Follow notification created: follower={follower_user.username} â†’ "
+                f"Follow notification created: follower={follower_user.username} → "
                 f"followee={followee_user.username} (notif_id={notification.id})"
             )
             
@@ -1487,7 +1458,7 @@ class NotificationService:
             
         except Exception as e:
             logger.error(
-                f"Failed to create follow notification: follower={follower_user.username} â†’ "
+                f"Failed to create follow notification: follower={follower_user.username} → "
                 f"followee={followee_user.username}, error: {e}",
                 exc_info=True
             )

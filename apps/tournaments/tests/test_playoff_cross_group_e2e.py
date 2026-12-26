@@ -309,8 +309,6 @@ def test_20_player_playoff_cross_group_51_matches_full_lifecycle():
     assert p3_page.status_code == 200
     assert p3_page.context["match_core"]["code"] == "P3"
     assert p3_page.context["match_core"]["participant1_name"] == p3["a"]["name"]
-    # Spectators count the QF/SF/Final slots that are still waiting for a winner (TA-11): 40 + 11.
-    assert client.get(f"/tournaments/{tournament.slug}/spectate/").context["total_matches"] == 51
 
     # Quarter-Finals (Round 2): verify exact fixed pairings
     qf_matches = list(

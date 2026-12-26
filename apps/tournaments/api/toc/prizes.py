@@ -6,7 +6,7 @@ Backs the modern Prizes & Awards tab:
   GET  /api/toc/<slug>/prizes/
   POST /api/toc/<slug>/prizes/save/
   POST /api/toc/<slug>/prizes/publish/
-  POST /api/toc/<slug>/prizes/claims/<claim_id>/action/
+  POST /api/toc/<slug>/prizes/fund/, fund/return/, send/ and <prize_id>/
 """
 
 from __future__ import annotations
@@ -14,15 +14,18 @@ from __future__ import annotations
 import logging
 
 from django.core.cache import cache
+from django.core.exceptions import ValidationError
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.response import Response
 
 from apps.tournaments.api.toc.base import TOCBaseView
 from apps.tournaments.api.toc.cache_utils import bump_toc_scopes
-from apps.tournaments.models import PrizeClaim, PrizeTransaction, Registration, TournamentResult
+from apps.tournaments.models import Registration, TournamentResult
 from apps.organizations.models import Team
+from apps.tournaments.services import prize_delivery
 from apps.tournaments.services.bracket_service import BracketService
+from apps.tournaments.services.completion_truth import ensure_post_finalization
 from apps.tournaments.services.participant_identity import ParticipantIdentityService
 from apps.tournaments.services.placement_service import PlacementService
 from apps.tournaments.services.prize_config_service import PrizeConfigService
@@ -47,7 +50,7 @@ def _registration_label(registration):
         return str(team.name)
     user = getattr(registration, 'user', None)
     if user:
-        return getattr(user, 'username', '') or getattr(user, 'email', '') or f'User #{user.pk}'
+        return getattr(user, 'username', '') or f'User #{user.pk}'
     return f'Registration #{registration.pk}'
 
 
@@ -56,12 +59,9 @@ def _registration_subtitle(registration):
     if getattr(registration, 'status', None):
         parts.append(str(registration.status).replace('_', ' ').title())
     team = getattr(registration, '_resolved_team', None) or getattr(registration, 'team', None)
-    user = getattr(registration, 'user', None)
     if team and getattr(team, 'tag', None):
         parts.append(str(team.tag))
-    if user and getattr(user, 'email', None):
-        parts.append(str(user.email))
-    return ' · '.join(parts)
+    return ', '.join(parts)
 
 
 class PrizeConfigView(TOCBaseView):
@@ -94,6 +94,8 @@ class PrizeConfigSaveView(TOCBaseView):
                 request.data or {},
                 actor=request.user,
             )
+        except ValidationError as e:
+            return Response({'error': ' '.join(e.messages)}, status=status.HTTP_400_BAD_REQUEST)
         except (TypeError, ValueError) as e:
             return Response({'error': str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -126,6 +128,8 @@ class PrizePublishView(TOCBaseView):
             )
         try:
             PlacementService.persist_standings(self.tournament, actor=request.user)
+        except ValidationError as e:
+            return Response({'error': ' '.join(e.messages), 'status': 'failed'}, status=status.HTTP_400_BAD_REQUEST)
         except Exception as e:
             logger.exception('Prize publish failed for %s', slug)
             return Response(
@@ -133,114 +137,65 @@ class PrizePublishView(TOCBaseView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        ensure_post_finalization(self.tournament, actor=request.user)  # published places end the event everywhere
         bump_toc_scopes(self.tournament.id, 'overview', 'analytics', 'standings', 'prizes')
         _invalidate_rewards_cache(self.tournament)
         payload = TournamentRewardsReadModel.toc_payload(
             self.tournament,
             user=request.user,
         )
+        prize_delivery.tell_winners(self.tournament)
         payload['status'] = 'published'
         return Response(payload)
 
 
-class PrizeClaimActionView(TOCBaseView):
-    """
-    POST /api/toc/<slug>/prizes/claims/<claim_id>/action/
+class _PrizeDeliveryView(TOCBaseView):
+    """Changes for staff who handle payments. Each answers with the fresh prize screen, or a plain sentence."""
 
-    Supports the claim lifecycle the current models actually have:
-    review/approve -> processing, reject -> rejected, mark_paid -> paid.
-    No automated payout is faked here; mark_paid records manual payout state.
-    """
+    required_capabilities = ('approve_payments',)
 
-    def post(self, request, slug, claim_id):
-        if not _has_any(self.tournament, request.user, ['full_access', 'approve_payments']):
-            return Response(
-                {'error': 'You do not have permission to manage prize claims.'},
-                status=status.HTTP_403_FORBIDDEN,
-            )
-
-        claim = (
-            PrizeClaim.objects
-            .select_related('prize_transaction', 'prize_transaction__tournament')
-            .filter(
-                id=claim_id,
-                prize_transaction__tournament=self.tournament,
-            )
-            .first()
-        )
-        if not claim:
-            return Response(
-                {'error': 'Prize claim not found.'},
-                status=status.HTTP_404_NOT_FOUND,
-            )
-
-        action = str((request.data or {}).get('action') or '').strip().lower()
-        notes = str((request.data or {}).get('notes') or '').strip()[:1000]
-        payment_reference = str((request.data or {}).get('payment_reference') or '').strip()[:160]
-        payment_note = str((request.data or {}).get('payment_note') or '').strip()[:1000]
-
-        if action in {'review', 'approve'}:
-            claim.status = PrizeClaim.STATUS_PROCESSING
-        elif action == 'reject':
-            claim.status = PrizeClaim.STATUS_REJECTED
-        elif action == 'mark_paid':
-            claim.status = PrizeClaim.STATUS_PAID
-            claim.paid_at = timezone.now()
-        else:
-            return Response(
-                {'error': 'Action must be review, approve, reject, or mark_paid.'},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        if notes:
-            existing = (claim.admin_notes or '').strip()
-            claim.admin_notes = f'{existing}\n{notes}'.strip() if existing else notes
-        claim_details = claim.claim_details or {}
-        if action == 'mark_paid' and (payment_reference or payment_note):
-            payment_review = claim_details.get('payment_review')
-            if not isinstance(payment_review, dict):
-                payment_review = {}
-            payment_review.update({
-                'payment_reference': payment_reference,
-                'payment_note': payment_note,
-                'marked_paid_by_id': request.user.id,
-                'marked_paid_at': timezone.now().isoformat(),
-            })
-            claim_details['payment_review'] = payment_review
-            claim.claim_details = claim_details
-        claim.save(update_fields=['status', 'paid_at', 'admin_notes', 'claim_details', 'updated_at'])
-
-        transaction = claim.prize_transaction
-        tx_fields = []
-        if action in {'review', 'approve'}:
-            if transaction.status != PrizeTransaction.Status.PENDING:
-                transaction.status = PrizeTransaction.Status.PENDING
-                tx_fields.append('status')
-            note = 'Manual payout approved for organizer fulfillment.'
-        elif action == 'reject':
-            transaction.status = PrizeTransaction.Status.FAILED
-            tx_fields.append('status')
-            note = 'Prize claim rejected.'
-        else:
-            transaction.status = PrizeTransaction.Status.COMPLETED
-            transaction.processed_by = request.user
-            tx_fields.extend(['status', 'processed_by'])
-            note = 'Manual payout marked paid from TOC Results & Achievements.'
-        if note and note not in (transaction.notes or ''):
-            transaction.notes = f'{transaction.notes}\n{note}'.strip() if transaction.notes else note
-            tx_fields.append('notes')
-        if tx_fields:
-            tx_fields.append('updated_at')
-            transaction.save(update_fields=list(dict.fromkeys(tx_fields)))
-
+    def post(self, request, slug, **kwargs):
+        try:
+            self.act(request, request.data or {}, **kwargs)
+        except prize_delivery.PrizeError as e:
+            return Response({'error': str(e)}, status=status.HTTP_400_BAD_REQUEST)
         bump_toc_scopes(self.tournament.id, 'overview', 'analytics', 'standings', 'prizes')
         _invalidate_rewards_cache(self.tournament)
-        payload = TournamentRewardsReadModel.toc_payload(
-            self.tournament,
-            user=request.user,
-        )
-        payload['status'] = 'claim_updated'
-        return Response(payload)
+        return Response(TournamentRewardsReadModel.toc_payload(self.tournament, user=request.user))
+
+
+class PrizeFundView(_PrizeDeliveryView):
+    """POST prizes/fund/ {amount, from_platform}: put coins into the event."""
+
+    def act(self, request, data):
+        prize_delivery.add_coins(self.tournament, request.user, data.get('amount'), from_platform=data.get('from_platform') is True)
+
+
+class PrizeFundReturnView(_PrizeDeliveryView):
+    """POST prizes/fund/return/: coins no prize needs go back to the wallets they came from."""
+
+    def act(self, request, data):
+        fund = TournamentRewardsReadModel.toc_payload(self.tournament, user=request.user)['operations']['fund']
+        prize_delivery.return_coins(self.tournament, request.user, fund['need'])
+
+
+class PrizeSendView(_PrizeDeliveryView):
+    """POST prizes/send/: every coin prize that is still open goes to its winner's wallet."""
+
+    def act(self, request, data):
+        prize_delivery.send_coins(self.tournament, request.user)
+
+
+class PrizeRowView(_PrizeDeliveryView):
+    """POST prizes/<id>/ {action: sent | ask_again}: money and items the organizer sends themselves."""
+
+    def act(self, request, data, prize_id):
+        if data.get('action') == 'sent':
+            prize_delivery.mark_sent(self.tournament, request.user, prize_id, str(data.get('reference') or '').strip())
+        elif data.get('action') == 'ask_again':
+            prize_delivery.ask_again(self.tournament, prize_id, str(data.get('reason') or '').strip())
+        else:
+            raise prize_delivery.PrizeError('Choose what to do with this prize.')
 
 
 class PrizeRecipientSearchView(TOCBaseView):
@@ -305,8 +260,11 @@ class PrizePlacementAssignView(TOCBaseView):
                 status=status.HTTP_403_FORBIDDEN,
             )
 
-        rank = int((request.data or {}).get('rank') or 0)
-        recipient_id = int((request.data or {}).get('recipient_id') or 0)
+        try:
+            rank = int(request.data.get('rank') or 0)
+            recipient_id = int(request.data.get('recipient_id') or 0)
+        except (TypeError, ValueError):
+            return Response({'error': 'Choose a place and a player from the list.'}, status=status.HTTP_400_BAD_REQUEST)
         if rank not in {1, 2, 3, 4}:
             return Response({'error': 'Rank must be 1, 2, 3, or 4.'}, status=status.HTTP_400_BAD_REQUEST)
         recipient = (

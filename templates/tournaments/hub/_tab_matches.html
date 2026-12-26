@@ -7,7 +7,7 @@
 
   <header class="hx-head">
     <div>
-      <h2>{% if tournament.format == 'battle_royale' %}My lobbies{% else %}My matches{% endif %}</h2>
+      <h2>{% if tournament.format == 'battle_royale' %}Lobbies{% else %}My matches{% endif %}</h2>
       <p data-hub-timezone></p>
     </div>
   </header>
@@ -15,7 +15,7 @@
   <section id="hub-mm-ribbon" class="hx-rib" aria-label="Your results so far" hidden></section>
 
   {% comment %}── Check-in ─{% endcomment %}
-  {% if check_in_status == 'open' or check_in_status == 'not_open' %}
+  {% if check_in_status == 'open' or check_in_status == 'not_open' and not is_post_completion %}
   <section class="hx-card hx-banner">
     <span class="hx-glyph" data-tone="{% if is_checked_in %}success{% elif check_in_status == 'open' %}warning{% else %}info{% endif %}"><i data-lucide="{% if is_checked_in %}circle-check-big{% elif check_in_status == 'open' %}hand{% else %}clock-3{% endif %}" aria-hidden="true"></i></span>
     <p><b>{% if is_checked_in %}You're checked in{% elif check_in_status == 'open' %}Check in now{% else %}Check-in opens soon{% endif %}</b></p>
@@ -29,7 +29,6 @@
 
   {% comment %}── Active ─{% endcomment %}
   <section class="hx-mmwrap">
-    {% if tournament.format == 'battle_royale' %}<div class="hx-card__h"><h2>Lobbies</h2></div>{% endif %}
     <div id="matches-skeleton" class="hx-skel" aria-hidden="true"><span></span><span></span></div>
     <div id="hub-match-cards" class="hx-stack hidden"></div>
     <div id="matches-empty" class="hx-empty hidden">
@@ -37,7 +36,7 @@
       <p><b>Waiting for a match</b>Your matchup appears here once it's confirmed.</p>
       <div class="hx-empty__a">
         <button type="button" class="hx-btn hx-btn--quiet" data-click="HubEngine.switchTab" data-click-args='["rulebook"]'>Rulebook</button>
-        <button type="button" class="hx-btn hx-btn--quiet" data-click="HubEngine.switchTab" data-click-args='["schedule"]'>Fixtures</button>
+        {% if tournament.format != 'battle_royale' %}<button type="button" class="hx-btn hx-btn--quiet" data-click="HubEngine.switchTab" data-click-args='["schedule"]'>Fixtures</button>{% endif %}
       </div>
     </div>
   </section>

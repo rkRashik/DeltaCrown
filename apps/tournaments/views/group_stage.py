@@ -242,13 +242,11 @@ class GroupDrawView(LoginRequiredMixin, View):
 
 class GroupStandingsView(PublicDisplayGate, View):
     display_key = 'standings'
-    """/groups/standings/ opens the Detail Table tab, which shows display names, W-D-L, form and the
+    """/groups/standings/ and /leaderboard/ open the Detail Table tab, which shows display names, W-D-L, form and the
     tiebreak order; the old page showed usernames and recalculated standings on every visit (TA-05, TA-07)."""
 
     def get(self, request, slug):
-        tournament = get_object_or_404(Tournament, slug=slug)
-        url = reverse('tournaments:detail', kwargs={'slug': tournament.slug})
-        has_groups = Group.objects.filter(tournament=tournament, is_deleted=False).exists()
-        return redirect(f'{url}#standings' if has_groups else url)
+        tournament = get_object_or_404(Tournament, slug=slug, is_deleted=False)
+        return redirect(reverse('tournaments:detail', kwargs={'slug': tournament.slug}) + '#standings')
 
 

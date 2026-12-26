@@ -74,39 +74,14 @@ def live_cup(game, organizer):
 
 
 # ---------------------------------------------------------------- F1 ----------
-class TestSpectatePage:
-    def test_live_tournament_renders_every_tab_anonymously(self, client, live_cup):
-        cup, players = live_cup
-        url = reverse('tournaments:spectate', kwargs={'slug': cup.slug})
-        for tab in ('bracket', 'standings', 'matches'):
-            response = client.get(url, {'tab': tab}, secure=True)
-            assert response.status_code == 200, tab
-        body = client.get(url, {'tab': 'matches'}, secure=True).content.decode()
-        assert players[0].username in body and players[3].username in body
-        assert players[0].email not in body  # public names only
-
-    def test_standings_tab_lists_the_confirmed_players(self, client, live_cup):
-        cup, players = live_cup
-        body = client.get(reverse('tournaments:spectate', kwargs={'slug': cup.slug}), {'tab': 'standings'}, secure=True).content.decode()
-        for player in players:
-            assert player.username in body
-
-    def test_completed_tournament_is_available(self, client, game, organizer):
-        cup = _tournament(game, organizer, 'b0a-done', Tournament.COMPLETED)
-        assert client.get(reverse('tournaments:spectate', kwargs={'slug': cup.slug}), secure=True).status_code == 200
-
-    @pytest.mark.parametrize('status', [
-        Tournament.DRAFT, Tournament.PENDING_APPROVAL, Tournament.REGISTRATION_OPEN, Tournament.PUBLISHED, Tournament.CANCELLED,
-    ])
-    def test_other_statuses_are_not_found(self, client, game, organizer, status):
-        cup = _tournament(game, organizer, f'b0a-{status}', status)
-        assert client.get(reverse('tournaments:spectate', kwargs={'slug': cup.slug}), secure=True).status_code == 404
-
-    def test_unknown_slug_and_deleted_tournament_are_not_found(self, client, live_cup):
-        cup, _players = live_cup
-        assert client.get(reverse('tournaments:spectate', kwargs={'slug': 'no-such-cup'}), secure=True).status_code == 404
-        Tournament.objects.filter(pk=cup.pk).update(is_deleted=True)
-        assert client.get(reverse('tournaments:spectate', kwargs={'slug': cup.slug}), secure=True).status_code == 404
+def test_old_spectator_and_leaderboard_addresses_open_the_event_page(client, live_cup):
+    cup, _players = live_cup
+    page = reverse('tournaments:detail', kwargs={'slug': cup.slug})
+    assert client.get(reverse('tournaments:spectate', kwargs={'slug': cup.slug}), secure=True)['Location'] == page
+    table = reverse('tournaments:leaderboard', kwargs={'slug': cup.slug})
+    assert client.get(table, secure=True)['Location'] == f'{page}#standings'
+    Tournament.objects.filter(pk=cup.pk).update(is_deleted=True)
+    assert client.get(table, secure=True).status_code == 404
 
 
 # ---------------------------------------------------------------- F2 ----------
@@ -131,10 +106,10 @@ class TestSpectatorDirectory:
         # cards use the legacy ID route (template URL contract); it redirects by status
         live_card, open_card = f'/spectator/tournaments/{cup.id}/', f'/spectator/tournaments/{open_cup.id}/'
         assert f'href="{live_card}"' in body and f'href="{open_card}"' in body
-        assert client.get(live_card, secure=True)['Location'] == f'/tournaments/{cup.slug}/spectate/'
+        assert client.get(live_card, secure=True)['Location'] == f'/tournaments/{cup.slug}/'
         assert client.get(open_card, secure=True)['Location'] == f'/tournaments/{open_cup.slug}/'
         followed = client.get(live_card, secure=True, follow=True)
-        assert followed.status_code == 200 and followed.redirect_chain[-1][0] == f'/tournaments/{cup.slug}/spectate/'
+        assert followed.status_code == 200 and followed.redirect_chain[-1][0] == f'/tournaments/{cup.slug}/'
         assert client.get(open_card, secure=True, follow=True).status_code == 200
         for hidden in ('b0a-draft', 'b0a-pending', 'b0a-finished', 'b0a-cancelled', 'b0a-deleted'):
             assert f'Cup {hidden}' not in body
@@ -153,7 +128,7 @@ class TestSpectatorDirectory:
     def test_legacy_tournament_page_redirects_to_canonical_page(self, client, game, organizer, live_cup):
         cup, _players = live_cup
         live = client.get(f'/spectator/tournaments/{cup.id}/', secure=True)
-        assert live.status_code == 302 and live['Location'] == f'/tournaments/{cup.slug}/spectate/'
+        assert live.status_code == 302 and live['Location'] == f'/tournaments/{cup.slug}/'
         open_cup = _tournament(game, organizer, 'b0a-open2', Tournament.REGISTRATION_OPEN)
         opened = client.get(f'/spectator/tournaments/{open_cup.id}/', secure=True)
         assert opened.status_code == 302 and opened['Location'] == f'/tournaments/{open_cup.slug}/'

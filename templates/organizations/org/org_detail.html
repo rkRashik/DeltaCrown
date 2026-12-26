@@ -75,7 +75,7 @@
                         <h2 id="orx-div-h">Divisions</h2>
                         <p>Every team playing under {{ organization.name }}, grouped by game.</p>
                     </div>
-                    {% if can_manage_org %}<a class="orx-btn orx-btn--sm" href="{% url 'organizations:team_create' %}">New team</a>{% endif %}
+                    {% if can_manage_org %}<a class="orx-btn orx-btn--sm" href="{% url 'organizations:team_create' %}?org={{ organization.slug }}">New team</a>{% endif %}
                 </div>
 
                 {% regroup squads|dictsort:"game_label" by game_label as divisions %}
@@ -110,7 +110,7 @@
                 <div class="orx-empty">
                     <p class="orx-empty__title">No teams yet</p>
                     <p>{% if can_manage_org %}Create the first team and it will show up here as a division.{% else %}{{ organization.name }} hasn't added a team yet.{% endif %}</p>
-                    {% if can_manage_org %}<a class="orx-btn orx-btn--primary" href="{% url 'organizations:team_create' %}">Create a team</a>{% endif %}
+                    {% if can_manage_org %}<a class="orx-btn orx-btn--primary" href="{% url 'organizations:team_create' %}?org={{ organization.slug }}">Create a team</a>{% endif %}
                 </div>
                 {% endfor %}
             </section>

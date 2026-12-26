@@ -167,7 +167,6 @@ def _run_cron_with_diag(enabled_value, caplog):
         patch.object(mod, '_run_auto_advance', return_value=stub_result),
         patch.object(mod, '_run_wrapup', return_value=stub_result),
         patch.object(mod, '_run_no_show', return_value=stub_result),
-        patch.object(mod, '_run_lobby_close', return_value=stub_result),
         patch.object(mod, '_run_payment_expiry', return_value=stub_result),
         patch.object(mod, '_run_group_playoff_reconcile', return_value=stub_result),
         patch.object(mod, '_run_auto_confirm_submissions', return_value=stub_result),

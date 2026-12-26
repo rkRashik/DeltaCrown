@@ -62,8 +62,8 @@ def _extracted_p1_p2(extracted: dict) -> Tuple[Optional[int], Optional[int]]:
             return n if n >= 0 else None
         except (TypeError, ValueError):
             return None
-    a = _i(extracted.get("participant1_score")) or _i(extracted.get("home_score"))
-    b = _i(extracted.get("participant2_score")) or _i(extracted.get("away_score"))
+    a = _i(extracted.get("participant1_score", extracted.get("home_score")))
+    b = _i(extracted.get("participant2_score", extracted.get("away_score")))
     return a, b
 
 

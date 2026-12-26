@@ -175,25 +175,16 @@ class TeamDetailService:
         win_rate = 0
         try:
             from apps.tournaments.models import Registration, Match
-            team_registration_ids = list(Registration.objects.filter(
-                team_id=team.id,
-                is_deleted=False,
-            ).values_list('id', flat=True))
-            team_participant_ids = {team.id, *team_registration_ids}
+            from apps.tournaments.services.match_sides import team_matches_q
             tournament_count = Registration.objects.filter(
                 team_id=team.id,
                 is_deleted=False,
                 status__in=['confirmed', 'pending', 'payment_submitted'],
             ).values('tournament_id').distinct().count()
-            match_qs = Match.objects.filter(
-                is_deleted=False,
-            ).filter(
-                models.Q(participant1_id__in=team_participant_ids) |
-                models.Q(participant2_id__in=team_participant_ids)
-            )
+            match_qs = Match.objects.filter(team_matches_q([team.id]), is_deleted=False)
             match_count = match_qs.count()
             if match_count > 0:
-                wins = match_qs.filter(winner_id__in=team_participant_ids).count()
+                wins = match_qs.filter(winner_id=team.id).count()
                 win_rate = round((wins / match_count) * 100)
         except Exception:
             pass

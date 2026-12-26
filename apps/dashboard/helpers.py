@@ -4,12 +4,11 @@ Dashboard helper utilities — safe model fetchers, formatters, fallbacks.
 Extracted from views.py to reduce God-class size.
 """
 
-from urllib.parse import quote
-
 from django.apps import apps
 from django.utils.timesince import timesince as _timesince
 
 from apps.common.media_urls import normalize_media_url
+from apps.siteui.templatetags.dc_avatar import initials_avatar
 
 
 def _safe_model(label: str):
@@ -72,7 +71,4 @@ def _img_url(obj, field="logo"):
         return None
 
 
-def _avatar_fallback(name: str, background: str = '222222') -> str:
-    """Build a stable UI avatar fallback URL."""
-    display = quote((name or 'User')[:40])
-    return f'https://ui-avatars.com/api/?name={display}&background={background}&color=fff&size=96'
+_avatar_fallback = initials_avatar

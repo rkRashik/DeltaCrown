@@ -208,6 +208,7 @@ class GameProfileSerializer(serializers.ModelSerializer):
                 "display_name": config.display_name,
                 "field_class": field_class,
                 "locked": locked,
+                "immutable": config.is_immutable,
                 "required": is_required,
                 "value_path": value_path,
                 "help_text": config.help_text or "",

@@ -44,6 +44,17 @@ REVIEWED_URL_TAGS = {
         "{% url 'organizations:team_create' %}",
         "{% url 'organizations:org_control_plane' org_slug=organization.slug %}",
     ],
+    # Organization create rebuilt: someone who already owns one gets links to it instead of the form.
+    "templates/organizations/org/org_create.html": [
+        "{% url 'organizations:org_directory' %}",
+        "{% url 'organizations:organization_detail' org_slug=owned_org.slug %}",
+        "{% url 'organizations:org_control_plane' org_slug=owned_org.slug %}",
+    ],
+    # Invitations page rebuilt: links to find a team and to withdraw a join request.
+    "templates/organizations/team/team_invites.html": [
+        "{% url 'organizations:team_find' %}",
+        "{% url 'organizations_api:team_withdraw_application' r.team.slug %}",
+    ],
     # Organization settings rebuilt: public page link and new-team link; everything else posts to /api/vnext/orgs/.
     "templates/organizations/org/org_control_plane.html": [
         "{% url 'organizations:organization_detail' org_slug=organization.slug %}",
@@ -117,7 +128,6 @@ REVIEWED_URL_TAGS = {
     # Hub rebuild: the desktop sidebar's event card (poster + name) links back to the public tournament page.
     "templates/tournaments/hub/_sidebar.html": [
         "{% url 'tournaments:detail' slug=tournament.slug %}",
-        "{% url 'tournaments:leaderboard' slug=tournament.slug %}",
     ],
     # OL-16: the shared Hub rewards board only reads the authenticated endpoint.
     "templates/tournaments/hub/_tab_prizes.html": [
@@ -148,17 +158,9 @@ REVIEWED_URL_TAGS = {
         "{% url 'tournaments:group_draw_live' tournament.slug %}",
         "{% url 'tournaments:group_draw_live' tournament.slug %}",
     ],
-    # CL-02: the Registration Command Center links the new "How players join" page.
-    # CL-03: the brackets view links the in-game pools (competition) page.
-    "templates/tournaments/toc/base.html": [
-        "{% url 'tournaments:list' %}",
-        "{% url 'toc:quick' tournament.slug %}",  # CL-05: Quick Ops card
-        "{% url 'toc:competition' tournament.slug %}",
-        "{% url 'tournaments:group_draw_director' slug=tournament.slug %}",
-        "{% url 'toc:registration_method' tournament.slug %}",
-        "{% url 'toc:form_configuration' tournament.slug %}",
-        "{% url 'tournaments:smart_registration' tournament.slug %}",
-    ],
+    # TOC rebuild: the menu and the tool pages get their addresses from apps/tournaments/views/toc.py.
+    "templates/tournaments/toc/base.html": [],
+    "templates/tournaments/toc/form_configuration.html": ["{% url 'toc:registration_method' tournament.slug %}"],
     # Public tournament page rebuild: detail.html is now a shell; its links (Match Center, withdraw, notify captain)
     # live in the detailPages partials, which are new files. The one-file mobile template was removed.
     "templates/tournaments/detailPages/detail.html": [],
@@ -192,7 +194,16 @@ REVIEWED_URL_TAGS = {
     "templates/tournaments/hub/hub.html": [
         "{% url 'tournaments:detail' slug=tournament.slug %}",
         "{% url 'tournaments:tournament_hub' tournament.slug %}",
-        "{% url 'tournaments:leaderboard' slug=tournament.slug %}",
+    ],
+    # Match room waiting screen: added a way back to the Hub.
+    "templates/tournaments/match_room/room.html": [
+        "{% url 'tournaments:tournament_hub' slug=tournament.slug %}",
+        "{% url 'tournaments:tournament_hub' slug=tournament.slug %}",
+    ],
+    # Results page rebuilt in the event page style.
+    "templates/tournaments/public/live/results.html": [
+        "{% url 'tournaments:detail' tournament.slug %}",
+        "{% url 'tournaments:match_detail' tournament.slug m.id %}",
     ],
 }
 
@@ -315,11 +326,13 @@ def run(*, collect_static=False):
     scripts = r"<script\b[^>]*>.*?</script\s*>"
     contracts["inline_script_behavior"] = re.findall(scripts, before, re.S) == re.findall(scripts, after, re.S)
     for name in ["apps/user_profile/urls.py", "static/user_profile/js/oauth_linked_accounts.js", "templates/user_profile/profile/settings/partials/_game_passports.html"]:
-        base = original(name)
-        if name.endswith("_game_passports.html"):
-            # Owner-approved heading text only (2026-12-25): no ids, scripts or markup change.
-            base = base.replace('mb-3">PLAYER HUB <i class="fa-solid', 'mb-3">Game passports <i class="fa-solid')
-        contracts[name] = base == (ROOT / name).read_text(encoding="utf-8-sig")
+        base, now = original(name), (ROOT / name).read_text(encoding="utf-8-sig")
+        if name.endswith(".py"):
+            contracts[name] = base == now
+            continue
+        # Owner asked for a new Game passports page (2026-12-26): the look may change; ids, actions and endpoints may not.
+        hooks = r"""\bid="[\w-]+"|data-action="[\w-]+"|data-policy-[\w-]+|'/[\w/-]+/api/[^']+'|action === '[\w-]+'"""
+        contracts[name] = set(re.findall(hooks, base)) <= set(re.findall(hooks, now))
     report["settings_contracts"] = contracts
     report["new_failures"] += [f"Settings contract changed: {key}" for key, ok in contracts.items() if not ok]
     migrations = [name for name in changed if "migrations" in Path(name).parts]
@@ -335,6 +348,11 @@ def run(*, collect_static=False):
         "apps/tournaments/migrations/0071_clip_kind.py",  # TOC media library: additive ClipSubmission.kind column with a default
         "apps/tournaments/migrations/0073_clip_review.py",  # nullable library metadata and explicit review audit
         "apps/tournaments/migrations/0074_clip_youtube_video_id.py",  # nullable public YouTube video ID
+        "apps/tournaments/migrations/0075_clip_trim_window.py",  # nullable playback start/end seconds, file untouched
+        "apps/tournaments/migrations/0076_media_editor_role.py",  # data only: adds the "Media editor" staff role if missing
+        "apps/games/migrations/0016_real_mobile_id_lengths.py",  # data only: mobile game ID length rules
+        "apps/user_profile/migrations/0050_efootball_public_name.py",  # TUI-59: data only, public name instead of the eFootball sign-in ID
+        "apps/tournaments/migrations/0077_prize_money_and_awards.py",  # prize money and item columns; money-only prizes move out of the coins column
         "apps/tournaments/migrations/0072_clip_is_published.py",  # Public match clips: additive ClipSubmission.is_published flag, default False
         "apps/games/migrations/0015_efootball_casual_identity_defaults.py",  # OL-15: data only, eFootball identity field defaults
         "apps/user_profile/migrations/0049_userprofile_google_avatar_url.py",  # CL-08: optional Google avatar URL

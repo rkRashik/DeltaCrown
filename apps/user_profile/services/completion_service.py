@@ -43,9 +43,9 @@ class SettingsCompletionService:
                 'checklist': [
                     {
                         'key': 'avatar',
-                        'label': 'Profile Picture',
+                        'label': 'Profile picture',
                         'completed': True,
-                        'url': '/me/settings/#avatar',
+                        'url': '/me/settings/profile/',
                         'priority': 'high'
                     },
                     ...
@@ -53,7 +53,7 @@ class SettingsCompletionService:
                 'missing_items': ['hardware', 'kyc'],
                 'next_action': {
                     'label': 'Add Hardware Gear',
-                    'url': '/me/settings/#hardware',
+                    'url': '/me/settings/pro-loadout/',
                     'icon': 'fa-gamepad'
                 }
             }
@@ -75,9 +75,9 @@ class SettingsCompletionService:
         has_avatar = bool(user_profile.avatar)
         checklist_items.append({
             'key': 'avatar',
-            'label': 'Profile Picture',
+            'label': 'Profile picture',
             'completed': has_avatar,
-            'url': '/me/settings/#avatar',
+            'url': '/me/settings/profile/',
             'priority': 'high',
             'icon': 'fa-user-circle'
         })
@@ -86,9 +86,9 @@ class SettingsCompletionService:
         has_bio = bool(user_profile.bio and len(user_profile.bio.strip()) > 10)
         checklist_items.append({
             'key': 'bio',
-            'label': 'Bio / About Me',
+            'label': 'Bio',
             'completed': has_bio,
-            'url': '/me/settings/#bio',
+            'url': '/me/settings/profile/',
             'priority': 'high',
             'icon': 'fa-file-lines'
         })
@@ -102,9 +102,9 @@ class SettingsCompletionService:
         
         checklist_items.append({
             'key': 'social_links',
-            'label': 'Social Links',
+            'label': 'Social links',
             'completed': has_social_links,
-            'url': '/me/settings/#social',
+            'url': '/me/settings/contact-connections/',
             'priority': 'medium',
             'icon': 'fa-link'
         })
@@ -118,9 +118,9 @@ class SettingsCompletionService:
         
         checklist_items.append({
             'key': 'game_passports',
-            'label': 'Game Passports',
+            'label': 'Game passports',
             'completed': has_game_passports,
-            'url': '/me/settings/#game-passports',
+            'url': '/me/settings/game-passports/',
             'priority': 'high',
             'icon': 'fa-gamepad'
         })
@@ -134,9 +134,9 @@ class SettingsCompletionService:
         
         checklist_items.append({
             'key': 'hardware',
-            'label': 'Hardware Gear',
+            'label': 'Gear',
             'completed': has_hardware,
-            'url': '/me/settings/#hardware',
+            'url': '/me/settings/pro-loadout/',
             'priority': 'medium',
             'icon': 'fa-keyboard'
         })
@@ -155,9 +155,9 @@ class SettingsCompletionService:
                 has_verified_email = False
         checklist_items.append({
             'key': 'email_verified',
-            'label': 'Email Verification',
+            'label': 'Email verification',
             'completed': has_verified_email,
-            'url': '/me/settings/#email',
+            'url': '/me/settings/contact-connections/',
             'priority': 'high',
             'icon': 'fa-envelope-circle-check'
         })
@@ -166,9 +166,9 @@ class SettingsCompletionService:
         has_kyc = user_profile.kyc_status == 'verified'
         checklist_items.append({
             'key': 'kyc',
-            'label': 'Identity Verification',
+            'label': 'Identity check',
             'completed': has_kyc,
-            'url': '/me/settings/#kyc',
+            'url': '/me/settings/security/',
             'priority': 'low',
             'icon': 'fa-id-card'
         })
@@ -185,9 +185,9 @@ class SettingsCompletionService:
         
         checklist_items.append({
             'key': 'stream_settings',
-            'label': 'Stream Settings',
+            'label': 'Stream settings',
             'completed': has_stream_settings,
-            'url': '/me/settings/#stream',
+            'url': '/me/settings/stream/',
             'priority': 'low',
             'icon': 'fa-video'
         })

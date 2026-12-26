@@ -44,6 +44,7 @@ from apps.tournaments.models import (
     GroupStanding,
     Match,
 )
+from apps.tournaments.services.series_length import usual_best_of
 
 logger = logging.getLogger(__name__)
 
@@ -588,7 +589,7 @@ class GroupStageService:
             'participant_id': pid(st), 'points': st.points, 'wins': st.matches_won,
             'goal_diff': st.goal_difference, 'goals_for': st.goals_for, '_st': st,
         } for st in standings]
-        points_system = {'win': 3, 'draw': 1, 'loss': 0}
+        points_system = GroupStageService.points_system(group.tournament, group.config)
         ordered, _tied = GroupStageService._order_group(
             rows, matches, ['points', *(r for r in tiebreakers if r != 'points')], points_system,
         )
@@ -937,6 +938,7 @@ class GroupStageService:
                 booked |= {i, j}
                 base_pairings.append((matchday, participants[i], participants[j]))
             days_per_cycle = matchday
+            best_of = usual_best_of(stage.tournament)
 
             match_counter = 0
             for rnd in range(1, rounds + 1):
@@ -961,6 +963,7 @@ class GroupStageService:
                         participant2_name=away_name,
                         round_number=(rnd - 1) * days_per_cycle + day,
                         match_number=match_counter,
+                        best_of=best_of,
                         state=Match.SCHEDULED,
                         lobby_info={
                             "group_id": group.id,
@@ -1004,6 +1007,20 @@ class GroupStageService:
         except (ValueError, AttributeError):
             rules = default
         return GroupStageService.effective_rules(rules)
+
+    @staticmethod
+    def points_system(tournament, config=None):
+        """Points for a win, draw and loss: the event's own choice, then the game's rule, then 3/1/0."""
+        from apps.games.services.game_service import GameService
+
+        points = (tournament.config or {}).get('points_system')
+        if not points:
+            try:
+                rules = GameService.get_scoring_rules(tournament.game.slug)
+                points = rules[0].config.get('points_system') if rules else None
+            except ValueError:
+                pass
+        return {'win': 3, 'draw': 1, 'loss': 0, **(points or (config or {}).get('points_system') or {})}
 
     @staticmethod
     def _order_group(rows, matches, rules, points_system):
@@ -1100,23 +1117,8 @@ class GroupStageService:
         stage = GroupStage.objects.select_related('tournament', 'tournament__game').get(id=stage_id)
         game_slug = stage.tournament.game.slug
         
-        default_points_system = {'win': 3, 'draw': 1, 'loss': 0}
-        points_system = (stage.tournament.config or {}).get('points_system')
+        points_system = GroupStageService.points_system(stage.tournament, stage.config)
 
-        if not points_system:
-            try:
-                scoring_rules = GameService.get_scoring_rules(game_slug)
-                if scoring_rules:
-                    scoring_rule = scoring_rules[0]  # Highest priority
-                    points_system = scoring_rule.config.get('points_system')
-            except ValueError:
-                pass
-
-        if not points_system:
-            points_system = stage.config.get('points_system', default_points_system)
-
-        points_system = {**default_points_system, **(points_system or {})}
-        
         # Get tiebreaker rules from tournament config if available
         try:
             tournament_config = GameService.get_tournament_config_by_slug(game_slug)

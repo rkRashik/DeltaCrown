@@ -110,81 +110,6 @@ class TestTeamDetailAPI(TestCase):
 
 
 @pytest.mark.django_db
-class TestAddTeamMemberAPI(TestCase):
-    """Test POST /api/vnext/teams/<team_slug>/members/add/ endpoint."""
-    
-    def setUp(self):
-        self.client = APIClient()
-        
-        self.owner_user = User.objects.create_user(username='owner', email='owner@test.com', password='pass')
-        self.manager_user = User.objects.create_user(username='manager', email='manager@test.com', password='pass')
-        self.player_user = User.objects.create_user(username='player', email='player@test.com', password='pass')
-        self.new_user = User.objects.create_user(username='newuser', email='new@test.com', password='pass')
-        
-        self.team = create_test_team(name='Test Team', slug='test-team', owner=self.owner_user)
-        
-        TeamMembership.objects.create(team=self.team, user=self.owner_user, role='OWNER', status='ACTIVE')
-        TeamMembership.objects.create(team=self.team, user=self.manager_user, role='MANAGER', status='ACTIVE')
-        TeamMembership.objects.create(team=self.team, user=self.player_user, role='PLAYER', status='ACTIVE')
-    
-    def test_requires_authentication(self):
-        """Must return 401 if not authenticated."""
-        response = self.client.post(f'/api/vnext/teams/{self.team.slug}/members/add/', {'user_lookup': self.new_user.id, 'role': 'PLAYER'})
-        assert response.status_code == 401
-    
-    def test_owner_can_add_member(self):
-        """OWNER must be able to add members."""
-        self.client.force_authenticate(user=self.owner_user)
-        response = self.client.post(f'/api/vnext/teams/{self.team.slug}/members/add/', {'user_lookup': self.new_user.id, 'role': 'SUBSTITUTE', 'slot': 'SUBSTITUTE'})
-        
-        assert response.status_code == 200
-        data = response.json()
-        assert data['success'] is True
-        assert 'membership_id' in data
-        
-        # Verify membership created
-        membership = TeamMembership.objects.filter(team=self.team, user=self.new_user).first()
-        assert membership is not None
-        assert membership.role == 'SUBSTITUTE'
-    
-    def test_manager_can_add_member(self):
-        """MANAGER must be able to add members."""
-        self.client.force_authenticate(user=self.manager_user)
-        response = self.client.post(f'/api/vnext/teams/{self.team.slug}/members/add/', {'user_lookup': self.new_user.id, 'role': 'PLAYER'})
-        
-        assert response.status_code == 200
-        data = response.json()
-        assert data['success'] is True
-    
-    def test_player_cannot_add_member(self):
-        """PLAYER must not be able to add members (returns 403)."""
-        self.client.force_authenticate(user=self.player_user)
-        response = self.client.post(f'/api/vnext/teams/{self.team.slug}/members/add/', {'user_lookup': self.new_user.id, 'role': 'PLAYER'})
-        
-        assert response.status_code == 403
-        data = response.json()
-        assert data['error_code'] == 'INSUFFICIENT_PERMISSIONS'
-    
-    def test_invalid_role(self):
-        """Must return INVALID_ROLE error code."""
-        self.client.force_authenticate(user=self.owner_user)
-        response = self.client.post(f'/api/vnext/teams/{self.team.slug}/members/add/', {'user_lookup': self.new_user.id, 'role': 'INVALID_ROLE'})
-        
-        assert response.status_code == 400
-        data = response.json()
-        assert 'VALIDATION_ERROR' in data['error_code'] or 'INVALID_ROLE' in data['error_code']
-    
-    def test_duplicate_membership(self):
-        """Must return MEMBER_ALREADY_EXISTS error code."""
-        self.client.force_authenticate(user=self.owner_user)
-        response = self.client.post(f'/api/vnext/teams/{self.team.slug}/members/add/', {'user_lookup': self.player_user.id, 'role': 'SUBSTITUTE'})
-        
-        assert response.status_code == 409
-        data = response.json()
-        assert data['error_code'] == 'MEMBER_ALREADY_EXISTS'
-
-
-@pytest.mark.django_db
 class TestUpdateMemberRoleAPI(TestCase):
     """Test POST /api/vnext/teams/<team_slug>/members/<member_id>/role/ endpoint."""
     
@@ -416,29 +341,14 @@ class TestOrgOwnedTeamPermissions(TestCase):
         
         self.team = create_test_team(name='Org Team', slug='org-team', organization=self.org)
     
-    def test_org_ceo_can_add_member(self):
-        """Organization CEO must be able to add members to org-owned teams."""
-        self.client.force_authenticate(user=self.ceo_user)
-        response = self.client.post(f'/api/vnext/teams/{self.team.slug}/members/add/', {'user_lookup': self.new_user.id, 'role': 'PLAYER'})
-        
-        assert response.status_code == 200
-        data = response.json()
-        assert data['success'] is True
-    
-    def test_org_manager_can_add_member(self):
-        """Organization MANAGER must be able to add members to org-owned teams."""
-        self.client.force_authenticate(user=self.org_manager_user)
-        response = self.client.post(f'/api/vnext/teams/{self.team.slug}/members/add/', {'user_lookup': self.new_user.id, 'role': 'PLAYER'})
-        
-        assert response.status_code == 200
-        data = response.json()
-        assert data['success'] is True
-    
-    def test_outsider_cannot_add_member(self):
-        """Outsiders must not be able to add members to org-owned teams."""
-        self.client.force_authenticate(user=self.outsider_user)
-        response = self.client.post(f'/api/vnext/teams/{self.team.slug}/members/add/', {'user_lookup': self.new_user.id, 'role': 'PLAYER'})
-        
-        assert response.status_code == 403
-        data = response.json()
-        assert data['error_code'] == 'INSUFFICIENT_PERMISSIONS'
+    def invite(self, user):
+        self.client.force_authenticate(user=user)
+        self.client.force_login(user)
+        return self.client.post(f'/api/vnext/teams/{self.team.slug}/invite/', {'username_or_email': self.new_user.username, 'role': 'PLAYER'}, format='json')
+
+    def test_org_ceo_and_manager_can_invite_and_outsider_cannot(self):
+        assert self.invite(self.outsider_user).status_code == 403
+        assert self.invite(self.ceo_user).status_code == 200
+        TeamMembership.objects.filter(team=self.team, user=self.new_user).delete()
+        self.team.vnext_invites.all().delete()
+        assert self.invite(self.org_manager_user).status_code == 200

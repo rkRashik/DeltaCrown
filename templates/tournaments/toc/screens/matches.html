@@ -1,0 +1,22 @@
+<div id="view-matches" data-tab-content="matches" class="hidden-view" data-open="">
+    <header class="tc-head"><div><h1>{{ tab.label }}</h1><p>{{ tab.hint }}</p></div></header>
+    <div class="tc-duo">
+        <section class="tc-panel tc-duo__list" aria-label="All matches">
+            <div class="tc-panel__tools tc-form">
+                <div id="matches-filter" class="tc-seg" role="group" aria-label="Show">
+                    <button type="button" data-state="" aria-pressed="true">All <small></small></button>
+                    <button type="button" data-state="disputed,pending_result" aria-pressed="false">Needs you <small></small></button>
+                    <button type="button" data-state="scheduled,check_in,ready" aria-pressed="false">To play <small></small></button>
+                    <button type="button" data-state="live" aria-pressed="false">Live <small></small></button>
+                    <button type="button" data-state="completed,forfeit" aria-pressed="false">Played <small></small></button>
+                </div>
+                <div class="tc-form-row is-two">
+                    <label class="tc-find"><i data-lucide="search" aria-hidden="true"></i><input id="matches-find" type="search" class="tc-input" placeholder="Search" aria-label="Search matches"></label>
+                    <select id="matches-round" class="tc-input" aria-label="Round"><option value="">All rounds</option></select>
+                </div>
+            </div>
+            <div id="matches-list" class="tc-panel__list"><div class="tc-skel"><i></i><i></i><i></i></div></div>
+        </section>
+        <div id="match-detail" class="tc-duo__detail"></div>
+    </div>
+</div>

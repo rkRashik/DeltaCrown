@@ -46,11 +46,6 @@
     1000: 'Connection closed normally.',
   };
 
-  var THEME_PRESETS = {
-    valorant: { accent: '#00f0ff', rgb: [0, 240, 255], bg: "url('https://images.unsplash.com/photo-1542751371-adc38448a05e?q=80&w=2850')" },
-    efootball: { accent: '#dcb866', rgb: [220, 184, 102], bg: 'none' },
-  };
-
   var timePrefs = { timezone: DEFAULT_TIMEZONE, timeFormat: DEFAULT_TIME_FORMAT };
   var timePrefsPromise = null;
 
@@ -112,7 +107,6 @@
     navP1Dot: byId('nav-p1-dot'),
     navP2Dot: byId('nav-p2-dot'),
     navBestOf: byId('nav-best-of'),
-    navFormatBadge: byId('nav-format-badge'),
     navKickoffBadge: byId('nav-kickoff-badge'),
     navFlowBadge: byId('nav-flow-badge'),
     navGameBadge: byId('nav-game-badge'),
@@ -327,6 +321,11 @@
     return key || 'valorant';
   }
 
+  // A MOBA game is won by the base, not by the number of kills, so players name the winner.
+  function isMoba() {
+    return String(asObject(activeRoom().game).category || '').toUpperCase() === 'MOBA';
+  }
+
   function canonicalMode() {
     var key = canonicalGameKey();
     if (key === 'efootball') return 'direct';
@@ -446,9 +445,9 @@
   function phaseLabel(phase) {
     var mod = phaseRegistry[phase];
     if (mod && typeof mod.label === 'function') return mod.label();
-    if (phase === 'coin_toss') return 'Coin Toss';
-    if (phase === 'phase1') return phase1Kind() === 'direct' ? 'Ready' : 'Map Veto';
-    if (phase === 'lobby_setup') return 'Lobby Setup';
+    if (phase === 'coin_toss') return 'Coin toss';
+    if (phase === 'phase1') return phase1Kind() === 'direct' ? 'Ready' : 'Map veto';
+    if (phase === 'lobby_setup') return 'Room details';
     if (phase === 'live') return 'Live Match';
     if (phase === 'results') return 'Results';
     if (phase === 'completed') return 'Completed';
@@ -479,11 +478,11 @@
   }
 
   function credentialLabelForKey(key) {
-    if (key === 'lobby_code') return canonicalGameKey() === 'efootball' ? 'Room Number' : 'Lobby Code';
+    if (key === 'lobby_code') return canonicalGameKey() === 'efootball' ? 'Room Number' : 'Lobby code';
     if (key === 'password') return 'Password';
     if (key === 'map') return 'Map';
     if (key === 'server') return 'Server';
-    if (key === 'game_mode') return 'Game Mode';
+    if (key === 'game_mode') return 'Game mode';
     if (key === 'notes') return 'Notes';
     return key;
   }
@@ -496,11 +495,11 @@
       ];
     }
     return [
-      { key: 'lobby_code', label: 'Lobby Code', kind: 'text', required: true },
+      { key: 'lobby_code', label: 'Lobby code', kind: 'text', required: true },
       { key: 'password', label: 'Password', kind: 'text', required: false },
       { key: 'map', label: 'Map', kind: 'text', required: false },
       { key: 'server', label: 'Server', kind: 'text', required: false },
-      { key: 'game_mode', label: 'Game Mode', kind: 'text', required: false },
+      { key: 'game_mode', label: 'Game mode', kind: 'text', required: false },
       { key: 'notes', label: 'Notes', kind: 'textarea', required: false },
     ];
   }
@@ -737,16 +736,7 @@
   // =====================================================================
   function applyTheme() {
     if (!elements.shell) return;
-    var key = canonicalGameKey();
-    var preset = THEME_PRESETS[key] || THEME_PRESETS.valorant;
-    var game = asObject(activeRoom().game);
-    var accentHex = String(game.primary_color || preset.accent || '#00f0ff');
-    var rgb = preset.rgb || [0, 240, 255];
-    elements.shell.style.setProperty('--ac', accentHex);
-    elements.shell.style.setProperty('--ac-r', String(rgb[0]));
-    elements.shell.style.setProperty('--ac-g', String(rgb[1]));
-    elements.shell.style.setProperty('--ac-b', String(rgb[2]));
-    elements.shell.setAttribute('data-game', key);
+    elements.shell.setAttribute('data-game', canonicalGameKey());
   }
 
   // =====================================================================
@@ -832,14 +822,6 @@
     var phase = currentPhase();
     var isLive = phase === 'live' && matchState !== 'pending_result';
     if (elements.shell) elements.shell.dataset.matchPhase = phase;
-
-    // Format badge — DIRECT or VETO
-    if (elements.navFormatBadge) {
-      var label = phase1Kind() === 'direct' ? 'Direct play' : 'Map veto';
-      var fmtSpan = elements.navFormatBadge.querySelector('span');
-      if (fmtSpan) fmtSpan.textContent = label;
-      else elements.navFormatBadge.textContent = label;
-    }
 
     // Kickoff / Lobby timer badge
     if (elements.navKickoffBadge) {
@@ -962,71 +944,28 @@
   // =====================================================================
   //  ENGINE RENDERER — delegates to phase modules
   // =====================================================================
-  // P2.E.3 — Series progression block. Rendered above the phase card when
-  // best_of > 1. Reads workflow.series populated by the server (P2.C).
+  // Score of a best-of-3/5/7 and one pill per game, above the phase card.
   function renderSeriesBlock() {
     var series = asObject(asObject(state.room.workflow).series);
     var bestOf = toInt(series.best_of, 1);
     if (bestOf <= 1) return '';
-    var p1Wins = toInt(series.p1_wins, 0);
-    var p2Wins = toInt(series.p2_wins, 0);
-    var winsNeeded = toInt(series.wins_needed, Math.floor(bestOf / 2) + 1);
-    var currentGame = toInt(series.current_game, 1);
     var games = asList(series.games);
-    var isComplete = bool(series.is_complete, false);
-    var winnerSlot = toInt(series.series_winner_slot, 0);
-
-    // Build per-game pills. Total slots = best_of.
-    var pills = [];
-    for (var i = 0; i < bestOf; i++) {
-      var gameNum = i + 1;
-      var played = games[i] && typeof games[i] === 'object' ? games[i] : null;
-      var classes = ['series-game-pill'];
-      var mapText = '';
-      var scoreText = '';
-      if (played) {
-        var ws = toInt(played.winner_slot, 0);
-        if (ws === 1) classes.push('won-side-1');
-        else if (ws === 2) classes.push('won-side-2');
-        mapText = esc(String(played.map || '—'));
-        scoreText = String(toInt(played.p1, 0)) + '–' + String(toInt(played.p2, 0));
-      } else if (gameNum === currentGame && !isComplete) {
-        classes.push('current');
-        mapText = esc(String(series.current_map || 'TBD'));
-        scoreText = 'LIVE';
-      } else {
-        classes.push('upcoming');
-        mapText = '—';
-        scoreText = '·';
-      }
-      pills.push(
-        '<div class="' + classes.join(' ') + '">' +
-          '<span class="game-num">GAME ' + gameNum + '</span>' +
-          '<span class="map-name">' + mapText + '</span>' +
-          '<span class="game-score">' + scoreText + '</span>' +
-        '</div>'
-      );
+    var picks = asList(asObject(asObject(state.room.workflow).veto).picks);
+    var complete = bool(series.is_complete, false);
+    var current = toInt(series.current_game, 1);
+    var pills = '';
+    for (var number = 1; number <= bestOf; number++) {
+      var played = games[number - 1];
+      var now = !played && !complete && number === current;
+      var map = played ? played.map : (now ? series.current_map : '') || picks[number - 1];
+      var winner = played ? toInt(played.winner_slot, 0) : 0;
+      pills += '<li' + (now ? ' aria-current="step"' : '') + (played ? ' data-played' : '') + '><small>Game ' + number + (map ? ', ' + esc(map) : '') + '</small><strong>' +
+        (played ? (isMoba() && winner ? esc(participantForSide(winner).name || 'Side ' + winner) : toInt(played.p1, 0) + ' – ' + toInt(played.p2, 0)) : (now ? 'Now' : 'Not played')) + '</strong></li>';
     }
-
-    var headerRight;
-    if (isComplete && winnerSlot) {
-      headerRight = '<span class="text-[10px] font-black uppercase tracking-widest text-ac">Series Complete</span>';
-    } else {
-      headerRight = '<span class="text-[10px] font-bold uppercase tracking-widest text-gray-500">First to ' + winsNeeded + '</span>';
-    }
-
-    return '<section class="series-progress">' +
-      '<div class="header">' +
-        '<span class="bo-label">Best of ' + bestOf + '</span>' +
-        headerRight +
-      '</div>' +
-      '<div class="flex items-center justify-center">' +
-        '<span class="score-readout"><span class="' + (p1Wins > p2Wins ? 'text-ac' : '') + '">' + p1Wins + '</span>' +
-        '<span class="sep">—</span>' +
-        '<span class="' + (p2Wins > p1Wins ? 'text-ac' : '') + '">' + p2Wins + '</span></span>' +
-      '</div>' +
-      '<div class="games-row">' + pills.join('') + '</div>' +
-    '</section>';
+    return '<section class="room-series" aria-label="Series score"><header><span>Best of ' + bestOf + '</span>' +
+      '<strong>' + toInt(series.p1_wins, 0) + ' – ' + toInt(series.p2_wins, 0) + '</strong>' +
+      '<span>' + (complete ? 'Finished' : 'First to ' + toInt(series.wins_needed, Math.floor(bestOf / 2) + 1)) + '</span></header>' +
+      '<ol>' + pills + '</ol></section>';
   }
 
   // P2.E.5 — Persistent match metadata strip. Always visible while the
@@ -1079,7 +1018,8 @@
     var metaBlock = renderMetadataStrip();
     if (metaBlock) blocks.push(metaBlock);
     // Direct-ready matches show readiness in the phase panel itself; no second check-in card.
-    var showCheckInGate = !bool(asObject(state.room.me).admin_mode, false) && phase1Kind() !== 'direct' && (phase === 'coin_toss' || phase === 'phase1' || phase === 'lobby_setup');
+    var showCheckInGate = !bool(asObject(state.room.me).admin_mode, false) && phase1Kind() !== 'direct' && (phase === 'coin_toss' || phase === 'phase1' || phase === 'lobby_setup')
+      && !bool(asObject(state.room.check_in).is_closed, false); // closed: the online dots beside the names say enough
     if (showCheckInGate) blocks.push(renderCheckInBlock());
 
     if (bool(asObject(state.room.me).admin_mode, false)) {
@@ -1111,7 +1051,7 @@
       var item = asObject(player);
       var report = asObject(reports[String(side)]);
       var reported = report.score_p1 != null && report.score_p2 != null
-        ? esc(report.score_p1) + '–' + esc(report.score_p2) : 'No score report';
+        ? esc(report.score_p1) + '–' + esc(report.score_p2) : 'No result yet';
       return '<li class="room-monitor-player">' +
         '<strong>' + esc(item.name || 'Side ' + side) + '</strong>' +
         '<span class="room-monitor-presence" data-online="' + sideOnline(side) + '">' +
@@ -1183,7 +1123,7 @@
     var isLocalConnected = side === mySide() && state.wsConnected;
     var effectiveOnline = Boolean(online || isLocalConnected);
     var checkedText = checkedIn ? 'Ready' : (effectiveOnline ? 'Online' : 'Pending');
-    var checkedClass = checkedIn ? 'text-green-300 border-green-400/30 bg-green-500/10' : (effectiveOnline ? 'text-cyan-200 border-cyan-400/25 bg-cyan-500/10' : 'text-amber-200 border-amber-400/20 bg-amber-500/10');
+    var checkedClass = checkedIn ? 'text-green-300 border-green-400/30 bg-green-500/10' : (effectiveOnline ? 'text-gray-200 border-white/20 bg-white/5' : 'text-amber-200 border-amber-400/20 bg-amber-500/10');
     var onlineClass = effectiveOnline ? 'bg-emerald-400' : 'bg-gray-600';
     return '<div class="rounded-xl border border-white/10 bg-black/35 p-3" data-check-chip-side="' + esc(String(side)) + '"><div class="flex items-center justify-between"><p class="text-xs font-semibold text-white truncate">' + esc(name) + '</p><span data-check-chip-dot="' + esc(String(side)) + '" class="w-2.5 h-2.5 rounded-full ' + onlineClass + '"></span></div><p data-check-chip-label="' + esc(String(side)) + '" class="mt-2 inline-flex px-2 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider border ' + checkedClass + '">' + checkedText + '</p></div>';
   }
@@ -1199,7 +1139,7 @@
       var labelNode = root.querySelector('[data-check-chip-label="' + side + '"]');
       if (dotNode) dotNode.className = 'w-2.5 h-2.5 rounded-full ' + (online ? 'bg-emerald-400' : 'bg-gray-600');
       if (labelNode) {
-        var cls = checkedIn ? 'text-green-300 border-green-400/30 bg-green-500/10' : (online ? 'text-cyan-200 border-cyan-400/25 bg-cyan-500/10' : 'text-amber-200 border-amber-400/20 bg-amber-500/10');
+        var cls = checkedIn ? 'text-green-300 border-green-400/30 bg-green-500/10' : (online ? 'text-gray-200 border-white/20 bg-white/5' : 'text-amber-200 border-amber-400/20 bg-amber-500/10');
         labelNode.className = 'mt-2 inline-flex px-2 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider border ' + cls;
         labelNode.textContent = label;
       }
@@ -1269,9 +1209,9 @@
     if (elements.waitingOpponentDot) elements.waitingOpponentDot.className = 'w-2.5 h-2.5 rounded-full ' + (oppOnline ? 'bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.65)]' : 'bg-gray-600');
     if (elements.waitingOpponentName) elements.waitingOpponentName.textContent = String(opponent.name || 'Opponent');
     if (elements.waitingCopy) {
-      if (bothOnline) elements.waitingCopy.textContent = 'Both players connected. Lobby unlocked.';
-      else if (!meOnline) elements.waitingCopy.textContent = 'Establishing your connection...';
-      else elements.waitingCopy.textContent = 'Waiting for opponent to enter the lobby.';
+      if (bothOnline) elements.waitingCopy.textContent = 'You are both here. Opening the room.';
+      else if (!meOnline) elements.waitingCopy.textContent = 'Connecting you to the room…';
+      else elements.waitingCopy.textContent = 'The room opens as soon as you are both here.';
     }
     if (bothOnline) { elements.waitingOverlay.classList.add('overlay-hidden'); stopPresenceDiscovery(); }
     else { elements.waitingOverlay.classList.remove('overlay-hidden'); if (side) startPresenceDiscovery(); }
@@ -1375,7 +1315,7 @@
     if (scheduledMs > 0 && scheduledMs > now) {
       _showStatusState(els, 'prematch');
       if (els.preTime) els.preTime.textContent = formatLocalTime(match.scheduled_time) || '—';
-      if (els.preRel)  els.preRel.textContent  = 'Lobby unlocks ' + _formatRelative(scheduledMs - now);
+      if (els.preRel)  els.preRel.textContent  = 'Starts ' + _formatRelative(scheduledMs - now);
       return;
     }
 
@@ -2481,9 +2421,11 @@
   }
 
   async function handleSubmitResult() {
-    var scoreFor = toInt(valueOf('result-score-for'), -1);
-    var scoreAgainst = toInt(valueOf('result-score-against'), -1);
-    if (scoreFor < 0 || scoreAgainst < 0) { showToast('Scores must be non-negative integers.', 'error'); return; }
+    var won = isMoba() ? document.querySelector('[name="result-winner"]:checked') : null;
+    if (isMoba() && !won) { showToast('Choose who won first.', 'error'); return; }
+    var scoreFor = won ? (won.value === 'me' ? 1 : 0) : toInt(valueOf('result-score-for'), -1);
+    var scoreAgainst = won ? 1 - scoreFor : toInt(valueOf('result-score-against'), -1);
+    if (scoreFor < 0 || scoreAgainst < 0) { showToast('Enter both scores.', 'error'); return; }
     var proofFileInput = byId('result-proof-file');
     var proofFile = proofFileInput && proofFileInput.files && proofFileInput.files.length ? proofFileInput.files[0] : null;
     var proofUrl = valueOf('result-proof-url');
@@ -2518,14 +2460,9 @@
     if (proofFile) formData.append('proof', proofFile);
     if (playerStats) formData.append('stats', JSON.stringify(playerStats));
 
-    var startedAt = Date.now();
     try {
       await sendWorkflowMultipartAction(formData);
-      // Optimistic UX: the room re-render handles long-term state, but flash a
-      // strong success confirmation so the user feels the action landed
-      // immediately, regardless of network latency or background OCR.
-      var elapsed = Date.now() - startedAt;
-      _flashResultSubmitted(elapsed);
+      showToast('Result sent. You get a notification when it is final.', 'success');
     } catch (err) {
       // Re-enable inputs so the user can retry. sendWorkflowMultipartAction
       // already showed a toast with the error.
@@ -2534,51 +2471,9 @@
       }
       if (submitBtn && submitBtn.isConnected) {
         submitBtn.disabled = false;
-        submitBtn.textContent = 'Submit Score';
+        submitBtn.textContent = 'Send the result';
       }
     }
-  }
-
-  function _flashResultSubmitted(elapsedMs) {
-    // Inline success banner that appears above the page for ~3 seconds.
-    // Tells the user the submission is in and they can navigate away.
-    try {
-      var existing = document.getElementById('mr-submit-flash');
-      if (existing) existing.remove();
-      var hubUrl = (state.room && state.room.urls && state.room.urls.hub) ? state.room.urls.hub : '';
-      var el = document.createElement('div');
-      el.id = 'mr-submit-flash';
-      el.style.cssText = 'position:fixed;top:20px;left:50%;transform:translateX(-50%) translateY(-12px);z-index:9999;opacity:0;transition:opacity 0.25s ease,transform 0.25s ease;max-width:480px;width:calc(100% - 32px);';
-      el.innerHTML =
-        '<div style="background:rgba(15,18,22,0.96);backdrop-filter:blur(12px);border:1px solid rgba(52,211,153,0.35);border-radius:12px;padding:14px 18px;box-shadow:0 16px 40px rgba(0,0,0,0.45);">' +
-          '<div style="display:flex;align-items:center;gap:12px;">' +
-            '<div style="width:36px;height:36px;border-radius:10px;background:rgba(52,211,153,0.18);display:flex;align-items:center;justify-content:center;flex-shrink:0;">' +
-              '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#34d399" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>' +
-            '</div>' +
-            '<div style="flex:1;min-width:0;">' +
-              '<p style="font-size:13px;font-weight:900;color:#a7f3d0;letter-spacing:0.04em;text-transform:uppercase;margin:0 0 2px;">Score submitted</p>' +
-              '<p style="font-size:11px;color:#cbd5e1;margin:0;">Verification can take a moment. You can leave this page — you\'ll be notified when the result is finalized.</p>' +
-            '</div>' +
-            (hubUrl
-              ? '<a href="' + hubUrl + '" style="flex-shrink:0;padding:8px 14px;border-radius:8px;background:rgba(52,211,153,0.15);border:1px solid rgba(52,211,153,0.3);color:#a7f3d0;font-size:11px;font-weight:900;text-transform:uppercase;letter-spacing:0.06em;text-decoration:none;">Back to Hub</a>'
-              : '') +
-          '</div>' +
-        '</div>';
-      document.body.appendChild(el);
-      // Fade in
-      requestAnimationFrame(function () {
-        el.style.opacity = '1';
-        el.style.transform = 'translateX(-50%) translateY(0)';
-      });
-      // Fade out after 5s (stays long enough to read the CTA)
-      setTimeout(function () {
-        if (el && el.isConnected) {
-          el.style.opacity = '0';
-          el.style.transform = 'translateX(-50%) translateY(-12px)';
-          setTimeout(function () { if (el && el.isConnected) el.remove(); }, 300);
-        }
-      }, 5000);
-    } catch (_) { /* non-fatal */ }
   }
 
   // =====================================================================
@@ -2636,6 +2531,7 @@
       currentPhase: currentPhase,
       phaseOrder: phaseOrder,
       phase1Kind: phase1Kind,
+      isMoba: isMoba,
       canonicalGameKey: canonicalGameKey,
       mapPool: mapPool,
       credentialSchema: credentialSchema,

@@ -16,6 +16,7 @@ from django.core.management.base import BaseCommand
 from django.db import transaction
 
 from apps.tournaments.models import Match
+from apps.organizations.event_handlers import counts_for_rankings
 from apps.organizations.models import TeamRanking
 from apps.organizations.services.match_integration import MatchResultIntegrator
 from apps.organizations.services.ranking_service import compute_global_ranks
@@ -42,17 +43,17 @@ class Command(BaseCommand):
         dry_run = options["dry_run"]
         reset = options["reset"]
 
-        matches = (
+        matches = [m for m in (
             Match.objects.filter(
-                state="COMPLETED",
+                state=Match.COMPLETED,
                 winner_id__isnull=False,
                 loser_id__isnull=False,
             )
+            .select_related("tournament")
             .order_by("updated_at", "id")
-            .only("id", "winner_id", "loser_id", "tournament_id")
-        )
+        ) if counts_for_rankings(m)]
 
-        count = matches.count()
+        count = len(matches)
         if count == 0:
             self.stdout.write(self.style.SUCCESS("No completed matches to backfill."))
             return
@@ -82,7 +83,7 @@ class Command(BaseCommand):
 
         ok = 0
         failed = 0
-        for m in matches.iterator():
+        for m in matches:
             result = MatchResultIntegrator.process_match_result(
                 winner_team_id=m.winner_id,
                 loser_team_id=m.loser_id,

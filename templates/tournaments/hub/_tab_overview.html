@@ -117,7 +117,7 @@
     <div class="hx-pass__main">
       <div class="hx-pass__top">
         <span class="hx-glyph" aria-hidden="true">
-          <i data-lucide="radio" class="hx-glyph__danger"></i><i data-lucide="check" class="hx-glyph__success"></i><i data-lucide="hourglass" class="hx-glyph__warning"></i><i data-lucide="calendar" class="hx-glyph__info"></i>
+          <i data-lucide="radio" class="hx-glyph__danger"></i><i data-lucide="check" class="hx-glyph__success"></i><i data-lucide="hourglass" class="hx-glyph__warning"></i><i data-lucide="calendar" class="hx-glyph__info"></i><i data-lucide="trophy" class="hx-glyph__gold"></i>
         </span>
         <p id="hub-overview-action-badge" class="hx-pass__badge">{{ hub_command_center.badge_label }}</p>
         <p id="hub-overview-action-meta" class="hx-pass__meta">{% if hub_command_center.match_stage_label %}{{ hub_command_center.match_stage_label }}{% endif %}{% if hub_command_center.match_round_name %} &middot; {{ hub_command_center.match_round_name }}{% endif %}{% if hub_command_center.match_number %} &middot; Match #{{ hub_command_center.match_number }}{% endif %}</p>
@@ -164,7 +164,7 @@
         {% elif hub_command_center.cta_action == 'open_matches' %}
           data-click="HubEngine.switchTab" data-click-args='["matches"]'
         {% elif hub_command_center.cta_action == 'open_results' %}
-          data-click="HubEngine.switchTab" data-click-args='["results-achievements"]'
+          data-click="HubEngine.switchTab" data-click-args='["prizes"]'
         {% elif hub_command_center.cta_action == 'open_bracket' %}
           data-click="HubEngine.switchTab" data-click-args='["bracket"]'
         {% elif hub_command_center.cta_action == 'open_standings' %}
@@ -217,16 +217,15 @@
 
   {% if is_post_completion and not is_staff_view %}
   <section id="hub-overview-final-result-card" class="hx-card hx-final">
-    <header class="hx-card__h"><h2>{{ hub_command_center.title|default:'Tournament complete' }}</h2></header>
-    <p class="hx-final__line">{{ hub_command_center.subtitle|default:'Final standings and prizes are now available.' }}</p>
+    <header class="hx-card__h"><h2>Final places</h2></header>
     <ol class="hx-podium">
       {% if hub_command_center.champion_name %}<li class="is-1"><span class="hx-medal">1</span><b>{{ hub_command_center.champion_name }}</b><small>Champion</small></li>{% endif %}
       {% if hub_command_center.runner_up_name %}<li class="is-2"><span class="hx-medal">2</span><b>{{ hub_command_center.runner_up_name }}</b><small>Runner-up</small></li>{% endif %}
       {% if hub_command_center.third_place_name %}<li class="is-3"><span class="hx-medal">3</span><b>{{ hub_command_center.third_place_name }}</b><small>Third place</small></li>{% endif %}
     </ol>
     <div class="hx-final__a">
-      <button type="button" data-click="HubEngine.switchTab" data-click-args='["results-achievements"]' class="hx-btn hx-btn--primary">{% if hub_has_claimable_prize %}Claim prize{% else %}Hall of champions{% endif %}</button>
-      <button type="button" data-click="HubEngine.switchTab" data-click-args='["bracket"]' class="hx-btn hx-btn--quiet">Bracket</button>
+      <button type="button" data-click="HubEngine.switchTab" data-click-args='["prizes"]' class="hx-btn {% if hub_has_claimable_prize %}hx-btn--primary{% else %}hx-btn--quiet{% endif %}">{% if hub_has_claimable_prize %}Get your prize{% else %}All places{% endif %}</button>
+      <button type="button" data-click="HubEngine.switchTab" data-click-args='["{% if tournament.format == "battle_royale" or tournament.format == "round_robin" %}standings{% else %}bracket{% endif %}"]' class="hx-btn hx-btn--quiet">{% if tournament.format == "battle_royale" or tournament.format == "round_robin" %}Table{% else %}Bracket{% endif %}</button>
     </div>
   </section>
   {% endif %}

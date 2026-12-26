@@ -1,0 +1,43 @@
+<div id="view-clips" data-tab-content="clips" class="hidden-view">
+    <header class="tc-head"><div><h1>{{ tab.label }}</h1><p>{{ tab.hint }}</p></div></header>
+
+    <div id="clips-next" class="tc-notice is-flush" hidden></div>
+
+    <div class="tc-toolbar">
+        <div id="clips-queue" class="tc-seg" role="group" aria-label="Show">
+            <button type="button" data-queue="needs_review" aria-pressed="true" title="New videos nobody has checked yet">Needs review <small></small></button>
+            <button type="button" data-queue="ready" aria-pressed="false" title="Checked and saved, but not on the match page yet">Not published <small></small></button>
+            <button type="button" data-queue="published" aria-pressed="false" title="Playing on the match page">Published <small></small></button>
+            <button type="button" data-queue="problems" aria-pressed="false" title="Uploads that failed, ran out of time or were cancelled">Failed <small></small></button>
+            <button type="button" data-queue="" aria-pressed="false">All <small></small></button>
+        </div>
+    </div>
+    <div class="tc-toolbar" id="clips-filters">
+        <label class="tc-find"><i data-lucide="search" aria-hidden="true"></i><input name="q" type="search" class="tc-input" maxlength="255" placeholder="Search a title, file or player" aria-label="Search videos"></label>
+        <select name="kind" class="tc-input" aria-label="Type"></select>
+        <select name="match" class="tc-input" aria-label="Match"></select>
+        <select name="source" class="tc-input" aria-label="Sent from">
+            <option value="">Any source</option>
+            <option value="guest_link">Upload link</option>
+            <option value="hub">Tournament hub</option>
+            <option value="match_room">Match room</option>
+        </select>
+        <select name="sort" class="tc-input" aria-label="Order">
+            <option value="">Newest first</option>
+            <option value="oldest">Oldest first</option>
+            <option value="reviewed">Last reviewed first</option>
+        </select>
+    </div>
+    <div class="tc-split">
+        <div>
+            <div id="clips-list" class="tc-card tc-rows"><div class="tc-skel"><i></i><i></i><i></i><i></i></div></div>
+            <div id="clips-pages"></div>
+        </div>
+        <div class="tc-stack">
+            <section id="clips-link" class="tc-panel"></section>
+            <section id="clips-drive" class="tc-panel"></section>
+        </div>
+    </div>
+
+    <dialog id="clip-review" class="tc-dialog tc-review" aria-labelledby="clip-review-title"></dialog>
+</div>

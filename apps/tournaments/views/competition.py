@@ -14,15 +14,16 @@ from django.utils import timezone
 from django.views import View
 
 from apps.tournaments.models import Match, Tournament
-from apps.tournaments.services import competition_service as cs
+from apps.tournaments.services import bracket_screenshot, competition_service as cs
 from apps.tournaments.services import duo_service as duo
+from apps.tournaments.services.screenshot_utils import ScreenshotConfigError, ScreenshotError
 from apps.tournaments.services.staff_permission_checker import StaffPermissionChecker
 from apps.tournaments.views.quick_join import _hero_image
-from apps.tournaments.views.toc import TOCRegistrationMethodView
+from apps.tournaments.views.toc import TOCRegistrationMethodView, workspace_shell
 
 EVIDENCE_CHOICES = [('off', 'Off'), ('optional', 'Optional'), ('required', 'Required')]
 NOTES = {'duo': 'Duo setting saved.', 'pair': 'Pair made.', 'setup': 'Setup saved.', 'draw': 'Pools drawn.', 'reset': 'Draw reset.', 'room': 'Room saved.',
-         'pairs': 'Pairs saved.', 'result': 'Result saved.'}
+         'pairs': 'Pairs saved.', 'result': 'Result saved.', 'results': 'Results saved.'}
 
 
 def _int(value, default=None):
@@ -59,10 +60,10 @@ class TOCCompetitionView(TOCRegistrationMethodView):
         except cs.CompetitionError as exc:
             plan, plan_error = None, str(exc)
         return render(request, self.template_name, {
-            'tournament': tournament, 'board': data, 'config': data['config'], 'players': players,
+            **workspace_shell(request, tournament, 'in-game'), 'board': data, 'config': data['config'], 'players': players,
             'plan': plan, 'plan_error': plan_error, 'solo': tournament.participation_type == tournament.SOLO,
-            'note': NOTES.get(request.GET.get('ok', '')), 'lifetime': cs.room_lifetime_hours(),
-            'warn_hours': cs.WARN_BEFORE, 'evidence_choices': EVIDENCE_CHOICES,
+            'note': NOTES.get(request.GET.get('ok', '')),
+            'evidence_choices': EVIDENCE_CHOICES,
             'duo_on': duo.is_duo(tournament), 'waiting': duo.waiting_for_partner(tournament), **extra,
         })
 
@@ -72,6 +73,8 @@ class TOCCompetitionView(TOCRegistrationMethodView):
         required_capability = 'edit_settings' if step in ('duo', 'setup') else 'manage_brackets'
         if not StaffPermissionChecker(tournament, request.user).has_permission(required_capability):
             raise Http404('Not authorized')
+        if step == 'read':
+            return self._read(request, tournament)
         anchor = re.sub(r'[^\w-]', '', request.POST.get('at', ''))[:24]
         try:
             if tournament.participation_type != tournament.SOLO:
@@ -81,6 +84,21 @@ class TOCCompetitionView(TOCRegistrationMethodView):
             return self._page(request, tournament, error=str(exc))
         url = reverse('toc:competition', kwargs={'slug': tournament.slug}) + f'?ok={step}'
         return redirect(url + (f'#{anchor}' if anchor else ''))
+
+    def _read(self, request, tournament):
+        """What a screenshot of the in-game bracket says, as JSON for the page to fill its forms with. Saves nothing."""
+        block = next((b for b in cs.board(tournament)['blocks'] if b['key'] == request.POST.get('block') and b['external']), None)
+        upload = request.FILES.get('screenshot')
+        if not block or not block['players'] or not upload:
+            return JsonResponse({'error': 'Choose a screenshot first.'}, status=400)
+        if upload.size > bracket_screenshot.MAX_BYTES or not (upload.content_type or '').startswith('image/'):
+            return JsonResponse({'error': 'Use a picture of up to 8 MB.'}, status=400)
+        try:
+            return JsonResponse(bracket_screenshot.read(tournament, {p['id']: p['name'] for p in block['players']}, upload.read(), upload.content_type))
+        except ScreenshotConfigError:
+            return JsonResponse({'error': 'Reading screenshots is not switched on. Enter it by hand.'}, status=503)
+        except ScreenshotError:
+            return JsonResponse({'error': 'The screenshot could not be read. Try a clearer one, or enter it by hand.'}, status=422)
 
     def _apply(self, request, tournament, step):
         post, user = request.POST, request.user
@@ -107,6 +125,10 @@ class TOCCompetitionView(TOCRegistrationMethodView):
             if any(None in pair for pair in pairs):
                 raise cs.CompetitionError('Pick both players for every pair.')
             cs.import_pairs(tournament, user, post.get('block', ''), pairs)
+        elif step == 'results':
+            rows = zip(*(map(_int, post.getlist(key)) for key in ('a', 'b', 's1', 's2', 'p1', 'p2')))
+            if not cs.record_results(tournament, user, post.get('block', ''), list(rows)[:8], evidence=request.FILES.get('evidence')):
+                raise cs.CompetitionError('Every match on the screenshot already has a result.')
         elif step == 'result':
             match = Match.objects.filter(pk=_int(post.get('match')), tournament=tournament).first()
             if not match:
@@ -182,67 +204,23 @@ def lobby_guard(view):
     return wrapped
 
 
-class TOCQuickOpsView(TOCRegistrationMethodView):
-    """One phone-sized page for the day: the next step, who is in, Messenger posts, the champion (CL-05)."""
+class TOCPostsView(TOCRegistrationMethodView):
+    """Messages the organizer copies into a Messenger or WhatsApp group (CL-05)."""
 
-    template_name = 'tournaments/toc/quick_ops.html'
+    template_name = 'tournaments/toc/posts.html'
+    http_method_names = ['get', 'head', 'options']
 
     def check_permission(self, tournament, user):
         return super().check_permission(tournament, user) and StaffPermissionChecker(tournament, user).has_any(
-            ['manage_registrations', 'edit_settings'],
+            ['make_announcements', 'manage_registrations', 'edit_settings'],
         )
 
-    NOTES = {'closed': 'Registration closed. You can still review pending entries.',
-             'decide': 'Saved.', 'all': 'Pending players approved.'}
-
     def _page(self, request, tournament, **extra):
-        from apps.tournaments.services import quick_ops as qo
         from apps.tournaments.services import registration_method as rm
-        board = cs.board(tournament)
-        link = rm.active_link(tournament)
-        join_url = request.build_absolute_uri(rm.quick_url(tournament)) if link else ''
+        from apps.tournaments.services.share_posts import posts
         page_url = request.build_absolute_uri(reverse('tournaments:detail', kwargs={'slug': tournament.slug}))
-        progress = qo.progress(tournament)
-        champ = qo.champion(tournament)
-        rows = qo.entries(tournament)
-        checker = StaffPermissionChecker(tournament, request.user)
-        step = qo.next_step(tournament) if checker.can_edit_settings() else None
-        outcome = request.GET.get('ok', '')
-        note = f'Stage updated to {tournament.get_status_display()}.' if outcome == 'advance' else self.NOTES.get(outcome)
+        join_url = request.build_absolute_uri(rm.quick_url(tournament)) if rm.active_link(tournament) else ''
         return render(request, self.template_name, {
-            'tournament': tournament, 'step': step, 'can_review_entries': checker.can_manage_registrations(), 'step_blocked': qo.blocked(tournament), 'rows': rows, 'progress': progress, 'champion': champ,
-            'join_url': join_url, 'page_url': page_url, 'board': board, 'duo_on': duo.is_duo(tournament),
-            'seated': sum(r['status'] == 'confirmed' for r in rows),
-            'pending': sum(r['status'] in ('pending', 'payment_submitted', 'needs_review', 'submitted') for r in rows),
-            'waiting': sum(r['duo_wait'] for r in rows),
-            'posts': qo.posts(tournament, join_url=join_url or page_url, page_url=page_url, board=board, champ=champ,
-                              ready=progress['ready'] if board.get('bracket') else 0),
-            'note': note, **extra,
+            **workspace_shell(request, tournament, 'posts'), 'page_url': page_url, 'join_url': join_url,
+            'posts': posts(tournament, join_url=join_url or page_url, page_url=page_url),
         })
-
-    def post(self, request, *args, **kwargs):
-        from apps.tournaments.services import quick_ops as qo
-        tournament = self._load(request)
-        step = request.POST.get('step', '')
-        capability = 'edit_settings' if step == 'advance' else 'manage_registrations'
-        if not StaffPermissionChecker(tournament, request.user).has_permission(capability):
-            raise Http404('Not authorized')
-        try:
-            if step == 'advance':
-                updated = qo.advance(
-                    tournament, request.user,
-                    expected_status=request.POST.get('expected_status', ''),
-                    confirm_close=request.POST.get('confirm_close') == 'yes',
-                )
-                if updated.status == Tournament.REGISTRATION_CLOSED:
-                    step = 'closed'
-            elif step == 'decide':
-                qo.decide(tournament, request.user, _int(request.POST.get('reg'), 0), request.POST.get('action', ''))
-            elif step == 'all':
-                qo.approve_all(tournament, request.user)
-            else:
-                raise qo.QuickOpsError('Unknown action.')
-        except qo.QuickOpsError as exc:
-            tournament.refresh_from_db()
-            return self._page(request, tournament, error=str(exc))
-        return redirect(reverse('toc:quick', kwargs={'slug': tournament.slug}) + f'?ok={step}')

@@ -1,465 +1,139 @@
 /**
- * TOC Disputes Module — Sprint 7
- * Dispute queue, detail drawer, resolution, escalation, staff assignment,
- * evidence management, nav badge.
+ * TOC Disputes: result disputes and help requests from the player hub, decided in one side sheet.
+ * Data: GET /api/toc/<slug>/disputes/
  */
 ;(function () {
   'use strict';
 
-  const API = window.TOC?.api;
-  const slug = window.TOC?.slug;
-  if (!API || !slug) return;
+  const TOC = window.TOC;
+  const { api, esc } = TOC;
+  const $ = (id) => document.getElementById(id);
+  if (!$('view-disputes')) return;
 
-  const $ = (sel) => document.querySelector(sel);
-
-  /** Disable a button, add a spinner, and restore on done. Returns a restore function. */
-  function withSpinner(btn) {
-    if (!btn) return function() {};
-    var orig = btn.innerHTML;
-    btn.disabled = true;
-    btn.classList.add('opacity-50', 'pointer-events-none');
-    btn.innerHTML = '<span class="inline-block w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin mr-1"></span>' + orig;
-    return function() {
-      btn.disabled = false;
-      btn.classList.remove('opacity-50', 'pointer-events-none');
-      btn.innerHTML = orig;
-    };
-  }
-
-  const severityConfig = {
-    critical: { label: 'Critical', cls: 'bg-dc-danger text-white', order: 0 },
-    high:     { label: 'High',     cls: 'bg-dc-danger/30 text-dc-danger border border-dc-danger/40', order: 1 },
-    medium:   { label: 'Medium',   cls: 'bg-dc-warning/20 text-dc-warning border border-dc-warning/30', order: 2 },
-    low:      { label: 'Low',      cls: 'bg-dc-text/10 text-dc-text border border-dc-border', order: 3 },
+  const GROUP = { open: 'open', under_review: 'open', escalated: 'escalated' };
+  const SEVERITY = { critical: 0, high: 1, medium: 2, low: 3 };
+  const STATUS = {
+    open: ['is-warn', 'New'], under_review: ['is-info', 'In review'], escalated: ['is-bad', 'Passed up'],
+    resolved_for_submitter: ['is-good', 'Settled'], resolved_for_opponent: ['is-good', 'Settled'], cancelled: ['', 'Cancelled'], dismissed: ['', 'Dismissed'],
   };
+  let items = null;
+  let filter = 'open';
+  let current = null;
 
-  const statusConfig = {
-    open:                    { label: 'Open',        cls: 'bg-dc-danger/20 text-dc-danger border-dc-danger/30' },
-    under_review:            { label: 'Reviewing',   cls: 'bg-dc-warning/20 text-dc-warning border-dc-warning/30' },
-    escalated:               { label: 'Escalated',   cls: 'bg-purple-500/20 text-purple-400 border-purple-500/30' },
-    resolved_for_submitter:  { label: 'Resolved',    cls: 'bg-dc-success/20 text-dc-success border-dc-success/30' },
-    resolved_for_opponent:   { label: 'Resolved',    cls: 'bg-dc-success/20 text-dc-success border-dc-success/30' },
-    cancelled:               { label: 'Cancelled',   cls: 'bg-dc-text/10 text-dc-text border-dc-border' },
-  };
+  const groupOf = (item) => GROUP[item.status] || 'closed';
+  const isHelp = (item) => item.source_type === 'hub_support';
+  const titleOf = (item) => (isHelp(item) ? item.subject || item.reason_display : item.reason_display);
+  const badge = (item) => { const [tone, label] = STATUS[item.status] || STATUS.open; return `<span class="tc-badge ${tone}">${label}</span>`; };
+  const path = (item, action) => `disputes/${item.id}/${action}/`;
 
-  function toast(msg, type) { if (window.TOC?.toast) window.TOC.toast(msg, type); }
+  function render() {
+    const query = $('disputes-find').value.trim().toLowerCase();
+    const source = $('disputes-source').value;
+    const count = (key) => items.filter((item) => groupOf(item) === key).length;
+    $('disputes-open-count').textContent = count('open') || '';
+    $('disputes-escalated-count').textContent = count('escalated') || '';
+    $('disputes-closed-count').textContent = count('closed') || '';
+    TOC.badge('disputes', count('open') + count('escalated'));
 
-  function escHtml(value) {
-    return String(value ?? '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
+    const list = items.filter((item) => groupOf(item) === filter && (!source || item.source_type === source)
+      && [titleOf(item), item.description, item.match_label, item.opened_by_name, item.opened_by_team_name].join(' ').toLowerCase().includes(query));
+    if (filter !== 'closed') list.sort((a, b) => (SEVERITY[a.severity] ?? 4) - (SEVERITY[b.severity] ?? 4));
+    $('disputes-list').innerHTML = list.map((item) => `<button type="button" class="tc-row" data-click="TOC.disputes.openDetail" data-click-args='["${esc(item.ui_id)}"]'>
+        <span class="tc-row__icon ${filter === 'closed' ? '' : item.severity === 'critical' ? 'is-bad' : 'is-warn'}"><i data-lucide="${isHelp(item) ? 'life-buoy' : 'scale'}" aria-hidden="true"></i></span>
+        <span class="tc-row__main"><strong>${esc(titleOf(item))}</strong><small>${esc([item.match_label, item.opened_by_team_name || item.opened_by_name, TOC.ago(item.opened_at)].filter(Boolean).join(', '))}</small></span>
+        ${badge(item)}<i data-lucide="chevron-right" aria-hidden="true"></i></button>`).join('')
+      || (query || source ? TOC.empty('search', 'Nothing matches')
+        : filter === 'open' ? TOC.empty('circle-check', 'Nothing to decide', 'When a player disputes a result or asks for help, it shows up here.')
+          : TOC.empty('scale', filter === 'escalated' ? 'Nothing was passed up' : 'Nothing settled yet'));
+    TOC.icons();
   }
 
-  function normalizeSourceType(sourceType) {
-    return sourceType === 'hub_support' ? 'hub_support' : 'match_dispute';
-  }
-
-  function safeUrl(rawUrl) {
-    if (!rawUrl) return '';
-    try {
-      const parsed = new URL(String(rawUrl), window.location.origin);
-      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
-        return parsed.href;
-      }
-    } catch (e) {
-      // Invalid URL inputs are rendered as plain text only.
-    }
-    return '';
-  }
-
-  function formatUserDisplay(name, id) {
-    if (name && id) return `${name} (ID: ${id})`;
-    if (name) return name;
-    if (id) return `User #${id}`;
-    return '—';
-  }
-
-  function formatTeamDisplay(name, id) {
-    if (name && id) return `${name} (ID: ${id})`;
-    if (name) return name;
-    if (id) return `Team #${id}`;
-    return '—';
-  }
-
-  let allDisputes = [];
-  let _debounceTimer = null;
-
-  /* ─── Fetch & render ─────────────────────────────────────── */
   async function refresh() {
-    const status = $('#dispute-filter-status')?.value || '';
-    const source = $('#dispute-filter-source')?.value || '';
-    const search = $('#dispute-search')?.value || '';
     try {
-      const data = await API.get(`disputes/` +
-        `?status=${status}&source=${source}&search=${encodeURIComponent(search)}`);
-      allDisputes = data.disputes || [];
-      renderQueue(allDisputes);
-      renderCounters(allDisputes, data.open_count);
-      updateNavBadge(data.open_count);
+      items = (await api.get('disputes/')).disputes || [];
+      render();
     } catch (e) {
-      console.error('[disputes] fetch error', e);
+      if (!items) TOC.failed($('disputes-list'), e);
     }
   }
 
-  function debouncedRefresh() {
-    clearTimeout(_debounceTimer);
-    _debounceTimer = setTimeout(refresh, 300);
+  function proof(item) {
+    const link = [item.file_url, item.url].find((url) => /^(https?:\/\/|\/)/.test(url || ''));
+    const label = esc(item.notes || String(item.evidence_type || 'File').replace(/_/g, ' '));
+    const icon = `<i data-lucide="${item.evidence_type === 'video' ? 'video' : 'image'}" aria-hidden="true"></i>`;
+    return link ? `<a class="tc-row" href="${esc(link)}" target="_blank" rel="noopener noreferrer"><span class="tc-row__icon">${icon}</span><span class="tc-row__main"><strong>${label}</strong></span><i data-lucide="external-link" aria-hidden="true"></i></a>`
+      : `<div class="tc-row"><span class="tc-row__icon">${icon}</span><span class="tc-row__main"><strong>${label}</strong></span></div>`;
   }
 
-  /* ─── Counters ───────────────────────────────────────────── */
-  function renderCounters(disputes, openCount) {
-    const source = $('#dispute-filter-source')?.value || '';
-    const openLabel = $('#disputes-open-label');
-    const reviewLabel = $('#disputes-review-label');
-    const escalatedLabel = $('#disputes-escalated-label');
-
-    if (source === 'hub_support') {
-      if (openLabel) openLabel.textContent = 'Open Hub Tickets';
-      if (reviewLabel) reviewLabel.textContent = 'Hub In Review';
-      if (escalatedLabel) escalatedLabel.textContent = 'Escalated';
-    } else if (source === 'match_dispute') {
-      if (openLabel) openLabel.textContent = 'Open Match Disputes';
-      if (reviewLabel) reviewLabel.textContent = 'Under Review';
-      if (escalatedLabel) escalatedLabel.textContent = 'Escalated';
-    } else {
-      if (openLabel) openLabel.textContent = 'Open Disputes';
-      if (reviewLabel) reviewLabel.textContent = 'Under Review';
-      if (escalatedLabel) escalatedLabel.textContent = 'Escalated';
-    }
-
-    const el = (id, val) => { const e = $(`#disputes-${id}`); if (e) e.textContent = val; };
-    el('open-count', openCount || 0);
-    el('review-count', disputes.filter(d => d.status === 'under_review').length);
-    el('escalated-count', disputes.filter(d => d.status === 'escalated').length);
-  }
-
-  /* ─── S7-F6: Nav badge ──────────────────────────────────── */
-  function updateNavBadge(count) {
-    const badge = document.querySelector('[data-tab="disputes"] .dispute-badge');
-    if (badge) {
-      badge.textContent = count;
-      badge.classList.toggle('hidden', !count);
-    }
-    // Also try to add badge dynamically if not present
-    const navBtn = document.querySelector('[data-tab="disputes"]');
-    if (navBtn && !badge && count > 0) {
-      const b = document.createElement('span');
-      b.className = 'dispute-badge absolute -top-1 -right-1 w-4 h-4 bg-dc-danger text-white text-[8px] font-bold rounded-full flex items-center justify-center';
-      b.textContent = count;
-      navBtn.style.position = 'relative';
-      navBtn.appendChild(b);
-    }
-  }
-
-  /* ─── S7-F1: Dispute queue rendering ─────────────────────── */
-  function renderQueue(disputes) {
-    const container = $('#dispute-queue');
-    if (!container) return;
-
-    if (!disputes.length) {
-      container.innerHTML = `
-        <div class="flex items-center justify-center h-40 text-dc-text text-sm py-12">
-          <div class="text-center">
-            <i data-lucide="check-circle" class="w-12 h-12 text-dc-success/20 mx-auto mb-3"></i>
-            <p>No disputes found</p>
-          </div>
-        </div>`;
-      if (typeof lucide !== 'undefined') lucide.createIcons();
-      return;
-    }
-
-    // Sort by severity then date
-    const sorted = [...disputes].sort((a, b) => {
-      const sa = severityConfig[a.severity]?.order ?? 4;
-      const sb = severityConfig[b.severity]?.order ?? 4;
-      if (sa !== sb) return sa - sb;
-      return new Date(b.opened_at) - new Date(a.opened_at);
-    });
-
-    container.innerHTML = sorted.map(d => {
-      const sev = severityConfig[d.severity] || severityConfig.low;
-      const st = statusConfig[d.status] || statusConfig.open;
-      const timeAgo = relativeTime(d.opened_at);
-      const safeUiId = escHtml(d.ui_id || d.id);
-      const safeMatchId = d.match_id ? escHtml(d.match_id) : '';
-      const safeReason = escHtml(d.reason_display);
-      const safeDesc = escHtml(d.description?.substring(0, 120) || '');
-      const safeAssigned = d.resolved_by_user_id ? escHtml(d.resolved_by_user_id) : '';
-      const sourceBadge = d.source_type === 'hub_support'
-        ? '<span class="text-[8px] uppercase tracking-wider text-dc-info bg-dc-info/20 border border-dc-info/30 px-1.5 py-0.5 rounded-full">Hub Ticket</span>'
-        : '';
-      return `
-        <div class="p-4 hover:bg-white/[0.02] transition-colors cursor-pointer flex items-start gap-4" data-click="TOC.disputes.openDetail" data-click-args="['${safeUiId}']">
-          <div class="flex-shrink-0 mt-1">
-            <span class="text-[8px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${sev.cls}">${sev.label}</span>
-          </div>
-          <div class="flex-1 min-w-0">
-            <div class="flex items-center gap-2 mb-1">
-              <span class="text-xs font-bold text-white">Dispute #${escHtml(d.id)}</span>
-              <span class="text-[8px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${st.cls}">${st.label}</span>
-              ${sourceBadge}
-              ${d.match_id ? `<span class="text-[9px] text-dc-text font-mono">Match #${safeMatchId}</span>` : ''}
-            </div>
-            <p class="text-[10px] text-dc-text truncate">${safeReason}: ${safeDesc}${d.description?.length > 120 ? '...' : ''}</p>
-            <div class="flex items-center gap-3 mt-1 text-[9px] text-dc-text/60">
-              <span>${escHtml(timeAgo)}</span>
-              ${d.resolved_by_user_id ? `<span>Assigned: #${safeAssigned}</span>` : ''}
-            </div>
-          </div>
-          <div class="flex-shrink-0">
-            <i data-lucide="chevron-right" class="w-4 h-4 text-dc-text/30"></i>
-          </div>
-        </div>`;
-    }).join('');
-
-    if (typeof lucide !== 'undefined') lucide.createIcons();
-  }
-
-  /* ─── S7-F2: Dispute detail drawer ──────────────────────── */
   async function openDetail(ref) {
-    const normalized = String(ref || '');
-    const isHubTicket = normalized.startsWith('hub-');
-    const numericId = parseInt(normalized.replace(/^[a-z]+-/, ''), 10);
-    if (!Number.isFinite(numericId)) {
-      toast('Invalid dispute reference', 'error');
-      return;
-    }
+    const help = ref.startsWith('hub-');
+    const id = parseInt(ref.replace(/^\D+/, ''), 10);
+    const revision = TOC.drawer.open('Loading', '<div class="tc-skel"><i></i><i></i><i></i></div>');
     try {
-      const detailUrl = isHubTicket ? `disputes/hub-tickets/${numericId}/` : `disputes/${numericId}/`;
-      const d = await API.get(detailUrl);
-      const sev = severityConfig[d.severity] || severityConfig.low;
-      const st = statusConfig[d.status] || statusConfig.open;
-      const isOpen = ['open', 'under_review', 'escalated'].includes(d.status) && d.is_actionable !== false;
-      const sourceType = normalizeSourceType(d.source_type);
-      const openedByText = formatUserDisplay(d.opened_by_name, d.opened_by_user_id);
-      const resolvedByText = formatUserDisplay(d.resolved_by_name, d.resolved_by_user_id);
-      const teamText = (d.opened_by_team_name || d.opened_by_team_id)
-        ? formatTeamDisplay(d.opened_by_team_name, d.opened_by_team_id)
-        : '';
-      const matchText = d.match_id ? `#${d.match_id}` : (d.match_ref || 'N/A');
-      const sourceHint = d.source_type === 'hub_support'
-        ? `<div class="text-[9px] font-bold uppercase tracking-widest text-dc-info">Source: HUB Support Ticket</div>`
-        : '';
-
-      const html = `
-        <div class="p-6 space-y-4 max-h-[80vh] overflow-y-auto">
-          <div class="flex items-center justify-between">
-            <h3 class="font-display font-black text-lg text-white">Dispute #${d.id}</h3>
-            <div class="flex items-center gap-2">
-              <span class="text-[8px] font-bold uppercase px-2 py-0.5 rounded-full ${sev.cls}">${sev.label}</span>
-              <span class="text-[8px] font-bold uppercase px-2 py-0.5 rounded-full border ${st.cls}">${st.label}</span>
-            </div>
-          </div>
-
-          <div class="space-y-2 text-[10px]">
-            <div class="flex justify-between text-dc-text"><span>Reason</span><span class="text-dc-textBright">${escHtml(d.reason_display)}</span></div>
-            <div class="flex justify-between text-dc-text"><span>Match</span><span class="text-dc-textBright font-mono">${escHtml(matchText)}</span></div>
-            <div class="flex justify-between text-dc-text"><span>Opened By</span><span class="text-dc-textBright">${escHtml(openedByText)}</span></div>
-            ${teamText ? `<div class="flex justify-between text-dc-text"><span>Team</span><span class="text-dc-textBright">${escHtml(teamText)}</span></div>` : ''}
-            <div class="flex justify-between text-dc-text"><span>Opened</span><span class="text-dc-textBright font-mono">${escHtml(d.opened_at ? new Date(d.opened_at).toLocaleString() : '—')}</span></div>
-            ${resolvedByText !== '—' ? `<div class="flex justify-between text-dc-text"><span>Resolved By</span><span class="text-dc-textBright">${escHtml(resolvedByText)}</span></div>` : ''}
-            ${d.resolved_at ? `<div class="flex justify-between text-dc-text"><span>Resolved</span><span class="text-dc-textBright font-mono">${escHtml(new Date(d.resolved_at).toLocaleString())}</span></div>` : ''}
-          </div>
-
-          <div class="bg-dc-bg border border-dc-border rounded-lg p-3">
-            <p class="text-[9px] font-bold text-dc-text uppercase tracking-widest mb-1">Description</p>
-            ${sourceHint}
-            <p class="text-xs text-dc-textBright leading-relaxed">${escHtml(d.description || 'No description provided.')}</p>
-          </div>
-
-          ${d.resolution_notes ? `
-          <div class="bg-dc-bg border border-dc-border rounded-lg p-3">
-            <p class="text-[9px] font-bold text-dc-text uppercase tracking-widest mb-1">Resolution Notes</p>
-            <p class="text-xs text-dc-textBright leading-relaxed">${escHtml(d.resolution_notes)}</p>
-          </div>` : ''}
-
-          ${d.evidence?.length ? `
-          <div>
-            <p class="text-[9px] font-bold text-dc-text uppercase tracking-widest mb-2">Evidence (${d.evidence.length})</p>
-            <div class="space-y-2">
-              ${d.evidence.map(e => {
-                const evidenceUrl = safeUrl(e.url);
-                const safeEvidenceTitle = escHtml(e.notes || e.evidence_type);
-                const safeEvidenceTextUrl = escHtml(e.url || '');
-                if (!evidenceUrl) {
-                  return `
-                <div class="flex items-center gap-2 bg-dc-bg border border-dc-border rounded-lg p-2">
-                  <i data-lucide="${e.evidence_type === 'video' ? 'video' : 'image'}" class="w-4 h-4 text-theme flex-shrink-0"></i>
-                  <div class="flex-1 min-w-0">
-                    <p class="text-[10px] text-dc-textBright truncate">${safeEvidenceTitle}</p>
-                    <p class="text-[9px] text-dc-text/60 truncate">${safeEvidenceTextUrl || 'Invalid evidence URL'}</p>
-                  </div>
-                </div>`;
-                }
-                return `
-                <a href="${escHtml(evidenceUrl)}" target="_blank" rel="noopener noreferrer" class="flex items-center gap-2 bg-dc-bg border border-dc-border rounded-lg p-2 hover:border-dc-borderLight transition-colors">
-                  <i data-lucide="${e.evidence_type === 'video' ? 'video' : 'image'}" class="w-4 h-4 text-theme flex-shrink-0"></i>
-                  <div class="flex-1 min-w-0">
-                    <p class="text-[10px] text-dc-textBright truncate">${safeEvidenceTitle}</p>
-                    <p class="text-[9px] text-dc-text/60 truncate">${safeEvidenceTextUrl}</p>
-                  </div>
-                  <i data-lucide="external-link" class="w-3 h-3 text-dc-text/30 flex-shrink-0"></i>
-                </a>`;
-              }).join('')}
-            </div>
-          </div>` : ''}
-
-          ${isOpen ? `
-          <div class="border-t border-dc-border pt-4 space-y-3">
-            <p class="text-[9px] font-bold text-dc-text uppercase tracking-widest">Actions</p>
-            <div class="grid grid-cols-2 gap-2">
-              <button data-click="TOC.disputes.openResolveForm" data-click-args="[${d.id}, '${sourceType}']" data-cap-require="resolve_disputes" class="py-2.5 bg-dc-success/20 border border-dc-success/30 text-dc-success text-[10px] font-bold uppercase rounded-lg hover:bg-dc-success/30">Resolve</button>
-              <button data-click="TOC.disputes.escalate" data-click-args="[${d.id}, '${sourceType}']" data-cap-require="resolve_disputes" class="py-2.5 bg-purple-500/20 border border-purple-500/30 text-purple-400 text-[10px] font-bold uppercase rounded-lg hover:bg-purple-500/30">Escalate</button>
-            </div>
-            <div class="flex gap-2">
-              <input id="assign-staff-id" type="number" placeholder="Staff User ID" class="flex-1 bg-dc-bg border border-dc-border rounded-lg px-3 py-2 text-white text-xs focus:border-theme outline-none">
-              <button data-click="TOC.disputes.assign" data-click-args="[${d.id}, '${sourceType}']" data-cap-require="resolve_disputes" class="px-4 py-2 bg-dc-panel border border-dc-border text-dc-textBright text-[10px] font-bold uppercase rounded-lg hover:bg-white/5">Assign</button>
-            </div>
-          </div>` : ''}
-        </div>`;
-      showOverlay('dispute-detail-overlay', html);
+      const [item, staff] = await Promise.all([
+        api.get(help ? `disputes/hub-tickets/${id}/` : `disputes/${id}/`),
+        api.get('staff/').catch(() => []),
+      ]);
+      if (revision !== TOC.drawer.revision) return;
+      current = item;
+      const open = groupOf(item) !== 'closed' && item.is_actionable !== false;
+      const fact = (label, value) => (value ? `<div><dt>${label}</dt><dd>${esc(value)}</dd></div>` : '');
+      TOC.drawer.open(titleOf(item), `
+        <div class="tc-stack">
+          <p class="tc-quote">${esc(item.description || 'No message was written.')}</p>
+          <dl class="tc-facts-list is-flush">${fact('Match', item.match_label)}${fact('From', item.opened_by_team_name ? `${item.opened_by_name} (${item.opened_by_team_name})` : item.opened_by_name)}
+            ${fact('Sent', TOC.when(item.opened_at))}${fact(open ? 'Handled by' : 'Settled by', item.resolved_by_name)}${fact('Settled', item.resolved_at && TOC.when(item.resolved_at))}
+            <div><dt>Status</dt><dd>${badge(item)}</dd></div></dl>
+          ${item.evidence?.length ? `<section class="tc-panel"><div class="tc-panel__head"><h3>Proof</h3></div><div class="tc-rows tc-panel__list">${item.evidence.map(proof).join('')}</div></section>` : ''}
+          ${item.resolution_notes ? `<div><p class="tc-label">Notes</p><p class="tc-quote">${esc(item.resolution_notes)}</p></div>` : ''}
+          ${item.match_id && !help ? `<a class="tc-btn" href="#matches" data-click="TOC.drawer.close"><i data-lucide="swords" aria-hidden="true"></i>Open matches to fix the score</a>` : ''}
+          ${open ? `<form class="tc-form" data-cap-require="resolve_disputes" data-submit-action="TOC.disputes.resolve">
+            ${help ? '' : `<fieldset class="tc-form"><legend class="tc-label mb-2">Your decision</legend>
+              <label class="toc-stage-choice"><input type="radio" name="ruling" value="submitter_wins" required><span><strong>The submitted result stands</strong><small>You check and save it next</small></span></label>
+              <label class="toc-stage-choice"><input type="radio" name="ruling" value="opponent_wins"><span><strong>The dispute is right</strong><small>You enter the right score next</small></span></label>
+              <label class="toc-stage-choice"><input type="radio" name="ruling" value="cancelled"><span><strong>Cancel the dispute</strong></span></label></fieldset>`}
+            <div class="tc-field"><label for="dispute-notes">${help ? 'What you did' : 'Why (kept with the dispute)'}</label><textarea id="dispute-notes" class="tc-input" rows="3"></textarea></div>
+            <div class="tc-field"><label for="dispute-staff">Hand it to someone else</label><select id="dispute-staff" class="tc-input"><option value="">Keep it as it is</option>
+              ${staff.map((person) => `<option value="${person.user_id}">${esc(person.display_name || person.username)}</option>`).join('')}</select></div></form>` : ''}
+        </div>`,
+      open ? `<div class="tc-row__actions" data-cap-require="resolve_disputes"><button type="button" class="tc-btn mr-auto" data-click="TOC.disputes.escalate">Pass up</button>
+          <button type="button" class="tc-btn tc-btn-primary" data-click="TOC.disputes.resolve">${help ? 'Mark as solved' : 'Settle dispute'}</button></div>` : '');
+      $('dispute-staff')?.addEventListener('change', (event) => event.target.value && assign(event.target.value));
     } catch (e) {
-      toast(e.message || 'Failed to load dispute', 'error');
+      TOC.drawer.close();
+      TOC.toast(e.message, 'error');
     }
   }
 
-  /* ─── S7-F3: Resolution form ────────────────────────────── */
-  function openResolveForm(id, sourceType) {
-    closeOverlay('dispute-detail-overlay');
-    const source = normalizeSourceType(sourceType);
-    const html = `
-      <div class="p-6 space-y-4">
-        <h3 class="font-display font-black text-lg text-white">Resolve Dispute #${id}</h3>
-        <div>
-          <label class="text-[9px] font-bold text-dc-text uppercase tracking-widest block mb-1">Ruling</label>
-          <select id="resolve-ruling" class="w-full bg-dc-bg border border-dc-border rounded-lg px-3 py-2 text-white text-xs focus:border-theme outline-none">
-            <option value="submitter_wins">Submitter Wins</option>
-            <option value="opponent_wins">Opponent Wins</option>
-            <option value="cancelled">Cancel Dispute</option>
-          </select>
-        </div>
-        <div>
-          <label class="text-[9px] font-bold text-dc-text uppercase tracking-widest block mb-1">Resolution Notes</label>
-          <textarea id="resolve-notes" rows="3" class="w-full bg-dc-bg border border-dc-border rounded-lg px-3 py-2 text-white text-xs focus:border-theme outline-none resize-none" placeholder="Explain your ruling..."></textarea>
-        </div>
-        <button data-click="TOC.disputes.confirmResolve" data-click-args="[${id}, '${source}']" data-cap-require="resolve_disputes" class="w-full py-2.5 bg-dc-success text-dc-bg text-xs font-black uppercase tracking-widest rounded-lg hover:opacity-90 transition-opacity">Issue Ruling</button>
-      </div>`;
-    showOverlay('resolve-overlay', html);
+  async function finish(request, done) {
+    if (!(await TOC.act(request, done))) return false;
+    TOC.drawer.close();
+    refresh();
+    return true;
   }
-
-  async function confirmResolve(id, sourceType) {
-    var btn = $('[onclick*="confirmResolve"]');
-    var restore = withSpinner(btn);
-    try {
-      await API.post(`disputes/${id}/resolve/`, {
-        ruling: $('#resolve-ruling')?.value || 'submitter_wins',
-        resolution_notes: $('#resolve-notes')?.value || '',
-        source_type: sourceType || 'match_dispute',
-      });
-      toast('Dispute resolved', 'success');
-      closeOverlay('resolve-overlay');
-      refresh();
-    } catch (e) { toast(e.message || 'Failed', 'error'); }
-    finally { restore(); }
+  async function resolve() {
+    const item = current;
+    const ruling = isHelp(current) ? 'submitter_wins' : document.querySelector('[name="ruling"]:checked')?.value;
+    if (!ruling) return TOC.toast('Pick a decision first.', 'warning');
+    const done = await finish(api.post(path(current, 'resolve'), { ruling, resolution_notes: $('dispute-notes').value.trim(), source_type: current.source_type }), isHelp(current) ? 'Marked as solved.' : 'The dispute is settled. Now save the score.');
+    if (done && !isHelp(item)) TOC.matches.openSettled(item.match_id, ruling !== 'opponent_wins' && item.submission_id);
   }
-
-  /* ─── S7-F4: Escalate ───────────────────────────────────── */
-  function escalate(id, sourceType) {
-    const source = normalizeSourceType(sourceType);
-    showOverlay('escalate-overlay', `
-      <div class="p-5 space-y-4">
-        <div class="flex items-center justify-between">
-          <h3 class="font-display font-black text-base text-white">Escalate Dispute</h3>
-          <button data-click="TOC.disputes.closeOverlay" data-click-args="[&quot;escalate-overlay&quot;]" class="text-dc-text hover:text-white transition"><i data-lucide="x" class="w-4 h-4"></i></button>
-        </div>
-        <p class="text-xs text-dc-text">Escalating will flag this dispute for senior staff review.</p>
-        <div>
-          <label class="block text-[10px] text-dc-text uppercase tracking-widest mb-1">Reason <span class="normal-case text-dc-text/50">(optional)</span></label>
-          <textarea id="escalate-reason" rows="3" class="w-full bg-dc-bg border border-dc-border/60 rounded-lg px-3 py-2 text-white text-xs focus:border-dc-warning/60 focus:outline-none resize-none placeholder-dc-text/40" placeholder="Describe why this needs escalation..."></textarea>
-        </div>
-        <div class="flex gap-3">
-          <button data-click="TOC.disputes._confirmEscalate" data-click-args="['${id}', '${source}']" class="flex-1 bg-dc-warning hover:opacity-90 text-dc-bg text-xs font-black uppercase tracking-widest py-2 rounded-lg transition">Escalate</button>
-          <button data-click="TOC.disputes.closeOverlay" data-click-args="[&quot;escalate-overlay&quot;]" class="text-dc-text text-xs py-2 px-4 hover:text-white transition">Cancel</button>
-        </div>
-      </div>`);
+  async function escalate() {
+    const reason = await TOC.ask({ title: 'Pass this up?', message: 'It stays open and is marked for the head admin.', confirmText: 'Pass up', danger: false, input: { label: 'Reason (optional)', required: false, multiline: true } });
+    if (reason !== null) await finish(api.post(path(current, 'escalate'), { reason, source_type: current.source_type }), 'Passed up.');
   }
+  const assign = (staffId) => finish(api.post(path(current, 'assign'), { staff_user_id: Number(staffId), source_type: current.source_type }), 'Handed over.');
 
-  async function _confirmEscalate(id, sourceType) {
-    const reason = document.getElementById('escalate-reason')?.value.trim() || '';
-    var btn = $('[onclick*="_confirmEscalate"]');
-    var restore = withSpinner(btn);
-    try {
-      await API.post(`disputes/${id}/escalate/`, {
-        reason,
-        source_type: sourceType || 'match_dispute',
-      });
-      toast('Dispute escalated', 'info');
-      closeOverlay('escalate-overlay');
-      closeOverlay('dispute-detail-overlay');
-      refresh();
-    } catch (e) { toast(e.message || 'Failed', 'error'); }
-    finally { restore(); }
-  }
-
-  /* ─── S7-F5: Staff assignment ───────────────────────────── */
-  async function assign(id, sourceType) {
-    const staffId = $('#assign-staff-id')?.value;
-    if (!staffId) { toast('Enter staff user ID', 'error'); return; }
-    try {
-      await API.post(`disputes/${id}/assign/`, {
-        staff_user_id: parseInt(staffId),
-        source_type: sourceType || 'match_dispute',
-      });
-      toast('Dispute assigned', 'success');
-      closeOverlay('dispute-detail-overlay');
-      refresh();
-    } catch (e) { toast(e.message || 'Failed', 'error'); }
-  }
-
-  /* ─── Helpers ────────────────────────────────────────────── */
-  function relativeTime(iso) {
-    if (!iso) return '';
-    const diff = Date.now() - new Date(iso).getTime();
-    const mins = Math.floor(diff / 60000);
-    if (mins < 1) return 'just now';
-    if (mins < 60) return `${mins}m ago`;
-    const hrs = Math.floor(mins / 60);
-    if (hrs < 24) return `${hrs}h ago`;
-    return `${Math.floor(hrs / 24)}d ago`;
-  }
-
-  function showOverlay(id, innerHtml) {
-    document.getElementById(id)?.remove();
-    const modal = document.createElement('div');
-    modal.id = id;
-    modal.className = 'fixed inset-0 z-[110] flex items-center justify-center';
-    modal.innerHTML = `
-      <div class="absolute inset-0 bg-black/80 backdrop-blur-md" data-click="TOC.disputes.closeOverlay" data-click-args="['${id}']"></div>
-      <div class="bg-dc-surface border border-dc-borderLight shadow-[0_20px_60px_rgba(0,0,0,0.8)] rounded-xl w-full max-w-lg relative z-10 overflow-hidden">
-        <div class="h-1 w-full bg-theme"></div>
-        ${innerHtml}
-      </div>`;
-    document.body.appendChild(modal);
-    if (typeof lucide !== 'undefined') lucide.createIcons();
-  }
-
-  function closeOverlay(id) { document.getElementById(id)?.remove(); }
-
-  /* ─── Init ───────────────────────────────────────────────── */
-  function init() { refresh(); }
-
-  window.TOC = window.TOC || {};
-  window.TOC.disputes = {
-    init, refresh, debouncedRefresh,
-    openDetail, openResolveForm, confirmResolve,
-    escalate, _confirmEscalate, assign,
-    closeOverlay,
-  };
-
-  document.addEventListener('toc:tab-changed', function (e) {
-    if (e.detail?.tab === 'disputes') init();
+  $('disputes-find').addEventListener('input', () => items && render());
+  $('disputes-source').addEventListener('change', () => items && render());
+  $('disputes-filter').addEventListener('click', (event) => {
+    const button = event.target.closest('[data-filter]');
+    if (!button || !items) return;
+    filter = button.dataset.filter;
+    $('disputes-filter').querySelectorAll('button').forEach((item) => item.setAttribute('aria-pressed', item === button));
+    render();
   });
+
+  TOC.disputes = { refresh, openDetail, resolve, escalate };
+  TOC.screen('disputes', refresh);
 })();

@@ -62,6 +62,10 @@ class RegistrationAutoFillService:
             autofill_data.update(
                 RegistrationAutoFillService._get_team_autofill(user, team, tournament)
             )
+            # The captain's own saved game ID; without it the form asks for one that already exists.
+            autofill_data.update(
+                RegistrationAutoFillService._get_game_account_data(user, tournament.game)
+            )
         
         # Payment fields
         autofill_data.update(
@@ -102,7 +106,7 @@ class RegistrationAutoFillService:
                 source='profile',
                 confidence='low',
                 missing=True,
-                update_url='/profile/edit/'
+                update_url=reverse('user_profile:profile_settings_section', kwargs={'section': 'profile'})
             )
         
         # Email
@@ -128,7 +132,7 @@ class RegistrationAutoFillService:
                 source='profile',
                 confidence='low',
                 missing=True,
-                update_url='/profile/edit/'
+                update_url=reverse('user_profile:profile_settings_section', kwargs={'section': 'profile'})
             )
         
         # Age
@@ -148,7 +152,7 @@ class RegistrationAutoFillService:
                 source='profile',
                 confidence='low',
                 missing=True,
-                update_url='/profile/edit/'
+                update_url=reverse('user_profile:profile_settings_section', kwargs={'section': 'profile'})
             )
         
         # Country
@@ -166,7 +170,7 @@ class RegistrationAutoFillService:
                 source='profile',
                 confidence='low',
                 missing=True,
-                update_url='/profile/edit/'
+                update_url=reverse('user_profile:profile_settings_section', kwargs={'section': 'profile'})
             )
         
         # Discord (from SocialLink model)
@@ -189,7 +193,7 @@ class RegistrationAutoFillService:
                     source='social_link',
                     confidence='low',
                     missing=True,
-                    update_url='/profile/edit/#social-links'
+                    update_url=reverse('user_profile:profile_settings_section', kwargs={'section': 'contact-connections'})
                 )
         except Exception:
             data['discord'] = AutoFillField(
@@ -198,7 +202,7 @@ class RegistrationAutoFillService:
                 source='social_link',
                 confidence='low',
                 missing=True,
-                update_url='/profile/edit/#social-links'
+                update_url=reverse('user_profile:profile_settings_section', kwargs={'section': 'contact-connections'})
             )
         
         # Game-specific data (IGN, Rank, Platform)
@@ -234,16 +238,11 @@ class RegistrationAutoFillService:
                         confidence='high'
                     )
                 
-                # Player ID (game-specific identity)
-                # GameProfile stores the identity in `ign` (in-game name)
-                # and optionally `discriminator` for tag-style IDs (e.g., Name#TAG)
-                if passport.ign:
-                    player_id_value = passport.ign
-                    if passport.discriminator:
-                        player_id_value = f"{passport.ign}#{passport.discriminator}"
+                # What an organizer looks the player up with, e.g. a PUBG UID or Name#TAG
+                if passport.player_id:
                     data['player_id'] = AutoFillField(
                         field_name='player_id',
-                        value=player_id_value,
+                        value=passport.player_id,
                         source='game_passport',
                         confidence='high'
                     )

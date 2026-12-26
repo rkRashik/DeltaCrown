@@ -18,7 +18,7 @@ from typing import Any, Dict, List, Optional
 
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
-from django.db.models import Q, Prefetch
+from django.db.models import F, Q, Prefetch
 from django.utils import timezone
 
 from apps.tournaments.models.tournament import Tournament, TournamentVersion
@@ -28,8 +28,10 @@ from apps.tournaments.models.dispute import DisputeRecord
 from apps.tournaments.models.payment_verification import PaymentVerification
 from apps.tournaments.models import AuditLog
 from apps.tournaments.api.toc.announcements_service import TOCAnnouncementsService
+from apps.tournaments.api.toc.audit_service import describe_action
 from apps.tournaments.services.command_center_service import CommandCenterService
-from apps.tournaments.services.lifecycle_service import TournamentLifecycleService
+from apps.tournaments.services.lifecycle_service import TournamentLifecycleService, _guard_complete
+from apps.tournaments.services.participant_identity import ParticipantIdentityService
 
 logger = logging.getLogger(__name__)
 
@@ -152,7 +154,7 @@ class TOCService:
 
         # S30: Inline quick stats + recent activity to avoid overview fan-out calls
         quick_stats = cls._build_quick_stats(tournament, reg_stats, match_stats)
-        activity_log = cls._get_recent_activity(tournament, limit=25)
+        activity_log = cls._get_recent_activity(tournament)
         tournament_feed = TOCAnnouncementsService.list_announcements(tournament=tournament)[:12]
         t_final = time.perf_counter()
 
@@ -176,7 +178,7 @@ class TOCService:
                 (t_final - t_actions) * 1000.0,
             )
 
-        effective_status = getattr(tournament, 'get_effective_status', lambda: tournament.status)()
+        effective_status = tournament.status if tournament.status == Tournament.ARCHIVED else tournament.get_effective_status()
         # Force completed when any completion-truth signal fires (TournamentResult
         # winner exists, post-finalization sentinel set, etc.). Auto-convergence
         # above already nudged Tournament.status, but a stale ORM cache or a
@@ -449,17 +451,15 @@ class TOCService:
 
     @classmethod
     def _get_upcoming_matches(cls, tournament: Tournament) -> List[Dict[str, Any]]:
-        """Return next 5 upcoming scheduled matches for the overview."""
-        now = timezone.now()
+        """The next 6 matches still to finish, late ones first: a missed match is what the organizer must see."""
         upcoming = (
             Match.objects
             .filter(
                 tournament=tournament,
                 is_deleted=False,
-                state__in=[Match.SCHEDULED, 'check_in', 'ready'],
-                scheduled_time__gte=now,
+                state__in=[Match.SCHEDULED, Match.CHECK_IN, Match.READY, Match.LIVE, Match.PENDING_RESULT],
             )
-            .order_by('scheduled_time')[:5]
+            .order_by(F('scheduled_time').asc(nulls_last=True), 'round_number', 'match_number')[:6]
         )
         upcoming = list(upcoming)
         # Knockout rows use the bracket's code, round name and display names (P3 · Playoff Round).
@@ -474,19 +474,22 @@ class TOCService:
                             ko[it['mid']] = (it, rnd.get('name') or '')
             except Exception:
                 ko = {}
+        names = ParticipantIdentityService.names(tournament, {
+            pid for m in upcoming if m.id not in ko for pid in (m.participant1_id, m.participant2_id) if pid})
         result = []
         for m in upcoming:
             item, round_name = ko.get(m.id, (None, ''))
             a = (item or {}).get('a') or {}
             b = (item or {}).get('b') or {}
+            p1, p2 = ParticipantIdentityService.sides(m, names)
             result.append({
                 'id': m.id,
                 'match_number': m.match_number,
                 'round_number': m.round_number,
                 'code': (item or {}).get('code') or '',
                 'round_name': round_name,
-                'participant1_name': a.get('name') or m.participant1_name or 'TBD',
-                'participant2_name': b.get('name') or m.participant2_name or 'TBD',
+                'participant1_name': a.get('name') or p1,
+                'participant2_name': b.get('name') or p2,
                 'scheduled_time': m.scheduled_time.isoformat() if m.scheduled_time else None,
                 'state': m.state,
             })
@@ -783,65 +786,65 @@ class TOCService:
 
         action_map = {
             'setup': {
-                'label': 'Finalize settings and publish your tournament shell.',
+                'label': 'Check the settings, then open sign-up.',
                 'tab': 'settings',
             },
             'registration': {
-                'label': 'Monitor registrations and lock the roster when ready.',
+                'label': 'Approve sign-ups. Close sign-up when everyone is in.',
                 'tab': 'participants',
             },
             'draw_groups': {
-                'label': 'Run the group draw so participants are assigned into pools.',
+                'label': 'Draw the groups.',
                 'tab': 'brackets',
             },
             'generate_matches': {
-                'label': 'Generate round-robin matches from the completed group draw.',
-                'tab': 'matches',
+                'label': 'The groups are drawn. Make the group matches.',
+                'tab': 'brackets',
             },
             'group_stage_live': {
-                'label': 'Group stage is live. Monitor matches and standings.',
-                'tab': 'standings',
+                'label': 'Group matches are being played. Save each result.',
+                'tab': 'matches',
             },
             'generate_playoffs': {
-                'label': 'Group stage complete! Generate the playoff bracket from advancers.',
+                'label': 'The groups are finished. Make the knockout bracket.',
                 'tab': 'brackets',
             },
             'knockout_live': {
-                'label': 'Knockout stage is live. Monitor bracket matches and resolve disputes.',
-                'tab': 'brackets',
+                'label': 'The knockout is being played. Save each result.',
+                'tab': 'matches',
             },
             'generate_bracket': {
-                'label': 'Generate the tournament bracket from confirmed participants.',
+                'label': 'Sign-up is closed. Make the bracket.',
                 'tab': 'brackets',
             },
             # Round Robin — format-specific copy
             'generate_fixtures': {
-                'label': 'Generate all fixtures from confirmed participants.',
-                'tab': 'matches',
+                'label': 'Make the matches. Everyone plays everyone.',
+                'tab': 'brackets',
             },
             'finalize_table': {
-                'label': 'All matches complete — finalize standings and declare the champion.',
-                'tab': 'standings',
+                'label': 'Every match is played. Check the table, then publish the results.',
+                'tab': 'results-achievements',
             },
             'scheduling': {
-                'label': 'Set match times and stations before going live.',
+                'label': 'Give every match a time.',
                 'tab': 'schedule',
             },
             # Battle Royale steps
             'lobby_setup': {
-                'label': 'Create lobby sessions and configure the scoring matrix.',
+                'label': 'Make the lobbies.',
                 'tab': 'brackets',
             },
             'score_entry': {
-                'label': 'All sessions complete. Enter final scores and generate the leaderboard.',
-                'tab': 'standings',
+                'label': 'Every lobby is played. Enter the scores.',
+                'tab': 'brackets',
             },
             'live': {
-                'label': 'Tournament is live. Monitor matches and resolve disputes quickly.',
+                'label': 'Matches are being played. Save each result.',
                 'tab': 'matches',
             },
             'completed': {
-                'label': 'Review results, payouts, archive.',
+                'label': 'Check the final places and pay the prizes.',
                 'tab': 'results-achievements',
             },
         }
@@ -858,15 +861,15 @@ class TOCService:
         checkin_detail = None
         if not enabled:
             checkin_status = 'skipped'
-            checkin_detail = 'Check-in is disabled for this event.'
+            checkin_detail = 'Check-in is off for this event.'
         elif window_open and status == 'registration_closed':
             checkin_status = 'active'
-            checkin_detail = 'The check-in window is open.'
+            checkin_detail = 'Check-in is open.'
             for step in rendered_steps:
                 if step['status'] == 'active':
                     step['status'] = 'pending'
             current_key = 'checkin'
-            next_action = {'label': 'Review checked-in players before the event starts.', 'tab': 'checkin'}
+            next_action = {'label': 'See who has checked in before the event starts.', 'tab': 'checkin'}
         elif not window_open and checkin.get('opened_at'):
             checkin_status = 'done'
             checkin_detail = 'The check-in window has closed.'
@@ -891,6 +894,9 @@ class TOCService:
             stepper_format = 'battle_royale'
         else:
             stepper_format = 'bracket'
+
+        if current_key in ('live', 'knockout_live', 'score_entry') and not _guard_complete(tournament):
+            next_action = {'label': 'Every match is played. Check the places, then publish the results.', 'tab': 'results-achievements'}
 
         return {
             'format': stepper_format,
@@ -976,6 +982,7 @@ class TOCService:
         agg = qs.aggregate(
             total=models.Count('id'),
             live=models.Count('id', filter=models.Q(state=Match.LIVE)),
+            pending_result=models.Count('id', filter=models.Q(state=Match.PENDING_RESULT)),
             completed=models.Count('id', filter=models.Q(state=Match.COMPLETED)),
             scheduled=models.Count('id', filter=models.Q(state=Match.SCHEDULED)),
             forfeits=models.Count('id', filter=models.Q(state='forfeit')),
@@ -995,6 +1002,7 @@ class TOCService:
         return {
             'total': agg.get('total') or 0,
             'live': agg.get('live') or 0,
+            'pending_result': agg.get('pending_result') or 0,
             'completed': agg.get('completed') or 0,
             'scheduled': agg.get('scheduled') or 0,
             'forfeits': agg.get('forfeits') or 0,
@@ -1055,17 +1063,17 @@ class TOCService:
         # Human-readable labels
         labels = {
             'draft': 'Draft',
-            'pending_approval': 'Pending Approval',
-            'published': 'Published',
-            'registration_open': 'Open Registration',
-            'registration_closed': 'Close Registration',
-            'live': 'Go Live',
-            'completed': 'Mark Completed',
-            'cancelled': 'Cancel Tournament',
+            'pending_approval': 'Send for approval',
+            'published': 'Publish',
+            'registration_open': 'Open registration',
+            'registration_closed': 'Close registration',
+            'live': 'Go live',
+            'completed': 'Finish the event',
             'archived': 'Archive',
+            'cancelled': 'Cancel the event',
         }
 
-        for target in sorted(allowed):
+        for target in sorted(allowed, key=list(labels).index):  # in the order an event runs, cancelling last
             can, reason = TournamentLifecycleService.can_transition(tournament, target)
             transitions.append({
                 'to_status': target,
@@ -1110,7 +1118,7 @@ class TOCService:
             if tournament.registration_end > now:
                 delta = tournament.registration_end - now
                 countdowns.append({
-                    'label': 'Registration Closes',
+                    'label': 'Registration closes',
                     'target': tournament.registration_end.isoformat(),
                     'seconds_remaining': int(delta.total_seconds()),
                     'type': 'registration',
@@ -1121,7 +1129,7 @@ class TOCService:
             if tournament.tournament_start > now:
                 delta = tournament.tournament_start - now
                 countdowns.append({
-                    'label': 'Tournament Starts',
+                    'label': 'Tournament starts',
                     'target': tournament.tournament_start.isoformat(),
                     'seconds_remaining': int(delta.total_seconds()),
                     'type': 'start',
@@ -1355,7 +1363,7 @@ class TOCService:
         }
 
     @classmethod
-    def _get_recent_activity(cls, tournament: Tournament, limit: int = 25) -> List[Dict[str, Any]]:
+    def _get_recent_activity(cls, tournament: Tournament, limit: int = 6) -> List[Dict[str, Any]]:
         """Return lightweight activity log entries for overview without extra API request."""
         rows = list(
             AuditLog.objects
@@ -1370,6 +1378,7 @@ class TOCService:
             items.append({
                 'id': row.get('id'),
                 'action': row.get('action'),
+                'summary': describe_action(row.get('action'), metadata.get('detail'))[0],
                 'username': row.get('user__username') or 'system',
                 'detail': metadata.get('detail') if isinstance(metadata.get('detail'), dict) else {},
                 'created_at': row.get('timestamp').isoformat() if row.get('timestamp') else '',

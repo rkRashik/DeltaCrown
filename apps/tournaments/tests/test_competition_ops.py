@@ -402,3 +402,49 @@ def test_match_completed_handler_reads_solo_matches_and_projects_once(django_cap
         handle_match_completed_for_stats(MatchCompletedEvent(data={'match_id': m1.id, 'winner_id': m1.winner_id}))
     assert UserMatchHistory.objects.filter(match=m1).count() == 2
     assert UserStats.objects.get(user_id=m1.winner_id, game_slug=tournament.game.slug).matches_won == 1
+
+
+# ---------------------------------------------------------------- the in-game bracket from a screenshot
+
+def test_screenshot_names_find_their_players_and_nothing_is_taken_on_trust():
+    from apps.tournaments.services.bracket_screenshot import shape
+    names = {1: 'Imran', 2: 'speedo', 3: 'Rafi Khan', 4: 'Tayeb Islam'}
+    aliases = {1: ['Imran', 'IMRAN_GG'], 2: ['speedo'], 3: ['Rafi Khan'], 4: ['Tayeb Islam', 'xX_T_Xx']}
+    read = shape({'matches': [
+        {'round': 2, 'player1': 'imran gg', 'player2': 'Rafi Khan', 'score1': 2, 'score2': 2, 'penalties1': 4, 'penalties2': 3},
+        {'round': 1, 'player1': 'IMRAN_GG', 'player2': 'speed0', 'score1': 3, 'score2': 1, 'penalties1': 9, 'penalties2': 8},
+        {'round': 1, 'player1': 'Rafi Khan', 'player2': 'ProKiller', 'score1': '5', 'score2': None}, 'junk']}, names, aliases)
+    assert read['pairs'] == [[1, 2], [3, 4]] and not read['unknown']  # ProKiller must be the one player left
+    assert [(r['a'], r['b'], r['score'], r['pens']) for r in read['results']] == [(1, 2, [3, 1], [None, None]), (1, 3, [2, 2], [4, 3])]
+    two_strangers = {'matches': [{'round': 1, 'player1': 'ProKiller', 'player2': 'Zed'}, {'round': 1, 'player1': 'Imran', 'player2': 'speedo'}]}
+    assert shape(two_strangers, names, aliases)['pairs'] == [[None, None], [1, 2]] and shape(two_strangers, names, aliases)['unknown'] == ['ProKiller', 'Zed']
+    assert shape('no', names, aliases) == {'pairs': [], 'results': [], 'unknown': []}
+
+
+@pytest.mark.django_db
+def test_one_screenshot_fills_the_pairs_and_then_every_result(client, monkeypatch):
+    from django.core.files.uploadedfile import SimpleUploadedFile
+    from apps.tournaments.services import bracket_screenshot
+    organizer, tournament, _ = _world(4, 4, slug='shot-cup')
+    draw = cs.make_draw(tournament, organizer)
+    (a, b, c, d), name = draw.pools['A'], cs.names(draw)
+    seen = [{'round': 1, 'player1': name[a], 'player2': name[c], 'score1': 2, 'score2': 0},
+            {'round': 1, 'player1': name[b], 'player2': name[d], 'score1': 1, 'score2': 1, 'penalties1': 3, 'penalties2': 4},
+            {'round': 2, 'player1': name[d], 'player2': name[a], 'score1': 0, 'score2': 5}]
+    monkeypatch.setattr(bracket_screenshot, 'call_gemini_vision_json', lambda *args: {'matches': seen})
+    client.force_login(organizer)
+    url = reverse('toc:competition', kwargs={'slug': tournament.slug})
+    picture = lambda: SimpleUploadedFile('bracket.png', b'png', content_type='image/png')
+    read = client.post(url, {'step': 'read', 'block': 'A', 'screenshot': picture()}).json()
+    assert read['pairs'] == [[a, c], [b, d]] and not read['unknown']
+    assert client.post(url, {'step': 'read', 'block': 'A'}).status_code == 400
+
+    cs.import_pairs(tournament, organizer, 'A', read['pairs'])
+    rows = read['results']
+    form = {'step': 'results', 'block': 'A', **{key: [row[key] for row in rows] for key in 'ab'}}
+    form |= {key: ['' if row[part][i] is None else row[part][i] for row in rows] for key, part, i in (('s1', 'score', 0), ('s2', 'score', 1), ('p1', 'pens', 0), ('p2', 'pens', 1))}
+    assert client.post(url, form).status_code == 302
+    assert _match(tournament, 1, 2).winner_id == d and _match(tournament, 1, 2).lobby_info['result']['penalties'] == [3, 4]
+    final = _match(tournament, 2, 1)
+    assert final.winner_id == a and {final.participant1_score, final.participant2_score} == {5, 0}
+    assert b'already has a result' in client.post(url, form).content  # sending it twice changes nothing

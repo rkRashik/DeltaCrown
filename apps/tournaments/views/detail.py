@@ -411,10 +411,6 @@ class TournamentDetailView(DetailView):
             tournament.social_website, tournament.contact_email,
         ])
 
-        # Spectator page link (for live/completed tournaments)
-        if effective_status in ['live', 'completed', 'archived']:
-            context['spectator_url'] = f'/tournaments/{tournament.slug}/spectate/'
-
         # Lightweight mobile polling endpoint for real-time header/slots/match updates.
         context['mobile_state_url'] = reverse('tournaments:detail_mobile_state', kwargs={'slug': tournament.slug})
 
@@ -1449,6 +1445,7 @@ class TournamentDetailView(DetailView):
                 'participant1_logo': p1_logo,
                 'participant2_logo': p2_logo,
                 'lobby_info': lobby_info,
+                'br_results': (gs.get('br_results') if isinstance(gs, dict) else None) or [],
                 'round_number': match.round_number,
                 'winner_id': match.winner_id,
                 'map_scores': map_scores,
@@ -1649,8 +1646,9 @@ class TournamentDetailView(DetailView):
             if cached is not None:
                 return cached
 
+        from apps.tournaments.api.toc.standings_service import TOCStandingsService
         from apps.tournaments.models.group import Group, GroupStanding
-        from django.db.models import Q
+        from apps.tournaments.services.placement_service import PlacementService
 
         context = {
             'standings_primary': [],
@@ -1797,6 +1795,22 @@ class TournamentDetailView(DetailView):
             context['standings_primary'] = all_standings
             context['standings_source'] = 'group_stage'
             context['group_standings_summary'] = group_summaries
+
+        elif tournament.format in PlacementService.TABLE_FORMATS and (tables := TOCStandingsService.get_standings(tournament)['groups']):
+            # League, Swiss and battle royale: the organizer's table, so every page shows the same numbers.
+            lobbies = tournament.format == Tournament.BATTLE_ROYALE
+            context['standings_source'] = 'table'
+            context['standings_primary'] = [{
+                'rank': row['rank'], 'global_rank': row['rank'], 'rank_is_visible': any(r['matches_played'] for r in table['standings']),
+                'name': row['name'], 'logo_url': row['image'],
+                'participant_id': f"team-{row['team_id']}" if row['team_id'] else f"user-{row['user_id']}",
+                'group_name': table['group_name'] if len(tables) > 1 else None,
+                'matches_played': row['matches_played'], 'wins': row['wins'], 'draws': row['draws'], 'losses': row['losses'],
+                'points': int(row['points']), 'is_advancing': bool(table['qualify_count'] and row['is_advancing']),
+                'goal_difference': None if lobbies else row['goal_difference'] or None,
+                'round_difference': None if lobbies else row['round_difference'] or None,
+                'kill_difference': row['kills'] if lobbies else None,
+            } for table in tables for row in table['standings']]
 
         else:
             from apps.tournaments.models import Registration, Match

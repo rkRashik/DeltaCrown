@@ -124,4 +124,4 @@ class GamePassportDeleteOTP(models.Model):
             
             return True, otp
         except cls.DoesNotExist:
-            return False, "Invalid OTP code."
+            return False, "That code is not right. Check it and try again."

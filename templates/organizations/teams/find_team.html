@@ -1,0 +1,172 @@
+{% extends "base.html" %}
+{% load static media_derivatives %}
+
+{% comment %}
+  Find a team: teams that need players, and players looking for a team (?mode=players). Filtering, sorting and
+  paging happen on the server; find-team.js swaps the list in place, and every link works without it.
+{% endcomment %}
+
+{% block title %}{% if mode == 'players' %}Find players{% else %}Find a team{% endif %} | {{ brand.name }}{% endblock %}
+{% block og_title %}{% if mode == 'players' %}Find players{% else %}Find a team{% endif %} | {{ brand.name }}{% endblock %}
+{% block ol_theme %}{% include "partials/ol_theme_boot.html" %}{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'tournaments/css/competition-tokens.css' %}?v={{ STATIC_VERSION }}">
+<link rel="stylesheet" href="{% static 'organizations/css/team-hub.css' %}?v={{ STATIC_VERSION }}">
+<link rel="stylesheet" href="{% static 'organizations/css/find-team.css' %}?v={{ STATIC_VERSION }}">
+{% endblock %}
+
+{% block body_class %}ol-tourney th-page ol-identity{% endblock %}
+
+{% block content %}
+{% include "partials/hm_icons.html" %}
+<div class="th tl th--plain ft" data-ft>
+  <header class="ft-top">
+    <div class="th-lbhead">
+      <a class="th-crumb" href="{% url 'organizations:vnext_hub' %}"><svg class="tl-i" aria-hidden="true"><use href="#hm-arrow-left"/></svg>Teams</a>
+      <h1>Find a team</h1>
+      <p>Open spots in teams, and players who want one.</p>
+    </div>
+    <div class="ft-cta">
+      {% if my_teams|length == 1 %}<a class="th-btn" href="{{ my_teams.0.recruit_url }}">Post an open spot</a>
+      {% elif my_teams %}<button type="button" class="th-btn" data-ft-open="ft-spot">Post an open spot</button>{% endif %}
+      {% if user.is_authenticated %}<button type="button" class="th-btn th-btn--go" data-ft-open="ft-list">{% if is_listed %}Edit your listing{% else %}List yourself{% endif %}</button>
+      {% else %}<a class="th-btn th-btn--go" href="{% url 'account:login' %}?next={{ request.path|urlencode }}">Sign in to list yourself</a>{% endif %}
+    </div>
+  </header>
+
+  <div data-ft-swap>
+    <nav class="ft-modes" aria-label="What to look for">
+      <a href="{% querystring mode=None role=None rank=None sort=None page=None %}"{% if mode == 'teams' %} aria-current="page"{% endif %} data-ft-go>Teams</a>
+      <a href="{% querystring mode='players' role=None rank=None sort=None page=None %}"{% if mode == 'players' %} aria-current="page"{% endif %} data-ft-go>Players</a>
+    </nav>
+    <nav class="th-rail" aria-label="Games">
+      <a class="th-gi{% if not game %} is-on{% endif %}" href="{% querystring game='all' role=None rank=None page=None %}" aria-label="All games"{% if not game %} aria-current="page"{% endif %} data-ft-go><span class="th-logo"><svg class="tl-i" aria-hidden="true"><use href="#hm-layout-grid"/></svg></span><b>All games</b></a>
+      {% for g in games %}
+      <a class="th-gi{% if g.pk == game.pk %} is-on{% endif %}" href="{% querystring game=g.slug role=None rank=None page=None %}" aria-label="{{ g.display_name }}" style="--gc:{{ g.primary_color|default:'var(--olc-accent)' }}"{% if g.pk == game.pk %} aria-current="page"{% endif %} data-ft-go><span class="th-logo">{% if g.icon %}<img src="{% image_url g.icon 'thumb' %}" alt="" loading="lazy" decoding="async">{% elif g.logo %}<img src="{% image_url g.logo 'thumb' %}" alt="" loading="lazy" decoding="async">{% else %}{{ g.short_code|slice:":2" }}{% endif %}</span><b>{{ g.display_name }}</b></a>
+      {% endfor %}
+    </nav>
+  </div>
+
+  <div class="ft-bar">
+    <label class="th-search"><svg class="tl-i" aria-hidden="true"><use href="#hm-search"/></svg><input type="search" name="q" form="ft-form" value="{{ filters.q }}" placeholder="Search by name or role" aria-label="Search by name or role" autocomplete="off" maxlength="60" data-ft-search></label>
+    <form class="ft-filters" id="ft-form" method="get" data-ft-swap data-ft-form>
+      {% if mode == 'players' %}<input type="hidden" name="mode" value="players">{% endif %}
+      <input type="hidden" name="game" value="{% if game %}{{ game.slug }}{% else %}all{% endif %}">
+      {% if roles %}<select name="role" aria-label="Role"{% if filters.role %} class="is-set"{% endif %}><option value="">Any role</option>{% for r in roles %}<option{% if r == filters.role %} selected{% endif %}>{{ r }}</option>{% endfor %}</select>{% endif %}
+      {% if ranks %}<select name="rank" aria-label="Rank"{% if filters.rank %} class="is-set"{% endif %}><option value="">Any rank</option>{% for r in ranks %}<option{% if r == filters.rank %} selected{% endif %}>{{ r }}</option>{% endfor %}</select>{% endif %}
+      <select name="region" aria-label="Region"{% if filters.region %} class="is-set"{% endif %}><option value="">Any region</option>{% for r in facets.region %}<option{% if r == filters.region %} selected{% endif %}>{{ r }}</option>{% endfor %}</select>
+      <select name="platform" aria-label="Platform"{% if filters.platform %} class="is-set"{% endif %}><option value="">Any platform</option>{% for p in facets.platform %}<option{% if p == filters.platform %} selected{% endif %}>{{ p }}</option>{% endfor %}</select>
+      <select name="sort" aria-label="Sort by">{% for value, label in sorts %}<option value="{{ value }}"{% if value == sort %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+      <noscript><button type="submit" class="th-btn">Apply</button></noscript>
+    </form>
+  </div>
+
+  <section data-ft-swap aria-live="polite">
+    <p class="ft-count"><b>{{ page.paginator.count }}</b> {% if mode == 'players' %}player{{ page.paginator.count|pluralize }} looking for a team{% else %}team{{ page.paginator.count|pluralize }} looking for players{% endif %}{% if game %} in {{ game.display_name }}{% endif %}{% if has_filters %} <a href="{% querystring role=None rank=None region=None platform=None q=None page=None %}" data-ft-go>Clear filters</a>{% endif %}</p>
+
+    {% if page.object_list and mode == 'teams' %}
+    <ul class="ft-grid">
+      {% for row in page %}
+      <li class="ft-card">
+        <div class="ft-who">
+          <span class="th-crest th-crest--s">{% if row.team.logo %}<img src="{% image_url row.team.logo 'thumb' %}" alt="" loading="lazy" decoding="async">{% else %}{{ row.team.tag|default:row.team.name|slice:":3"|upper }}{% endif %}</span>
+          <span class="th-nm"><a href="{{ row.team.get_absolute_url }}">{{ row.team.name }}</a><small>{{ row.game.display_name }}{% if row.team.organization %}, {{ row.team.organization.name }}{% endif %}</small></span>
+          {% include "organizations/teams/_match.html" %}
+        </div>
+        <p class="ft-need"><b>{{ row.need.title|default:"Open to any role" }}</b>{% if row.need.open_role_count > 1 %} <span>and {{ row.need.open_role_count|add:"-1" }} more</span>{% endif %}</p>
+        {% if row.need.short_pitch %}<p class="ft-pitch">{{ row.need.short_pitch }}</p>{% endif %}
+        <ul class="ft-facts">
+          {% if row.need.rank_requirement %}<li>{{ row.need.rank_requirement }}</li>{% endif %}
+          {% firstof row.need.region row.team.region as region %}{% if region %}<li>{{ region }}</li>{% endif %}
+          {% firstof row.need.platform row.team.platform as platform %}{% if platform %}<li>{{ platform }}</li>{% endif %}
+          <li>{{ row.team.member_count }} player{{ row.team.member_count|pluralize }}</li>
+        </ul>
+      </li>
+      {% endfor %}
+    </ul>
+    {% elif page.object_list %}
+    <ul class="ft-grid">
+      {% for row in page %}
+      {% with pp=row.primary_passport %}
+      <li class="ft-card">
+        <div class="ft-who">
+          <span class="th-crest th-crest--s ft-face">{% if row.avatar %}<img src="{% image_url row.avatar 'thumb' %}" alt="" loading="lazy" decoding="async">{% else %}{{ row.display_name|slice:":2"|upper }}{% endif %}</span>
+          <span class="th-nm"><a href="{{ row.profile_url }}">{{ row.display_name }}</a><small>{% if pp.in_game_name %}{{ pp.in_game_name }}{% else %}@{{ row.username }}{% endif %}</small></span>
+          {% include "organizations/teams/_match.html" %}
+        </div>
+        <p class="ft-need"><b>{{ row.roles|join:", "|default:"Plays any role" }}</b></p>
+        <ul class="ft-facts">
+          {% if pp.game %}<li>{{ pp.game }}</li>{% endif %}
+          {% if pp.rank_name %}<li>{{ pp.rank_name }}</li>{% endif %}
+          {% firstof pp.region row.region as region %}{% if region %}<li>{{ region }}</li>{% endif %}
+          {% if pp.platform %}<li>{{ pp.platform }}</li>{% endif %}
+          {% if row.availability %}<li>{{ row.availability }}</li>{% endif %}
+        </ul>
+        {% if my_teams and row.user_id != user.id %}<button type="button" class="th-btn th-btn--soft ft-invite" data-ft-invite="{{ row.user_id }}" data-name="{{ row.display_name }}">Invite</button>{% endif %}
+      </li>
+      {% endwith %}
+      {% endfor %}
+    </ul>
+    {% else %}
+    <div class="ft-empty">
+      <b>{% if mode == 'players' %}No players here yet{% else %}No teams here yet{% endif %}</b>
+      <p>{% if has_filters or game %}Nothing matches what you picked.{% elif mode == 'players' %}Players show up here when they list themselves.{% else %}Teams show up here when they turn on recruiting.{% endif %}</p>
+      {% if has_filters or game %}<a class="th-btn" href="?game=all{% if mode == 'players' %}&amp;mode=players{% endif %}" data-ft-go>Show everyone</a>{% elif mode == 'teams' %}<a class="th-btn" href="{% url 'organizations:team_create' %}">Create a team</a>{% endif %}
+    </div>
+    {% endif %}
+
+    {% if page.has_other_pages %}
+    <nav class="th-pager" aria-label="Pages">
+      {% if page.has_previous %}<a class="th-btn" href="{% querystring page=page.previous_page_number %}" data-ft-go="top">Previous</a>{% endif %}
+      <span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+      {% if page.has_next %}<a class="th-btn" href="{% querystring page=page.next_page_number %}" data-ft-go="top">Next</a>{% endif %}
+    </nav>
+    {% endif %}
+  </section>
+
+  {% if my_teams %}
+  <dialog class="th-sheet" id="ft-spot" aria-labelledby="ft-spot-h">
+    <header><h3 id="ft-spot-h">Which team needs a player?</h3><button type="button" class="th-sheet__x" data-ft-close aria-label="Close"><svg class="tl-i" aria-hidden="true"><use href="#hm-x"/></svg></button></header>
+    <ul class="ft-pick">{% for t in my_teams %}<li><a href="{{ t.recruit_url }}">{{ t.name }}<svg class="tl-i" aria-hidden="true"><use href="#hm-chevron-right"/></svg></a></li>{% endfor %}</ul>
+  </dialog>
+  <dialog class="th-sheet" id="ft-inv" aria-labelledby="ft-inv-h">
+    <header><h3 id="ft-inv-h">Invite <span data-ft-name></span></h3><button type="button" class="th-sheet__x" data-ft-close aria-label="Close"><svg class="tl-i" aria-hidden="true"><use href="#hm-x"/></svg></button></header>
+    <form class="ft-form" data-ft-invite-form>
+      <label>To team<select name="team">{% for t in my_teams %}<option value="{{ t.slug }}">{{ t.name }}</option>{% endfor %}</select></label>
+      <p class="ft-note">They get a notification and can accept or decline.</p>
+      <p class="ft-err" role="alert" data-ft-err hidden></p>
+      <button type="submit" class="th-btn th-btn--go">Send invite</button>
+    </form>
+  </dialog>
+  {% endif %}
+
+  {% if user.is_authenticated %}
+  <dialog class="th-sheet" id="ft-list" aria-labelledby="ft-list-h">
+    <header><h3 id="ft-list-h">{% if is_listed %}Your listing{% else %}List yourself{% endif %}</h3><button type="button" class="th-sheet__x" data-ft-close aria-label="Close"><svg class="tl-i" aria-hidden="true"><use href="#hm-x"/></svg></button></header>
+    <form class="ft-form" data-ft-list-form data-url="{% url 'organizations_api:discovery_lft_profile_save' %}">
+      <input type="hidden" name="career_status" value="{% if career.career_status == 'FREE_AGENT' %}FREE_AGENT{% else %}LOOKING{% endif %}">
+      {% if passports %}
+      <label>Game ID to show<select name="passport_id">{% for p in passports %}<option value="{{ p.id }}"{% if p.game_slug == game.slug %} selected{% endif %}>{{ p.label }}</option>{% endfor %}</select></label>
+      {% else %}
+      <p class="ft-note">Add a public Game ID so teams can see your game and rank. <a href="{% url 'user_profile:profile_settings_section' section='game-passports' %}">Add a Game ID</a></p>
+      {% endif %}
+      <label>Roles you play<input class="ol-input" name="primary_roles" value="{{ career.primary_roles|join:', ' }}" placeholder="Duelist, IGL" maxlength="120" required></label>
+      <label>You can also play<input class="ol-input" name="secondary_roles" value="{{ career.secondary_roles|join:', ' }}" placeholder="Optional" maxlength="120"></label>
+      <div class="ft-two">
+        <label>Region<input class="ol-input" name="preferred_region" value="{{ career.preferred_region|default:'' }}" placeholder="BD" maxlength="10"></label>
+        <label>When you can play<select name="availability">{% for value, label in availability_choices %}<option value="{{ value }}"{% if value == career.availability|default:'PART_TIME' %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+      </div>
+      <p class="ft-note">Anyone can see your listing. Teams can send you an invite.</p>
+      <p class="ft-err" role="alert" data-ft-err hidden></p>
+      <button type="submit" class="th-btn th-btn--go">{% if is_listed %}Save listing{% else %}List me{% endif %}</button>
+      {% if is_listed %}<button type="button" class="th-btn" data-ft-unlist>Stop showing me</button>{% endif %}
+    </form>
+  </dialog>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'organizations/js/find-team.js' %}?v={{ STATIC_VERSION }}" defer></script>
+{% endblock %}

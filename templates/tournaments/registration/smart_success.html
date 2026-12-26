@@ -2,7 +2,7 @@
 {% block body_class %}ol-tourney{% endblock %}
 {% load static %}
 
-{% block title %}Registration confirmed — {{ tournament.name }} | {{ brand.name }}{% endblock %}
+{% block title %}Registration {% if is_confirmed %}confirmed{% else %}sent{% endif %} — {{ tournament.name }} | {{ brand.name }}{% endblock %}
 
 {% block tournament_css %}
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -370,8 +370,10 @@
                     <h2 class="font-display text-4xl md:text-5xl font-black text-white tracking-tight uppercase">
                         {% if is_waitlisted %}
                         Waitlist <span class="text-yellow-400">joined</span>
-                        {% else %}
+                        {% elif is_confirmed %}
                         Registration <span class="text-yellow-400">confirmed</span>
+                        {% else %}
+                        Registration <span class="text-yellow-400">sent</span>
                         {% endif %}
                     </h2>
 
@@ -379,20 +381,22 @@
                         {% if is_waitlisted %}
                             You're now in the waitlist queue{% if waitlist_position %} at position #{{ waitlist_position }}{% endif %}. If a slot opens, you'll get an in-app alert and email call-up.
                             {% if tournament.has_entry_fee %}Payment is required only after promotion, within {{ waitlist_payment_deadline_hours }} hours.{% endif %}
+                        {% elif not is_confirmed %}
+                            The organizer {% if tournament.has_entry_fee %}checks your payment and{% else %}still has to{% endif %} approve{% if tournament.has_entry_fee %}s{% endif %} your entry. You get a notification when it is done.
                         {% elif tournament.mode == 'online' %}
-                            {% if tournament.format == 'solo' %}
+                            {% if tournament.participation_type == 'solo' %}
                                 You're registered. The Tournament Hub will show the bracket, check-in and match times.
                             {% else %}
                                 Your team is registered. The Tournament Hub will show the bracket, check-in and match times.
                             {% endif %}
                         {% elif tournament.mode == 'lan' or tournament.mode == 'offline' %}
-                            {% if tournament.format == 'solo' %}
+                            {% if tournament.participation_type == 'solo' %}
                                 Your competitor pass is ready. Save this ticket to your device-you must present this QR code at the arena gate for check-in.
                             {% else %}
                                 Your team's competitor pass is ready. Save this ticket to your device-you must present this QR code at the arena gate for roster check-in.
                             {% endif %}
                         {% else %}
-                            {% if tournament.format == 'solo' %}
+                            {% if tournament.participation_type == 'solo' %}
                                 Your all-access pass is live. Follow the Hub for online qualifiers, and save this ticket for physical entry at LAN events.
                             {% else %}
                                 Your team's all-access pass is live. Follow the Hub for online qualifiers, and save this ticket for physical entry at LAN events.
@@ -434,6 +438,11 @@
                             <div class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-amber-500/10 text-yellow-400 text-[10px] font-black uppercase tracking-widest border border-amber-500/30">
                                 <i data-lucide="hourglass" class="w-3.5 h-3.5 shrink-0"></i>
                                 <span class="leading-none block export-drift-fix">Waitlisted{% if waitlist_position %} #{{ waitlist_position }}{% endif %}</span>
+                            </div>
+                            {% elif not is_confirmed %}
+                            <div class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-amber-500/10 text-yellow-400 text-[10px] font-black uppercase tracking-widest border border-amber-500/30">
+                                <i data-lucide="hourglass" class="w-3.5 h-3.5 shrink-0"></i>
+                                <span class="leading-none block export-drift-fix">Waiting for approval</span>
                             </div>
                             {% else %}
                             <div class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-emerald-500/10 text-emerald-400 text-[10px] font-black uppercase tracking-widest border border-emerald-500/30">

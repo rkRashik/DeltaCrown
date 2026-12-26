@@ -35,12 +35,14 @@
   <button type="button" class="hub-nav-btn" data-hub-tab="overview" data-click="HubEngine.switchTab" data-click-args='["overview"]'>
     <span class="hx-nav__g" data-g="accent"><i data-lucide="house" aria-hidden="true"></i></span><span class="hub-nav-label">Overview</span>
   </button>
+  {% if tournament.format != 'battle_royale' %}
   <button type="button" class="hub-nav-btn" data-hub-tab="schedule" data-click="HubEngine.switchTab" data-click-args='["schedule"]'>
-    <span class="hx-nav__g" data-g="info"><i data-lucide="calendar-days" aria-hidden="true"></i></span><span class="hub-nav-label">{% if tournament.format == 'battle_royale' %}Lobbies{% else %}{{ hub_terms.fixtures|default:"Fixtures" }}{% endif %}</span>
+    <span class="hx-nav__g" data-g="info"><i data-lucide="calendar-days" aria-hidden="true"></i></span><span class="hub-nav-label">{{ hub_terms.fixtures|default:"Fixtures" }}</span>
   </button>
   {% endif %}
+  {% endif %}
   <button type="button" class="hub-nav-btn" data-hub-tab="matches" data-click="HubEngine.switchTab" data-click-args='["matches"]'>
-    <span class="hx-nav__g" data-g="live"><i data-lucide="swords" aria-hidden="true"></i></span><span class="hub-nav-label">{% if tournament.format == 'battle_royale' %}My lobbies{% else %}My matches{% endif %}</span>
+    <span class="hx-nav__g" data-g="live"><i data-lucide="swords" aria-hidden="true"></i></span><span class="hub-nav-label">{% if tournament.format == 'battle_royale' %}Lobbies{% else %}My matches{% endif %}</span>
   </button>
   {% if is_team %}
   <button type="button" class="hub-nav-btn" data-hub-tab="squad" data-click="HubEngine.switchTab" data-click-args='["squad"]'>
@@ -75,13 +77,8 @@
   </button>
   {% endif %}
   {% if tournament.format == 'battle_royale' and not mobile_menu %}
-  <a href="{% url 'tournaments:leaderboard' slug=tournament.slug %}" class="hub-nav-btn">
-    <span class="hx-nav__g" data-g="ok"><i data-lucide="list-ordered" aria-hidden="true"></i></span><span class="hub-nav-label">Leaderboard</span>
-  </a>
-  {% endif %}
-  {% if effective_status == 'completed' or effective_status == 'archived' %}
-  <button type="button" class="hub-nav-btn" data-hub-tab="results-achievements" data-click="HubEngine.switchTab" data-click-args='["results-achievements"]'>
-    <span class="hx-nav__g" data-g="gold"><i data-lucide="award" aria-hidden="true"></i></span><span class="hub-nav-label">Results</span>
+  <button type="button" class="hub-nav-btn" data-hub-tab="standings" data-click="HubEngine.switchTab" data-click-args='["standings"]'>
+    <span class="hx-nav__g" data-g="ok"><i data-lucide="list-ordered" aria-hidden="true"></i></span><span class="hub-nav-label">Table</span>
   </button>
   {% endif %}
   {% if tournament.stream_twitch_url or tournament.stream_youtube_url %}

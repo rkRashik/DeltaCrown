@@ -34,11 +34,13 @@ def roster_full_message(team, role=MembershipRole.PLAYER):
 def roster_locked_message(team, user=None):
     """A short reason when the owner has locked the roster and `user` may not bypass it, else None.
 
-    Only the people who can toggle the lock (the team creator or a superuser) can change a locked roster.
+    Only the people who can toggle the lock can change a locked roster.
     """
     if not getattr(team, "roster_locked", False):
         return None
-    if user is not None and (getattr(user, "is_superuser", False) or team.created_by_id == getattr(user, "id", None)):
+    from apps.organizations.services.team_authority import can_lock_roster
+
+    if user is not None and can_lock_roster(user, team):
         return None
     return "The roster is locked. The team owner can unlock it in Settings."
 

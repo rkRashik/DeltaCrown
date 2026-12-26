@@ -1,0 +1,30 @@
+<div id="view-rosters" data-tab-content="rosters" class="hidden-view">
+    <header class="tc-head">
+        <div><h1>{{ tab.label }}</h1><p>{{ tab.hint }}</p></div>
+        <div id="rosters-actions" class="tc-head__actions"></div>
+    </header>
+    <div id="rosters-state"></div>
+    <div class="tc-toolbar">
+        <div id="rosters-filter" class="tc-seg" role="group" aria-label="Show">
+            <button type="button" data-filter="all" aria-pressed="true">All teams <small></small></button>
+            <button type="button" data-filter="fix" aria-pressed="false">To fix <small></small></button>
+        </div>
+        <label class="tc-find"><i data-lucide="search" aria-hidden="true"></i><input id="rosters-find" type="search" class="tc-input" placeholder="Search a team or player" aria-label="Search lineups"></label>
+    </div>
+    <div class="tc-stack">
+        <div id="rosters-list" class="tc-card tc-rows"><div class="tc-skel"><i></i><i></i><i></i></div></div>
+        <details class="tc-fold" data-cap-require="edit_settings">
+            <summary>Lineup rules</summary>
+            <form id="rosters-rules" class="tc-panel__body tc-form" data-lock data-submit-action="TOC.rosters.saveRules">
+                <div class="tc-form-row">
+                    <div class="tc-field"><label for="rosters-min">Fewest players in a team</label><input id="rosters-min" name="min_roster_size" type="number" min="1" max="30" class="tc-input" required></div>
+                    <div class="tc-field"><label for="rosters-max">Most players in a team</label><input id="rosters-max" name="max_roster_size" type="number" min="1" max="30" class="tc-input" required></div>
+                    <div class="tc-field"><label for="rosters-subs">Most substitutes</label><input id="rosters-subs" name="max_subs" type="number" min="0" max="20" class="tc-input" required></div>
+                </div>
+                <label class="tc-option"><span><strong>Allow substitutes</strong></span><input name="allow_subs" type="checkbox" class="toc-switch" role="switch"></label>
+                <div class="tc-form-foot"><button type="submit" class="tc-btn tc-btn-primary">Save rules</button></div>
+            </form>
+        </details>
+        <details class="tc-fold"><summary>Lineup changes</summary><div id="rosters-log" class="tc-rows"></div></details>
+    </div>
+</div>

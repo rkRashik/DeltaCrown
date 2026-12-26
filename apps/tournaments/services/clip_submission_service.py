@@ -25,6 +25,7 @@ from apps.tournaments.models.clip import (
     TournamentClipSettings,
 )
 from apps.tournaments.services import google_drive_clips as gdrive
+from apps.tournaments.services.participant_identity import ParticipantIdentityService
 
 logger = logging.getLogger("tournaments.share_clips")
 
@@ -358,16 +359,15 @@ def get_participant_matches(tournament: Tournament, user) -> list[dict[str, Any]
         .filter(Q(participant1_id__in=participant_ids) | Q(participant2_id__in=participant_ids))
         .order_by("-completed_at", "-round_number", "-match_number")[:25]
     )
+    matches = list(matches)
+    names = ParticipantIdentityService.names(tournament, [pid for m in matches for pid in (m.participant1_id, m.participant2_id)])
     return [
         {
             "id": m.id,
             "round_number": m.round_number,
             "match_number": m.match_number,
             "state": m.state,
-            "label": (
-                f"R{m.round_number} M{m.match_number}: "
-                f"{m.participant1_name or 'TBD'} vs {m.participant2_name or 'TBD'}"
-            ),
+            "label": " vs ".join(filter(None, ParticipantIdentityService.sides(m, names))) + f", round {m.round_number}",
         }
         for m in matches
     ]

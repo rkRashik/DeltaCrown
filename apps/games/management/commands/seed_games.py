@@ -718,7 +718,7 @@ class Command(BaseCommand):
                     {'role_name': 'Sniper', 'role_code': 'SNP', 'icon': '🎯', 'color': '#3b82f6', 'order': 4, 'description': 'Long-range picks'},
                 ],
                 'identity_fields': [
-                    {'field_name': 'player_id', 'display_name': 'Character ID', 'field_type': 'TEXT', 'is_required': True, 'is_immutable': True, 'validation_regex': r'^\d{9,12}$', 'validation_error_message': 'Must be 9-12 digit Character ID', 'placeholder': '5123456789', 'help_text': 'Your PUBG Mobile Character ID', 'min_length': 9, 'max_length': 12, 'order': 1},
+                    {'field_name': 'player_id', 'display_name': 'Character ID', 'field_type': 'TEXT', 'is_required': True, 'is_immutable': True, 'validation_regex': r'^\d{5,12}$', 'validation_error_message': 'ID must be 5 to 12 digits, numbers only', 'placeholder': '5123456789', 'help_text': 'Your PUBG Mobile Character ID', 'min_length': 5, 'max_length': 12, 'order': 1},
                     {'field_name': 'ign', 'display_name': 'In-Game Name', 'field_type': 'TEXT', 'is_required': False, 'placeholder': 'PlayerName', 'max_length': 32, 'order': 2},
                     {'field_name': 'server', 'display_name': 'Server', 'field_type': 'SELECT', 'is_required': True, 'help_text': 'Your server region', 'order': 3},
                     {'field_name': 'rank', 'display_name': 'Current Rank', 'field_type': 'SELECT', 'is_required': False, 'help_text': 'Current ranked season rank', 'order': 4},
@@ -825,8 +825,8 @@ class Command(BaseCommand):
                     {'role_name': 'Support', 'role_code': 'SUP', 'icon': '💚', 'color': '#10b981', 'order': 6, 'description': 'Healing and utility'},
                 ],
                 'identity_fields': [
-                    {'field_name': 'game_id', 'display_name': 'Account ID (User ID)', 'field_type': 'TEXT', 'is_required': True, 'is_immutable': True, 'validation_regex': r'^\d{8,12}$', 'validation_error_message': 'Must be 8-12 digit Account ID', 'placeholder': '123456789', 'help_text': 'Your MLBB Account ID: Tap profile icon → Copy User ID', 'min_length': 8, 'max_length': 12, 'order': 1},
-                    {'field_name': 'server_id', 'display_name': 'Server ID', 'field_type': 'TEXT', 'is_required': True, 'is_immutable': True, 'validation_regex': r'^\d{4,6}$', 'validation_error_message': 'Must be 4-6 digit Server ID', 'placeholder': '12345', 'help_text': 'Your Server ID: Tap profile icon → shown next to User ID', 'min_length': 4, 'max_length': 6, 'order': 2},
+                    {'field_name': 'game_id', 'display_name': 'Account ID (User ID)', 'field_type': 'TEXT', 'is_required': True, 'is_immutable': True, 'validation_regex': r'^\d{6,12}$', 'validation_error_message': 'Account ID must be 6 to 12 digits, numbers only', 'placeholder': '123456789', 'help_text': 'Your MLBB Account ID: Tap profile icon → Copy User ID', 'min_length': 6, 'max_length': 12, 'order': 1},
+                    {'field_name': 'server_id', 'display_name': 'Server ID', 'field_type': 'TEXT', 'is_required': True, 'is_immutable': True, 'validation_regex': r'^\d{3,6}$', 'validation_error_message': 'Server ID must be 3 to 6 digits, numbers only', 'placeholder': '12345', 'help_text': 'Your Server ID: Tap profile icon → shown next to User ID', 'min_length': 3, 'max_length': 6, 'order': 2},
                     {'field_name': 'ign', 'display_name': 'In-Game Name', 'field_type': 'TEXT', 'is_required': False, 'placeholder': 'PlayerName', 'help_text': 'Your current display name (can change)', 'max_length': 32, 'order': 3},
                     {'field_name': 'server', 'display_name': 'Server Region', 'field_type': 'SELECT', 'is_required': True, 'help_text': 'Your server region', 'order': 4},
                     {'field_name': 'rank', 'display_name': 'Current Rank', 'field_type': 'SELECT', 'is_required': False, 'help_text': 'Current ranked season rank', 'order': 5},
@@ -924,7 +924,7 @@ class Command(BaseCommand):
                     {'role_name': 'IGL', 'role_code': 'IGL', 'icon': '🧠', 'color': '#7c3aed', 'order': 3, 'description': 'In-game leader'},
                 ],
                 'identity_fields': [
-                    {'field_name': 'player_id', 'display_name': 'Player ID', 'field_type': 'TEXT', 'is_required': True, 'is_immutable': True, 'validation_regex': r'^\d{9,12}$', 'validation_error_message': 'Must be 9-12 digit Player ID', 'placeholder': '1234567890', 'help_text': 'Your Free Fire Player ID', 'min_length': 9, 'max_length': 12, 'order': 1},
+                    {'field_name': 'player_id', 'display_name': 'Player ID', 'field_type': 'TEXT', 'is_required': True, 'is_immutable': True, 'validation_regex': r'^\d{5,12}$', 'validation_error_message': 'ID must be 5 to 12 digits, numbers only', 'placeholder': '1234567890', 'help_text': 'Your Free Fire Player ID', 'min_length': 5, 'max_length': 12, 'order': 1},
                     {'field_name': 'ign', 'display_name': 'In-Game Name', 'field_type': 'TEXT', 'is_required': False, 'placeholder': 'PlayerName', 'max_length': 32, 'order': 2},
                     {'field_name': 'server', 'display_name': 'Server', 'field_type': 'SELECT', 'is_required': True, 'help_text': 'Your server region', 'order': 3},
                     {'field_name': 'rank', 'display_name': 'Current Rank', 'field_type': 'SELECT', 'is_required': False, 'help_text': 'Current ranked season rank', 'order': 4},
@@ -1014,7 +1014,7 @@ class Command(BaseCommand):
                     {'role_name': 'Sniper', 'role_code': 'SNP', 'icon': '🎯', 'color': '#7c3aed', 'order': 4, 'description': 'Long-range picks'},
                 ],
                 'identity_fields': [
-                    {'field_name': 'codm_uid', 'display_name': 'COD Mobile UID', 'field_type': 'TEXT', 'is_required': True, 'is_immutable': True, 'validation_regex': r'^6\d{9}$', 'validation_error_message': 'Must be 10-digit UID starting with 6', 'placeholder': '6000000000', 'help_text': 'Your COD Mobile UID (starts with 6)', 'min_length': 10, 'max_length': 10, 'order': 1},
+                    {'field_name': 'codm_uid', 'display_name': 'COD Mobile UID', 'field_type': 'TEXT', 'is_required': True, 'is_immutable': True, 'validation_regex': r'^\d{10,20}$', 'validation_error_message': 'UID must be 10 to 20 digits, numbers only', 'placeholder': '', 'help_text': 'The UID under your name on your COD Mobile player profile', 'min_length': 10, 'max_length': 20, 'order': 1},
                     {'field_name': 'ign', 'display_name': 'In-Game Name', 'field_type': 'TEXT', 'is_required': False, 'placeholder': 'PlayerName', 'max_length': 32, 'order': 2},
                     {'field_name': 'region', 'display_name': 'Region', 'field_type': 'SELECT', 'is_required': True, 'help_text': 'Your server region', 'order': 3},
                     {'field_name': 'rank_mp', 'display_name': 'MP Rank', 'field_type': 'SELECT', 'is_required': False, 'help_text': 'Multiplayer ranked mode rank', 'order': 4},

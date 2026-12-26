@@ -67,12 +67,29 @@ def test_unknown_announcement_is_404_not_500(setup):
         TOCAnnouncementsService.update_announcement(999999, {'title': 'x'}, tournament=a)
 
 
-def test_broadcast_reaches_the_players(setup):
+def test_ideas_follow_the_event_and_players_get_their_own_match(setup):
     from apps.notifications.models import Notification
-    from apps.tournaments.models import Registration
+    from apps.tournaments.models import Match, Registration
+    from apps.tournaments.services import message_ideas
 
     a, _, _ = setup
-    player = User.objects.create_user(username='ann_player', email='ann_player@test.test', password='x')
-    Registration.objects.create(tournament=a, user=player, status=Registration.CONFIRMED)
-    assert TOCAnnouncementsService.broadcast(a, {'title': 'T' * 200, 'message': 'Hi'}, user=a.organizer)['notified'] == 1
-    assert Notification.objects.filter(recipient=player).count() == 1
+    start = timezone.now() + timedelta(hours=3)
+    players = [User.objects.create_user(username=f'idea_{n}', email=f'idea_{n}@test.test', password='x') for n in range(4)]
+    for user in players:
+        Registration.objects.create(tournament=a, user=user, status=Registration.CONFIRMED)
+    Tournament.objects.filter(pk=a.pk).update(status=Tournament.LIVE)
+    a.refresh_from_db()
+    soon, late = [Match.objects.create(tournament=a, round_number=1, match_number=n, state=Match.SCHEDULED, scheduled_time=when,
+                                       participant1_id=p.id, participant2_id=q.id, participant1_name=p.username, participant2_name=q.username)
+                  for n, when, p, q in ((1, start, *players[:2]), (2, start - timedelta(hours=5), *players[2:]))]
+
+    data = message_ideas.build(a)
+    assert [idea['notify'] for idea in data['ideas']] == ['late', 'playing']
+    assert data['audiences'] | {'late': 2, 'playing': 2, 'all': 4, 'unpaid': 0} == data['audiences']
+
+    idea = data['ideas'][1]
+    assert TOCAnnouncementsService.publish(a, idea, user=a.organizer)['notified'] == 2
+    note = Notification.objects.get(recipient=players[0])
+    assert note.body.startswith('You play idea_1 on ') and note.url.endswith(f'/matches/{soon.id}/')
+    assert not Notification.objects.filter(recipient=players[2]).exists()
+    assert [idea['notify'] for idea in message_ideas.build(a)['ideas']] == ['late']  # said already

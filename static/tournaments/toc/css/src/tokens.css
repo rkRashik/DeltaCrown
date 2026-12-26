@@ -1,0 +1,76 @@
+/* Warm neutrals with one gold accent: the same palette as OwnLobby Control. */
+:root {
+  --ws-canvas: oklch(97.5% .002 90);
+  --ws-sidebar: #fff;
+  --ws-surface: #fff;
+  --ws-raised: oklch(96% .003 90);
+  --ws-border: oklch(90.5% .004 90);
+  --ws-ink: oklch(22% .005 90);
+  --ws-muted: oklch(45% .006 90);
+  --ws-disabled: oklch(62% .005 90);
+  --ws-gold: #86641f;
+  --ws-amber-bg: oklch(95% .035 85);
+  --ws-accent: #8f6a1f;
+  --ws-on-accent: #fff;
+  --ws-primary-hover: #7a5a19;
+  --ws-green: #16704a;
+  --ws-green-bg: #e3f3ea;
+  --ws-red: #b42318;
+  --ws-red-bg: #fdeceb;
+  --ws-warning: #8a5300;
+  --ws-warning-bg: #fdf0dc;
+  --ws-blue: #2f5d86;
+  --ws-blue-bg: #e9f0f7;
+  --ws-focus: #8f6a1f;
+  --ws-shadow: 0 12px 32px rgb(30 26 16 / 14%), 0 2px 6px rgb(30 26 16 / 6%);
+  --tc-side: 252px;
+  --tc-top: 60px;
+  --tc-radius: 12px;
+  color-scheme: light;
+}
+[data-workspace-theme="dark"] {
+  --ws-canvas: oklch(16.5% .003 90);
+  --ws-sidebar: oklch(18.5% .003 90);
+  --ws-surface: oklch(20.5% .003 90);
+  --ws-raised: oklch(24.5% .003 90);
+  --ws-border: oklch(30% .004 90);
+  --ws-ink: oklch(96% .002 90);
+  --ws-muted: oklch(76% .004 90);
+  --ws-disabled: oklch(58% .004 90);
+  --ws-gold: #d8b468;
+  --ws-amber-bg: oklch(29% .035 85);
+  --ws-accent: #d8b468;
+  --ws-on-accent: #1b1408;
+  --ws-primary-hover: #e4c581;
+  --ws-green: #5fd699;
+  --ws-green-bg: oklch(28% .04 155);
+  --ws-red: #ff8f85;
+  --ws-red-bg: oklch(28% .06 25);
+  --ws-warning: #f0b35e;
+  --ws-warning-bg: oklch(29% .045 70);
+  --ws-blue: #9cc3e6;
+  --ws-blue-bg: oklch(28% .03 245);
+  --ws-focus: #d8b468;
+  --ws-shadow: 0 16px 40px rgb(0 0 0 / 50%);
+  color-scheme: dark;
+}
+html { background: var(--ws-canvas); scroll-padding-top: calc(var(--tc-top) + 16px); }
+body.toc-workspace {
+  margin: 0;
+  background: var(--ws-canvas);
+  color: var(--ws-ink);
+  font: 400 14px/1.5 Inter, system-ui, sans-serif;
+  font-feature-settings: "cv11", "ss01";
+  text-rendering: optimizeLegibility;
+}
+/* Light text blurs with greyscale smoothing; subpixel keeps it crisp. */
+[data-workspace-theme="light"] body.toc-workspace { -webkit-font-smoothing: antialiased; }
+.toc-workspace :is(a, button, summary, input, textarea, select, [contenteditable], [tabindex]):focus-visible { outline: 2px solid var(--ws-focus); outline-offset: 2px; }
+.toc-workspace #toc-viewport:focus-visible { outline: none; }
+.toc-workspace [hidden], .hidden-view { display: none !important; }
+.toc-workspace :is(input, textarea)::placeholder { color: var(--ws-disabled); opacity: 1; }
+.toc-workspace svg.lucide { flex: none; stroke-width: 1.9; }
+.toc-workspace ::selection { background: var(--ws-amber-bg); }
+@media (prefers-reduced-motion: reduce) {
+  .toc-workspace *, .toc-workspace *::before, .toc-workspace *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}

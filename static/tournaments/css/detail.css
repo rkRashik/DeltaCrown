@@ -230,7 +230,7 @@
 .dx-sb.k-br .dx-sb__bg, .dx-sb.k-vs .dx-sb__bg { background: radial-gradient(80% 100% at 88% 0%, rgb(242 193 78 / .16), transparent 60%), repeating-radial-gradient(circle at 88% 6%, rgb(255 255 255 / .04) 0 1px, transparent 1px 20px), #131416; }
 .dx-sb__lobby { display: flex; align-items: center; gap: 12px; }
 .dx-sb__lobby b { display: block; font-size: 19px; font-weight: 760; }
-.dx-sb__lobby span { display: block; font-size: 12.5px; color: var(--d-text3); }
+.dx-sb__lobby div span { display: block; font-size: 12.5px; color: var(--d-text3); }
 
 /* ---------- match rows (one skeleton, each game's own details) */
 .dx-mlist { display: flex; flex-direction: column; container-type: inline-size; }
@@ -242,7 +242,7 @@
 .dx-mc + .dx-mc { margin-top: 10px; }
 .dx-mc:hover { background: var(--d-card2); }
 .dx-mc:active { transform: scale(.985); }
-.dx-mc.is-mine { box-shadow: var(--olc-shadow-card), inset 3px 0 0 var(--d-acc); }
+.dx-mc.is-mine { background: color-mix(in srgb, var(--d-acc) 8%, var(--d-card)); }
 .dx-mc__st { grid-area: st; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 3px; padding-right: 10px; border-right: 1px solid var(--d-line); min-width: 0; }
 .dx-mc__st b { display: inline-flex; align-items: center; gap: 5px; font-size: 14px; font-weight: 760; letter-spacing: -.01em; color: var(--tc); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .dx-mc.t-idle .dx-mc__st b, .dx-mc.t-done .dx-mc__st b { color: var(--d-text2); }
@@ -255,6 +255,7 @@
 .dx-mc__t.is-win { font-weight: 720; }
 .dx-mc__t.is-lose .nm, .dx-mc__t.is-lose .dx-mc__s { color: var(--d-text3); }
 .dx-mc__s { margin-left: auto; font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; min-width: 18px; text-align: right; }
+.dx-mc__k { margin-left: auto; flex: none; font-size: 13px; font-weight: 600; color: var(--d-text2); font-variant-numeric: tabular-nums; }
 .dx-mc__x { grid-area: x; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-width: 0; }
 .dx-mc__x:empty { display: none; }
 .dx-mc:has(.dx-mc__x:empty) { grid-template-areas: "st teams" "act act"; }
@@ -293,7 +294,7 @@
 .dx-card .dx-mc { background: none; border: 0; border-radius: 14px; box-shadow: none; border-top: 1px solid var(--d-line); padding-left: 6px; padding-right: 6px; }
 .dx-card .dx-mc + .dx-mc { margin-top: 0; }
 .dx-card .dx-mc:first-child { border-top: 0; }
-.dx-card .dx-mc.is-mine { box-shadow: inset 3px 0 0 var(--d-acc); }
+.dx-card .dx-mc.is-mine { background: color-mix(in srgb, var(--d-acc) 8%, transparent); }
 .dx-card .dx-mc:hover { background: var(--d-seg); }
 .dx-mc[hidden], .dx-lsec[hidden] { display: none; }
 
@@ -504,6 +505,15 @@ a.dx-bm:hover { background: var(--d-card3); border-color: var(--d-line3); }
 .dx-place::before { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--w, 0%); background: linear-gradient(90deg, color-mix(in srgb, var(--d-acc) 16%, transparent), transparent); pointer-events: none; }
 .dx-place > * { position: relative; }
 .dx-place > span:not(.dx-medal) { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; }
+.dx-res { min-height: 80vh; padding: 20px 0 96px; }
+.dx-res h1 { font-size: clamp(28px, 5vw, 40px); font-weight: 780; letter-spacing: -.03em; line-height: 1.1; }
+.dx-res__sub { margin-top: 6px; color: var(--d-text2); }
+.dx-res__grid { display: grid; gap: 32px; margin-top: 28px; align-items: start; }
+.dx-res__rest { margin-top: 16px; font-size: 14px; color: var(--d-text2); }
+.dx-res__rest b { display: block; margin-bottom: 4px; color: var(--d-text); }
+.dx-res .dx-place i { font-style: normal; font-weight: 450; color: var(--d-text3); }
+.dx-res a.dx-place:hover { background: var(--d-card2); }
+@media (min-width: 900px) { .dx-res__grid { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); } }
 .dx-place small { display: block; font-size: 12.5px; font-weight: 450; color: var(--d-text3); }
 .dx-awards { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; margin-top: 12px; }
 .dx-award { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; align-items: center; padding: 14px; border-radius: 18px; background: var(--d-card); box-shadow: var(--olc-shadow-card); transition: transform .25s var(--d-spring); }

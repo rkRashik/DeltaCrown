@@ -95,25 +95,6 @@
     try { window.localStorage.removeItem(el.dataset.draftClear); } catch (e) {}
   });
 
-  // Competition: show a bracket screenshot next to the pair picker. Local only, never uploaded.
-  document.querySelectorAll('.qj-shot input[type="file"]').forEach(function (input) {
-    input.addEventListener('change', function () {
-      var file = input.files && input.files[0];
-      input.closest('.qj-shot').classList.toggle('has-file', !!file);
-      var preview = input.dataset.preview && document.getElementById(input.dataset.preview);
-      if (!preview) return;
-      var oldImage = preview.querySelector('img');
-      if (oldImage) URL.revokeObjectURL(oldImage.src);
-      preview.replaceChildren();
-      if (!file) return;
-      var image = document.createElement('img');
-      image.className = 'qj-shot__img';
-      image.alt = 'In-game bracket screenshot, visible on this device';
-      image.src = URL.createObjectURL(file);
-      preview.append(image);
-    });
-  });
-
   document.querySelectorAll('[data-copy]').forEach(function (button) {
     button.addEventListener('click', async function () {
       try {

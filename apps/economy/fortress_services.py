@@ -207,7 +207,7 @@ def fortress_airdrop(
         try:
             target_wallet = (
                 DeltaCrownWallet.objects
-                .select_for_update()
+                .select_for_update(of=("self",))
                 .select_related("profile__user")
                 .get(profile__user__username=target_username, is_treasury=False)
             )
@@ -329,7 +329,7 @@ def fortress_approve_topup(
         try:
             topup = (
                 TopUpRequest.objects
-                .select_for_update()
+                .select_for_update(of=("self",))
                 .select_related("wallet__profile__user")
                 .get(pk=request_id)
             )
@@ -468,7 +468,7 @@ def fortress_bulk_airdrop(
                 try:
                     target_wallet = (
                         DeltaCrownWallet.objects
-                        .select_for_update()
+                        .select_for_update(of=("self",))
                         .select_related("profile__user")
                         .get(profile__user__username=username, is_treasury=False)
                     )

@@ -65,7 +65,7 @@ class PaymentInline(StackedInline):
             
             if obj.file_type == 'PDF':
                 return format_html(
-                    '<a href="{}" target="_blank">ðŸ“„ View PDF</a>',
+                    '<a href="{}" target="_blank">📄 View PDF</a>',
                     file_url
                 )
             else:  # IMAGE

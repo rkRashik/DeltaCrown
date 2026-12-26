@@ -93,9 +93,31 @@
       if (on) dirtyForms.add(form); else dirtyForms.delete(form);
       save.disabled = !on;
       reset.disabled = !on;
-      state.textContent = on ? 'Unsaved changes' : 'All changes saved';
+      state.textContent = on ? 'Unsaved changes' : '';
       state.classList.toggle('is-dirty', on);
     };
+    /* Saved values stay read-only until Edit is pressed. */
+    const edit = document.createElement('button');
+    edit.type = 'button';
+    edit.className = 'ocs-btn';
+    edit.textContent = 'Edit';
+    const head = form.previousElementSibling;
+    const text = document.createElement('div');
+    text.append(...head.childNodes);
+    head.classList.add('ocs-pane__head--edit');
+    head.append(text, edit);
+    const fields = [...form.querySelectorAll('input, select, textarea')];
+    const lock = (on) => {
+      form.classList.toggle('is-locked', on);
+      fields.forEach((el) => {
+        el.disabled = on;
+        if (!el.placeholder && !el.dataset.ph) return;
+        if (on) { el.dataset.ph = el.placeholder; el.placeholder = 'Not set'; } else el.placeholder = el.dataset.ph;
+      });
+      edit.hidden = !on;
+    };
+    edit.addEventListener('click', () => { lock(false); reset.disabled = false; (fields.find((el) => el.type !== 'file' && el.type !== 'color') || edit).focus(); });
+    lock(true);
     form.addEventListener('input', () => { clearError(form); setDirty(true); });
     form.addEventListener('change', () => setDirty(true));
     reset.addEventListener('click', () => {
@@ -104,6 +126,7 @@
       form.querySelectorAll('[data-count], [data-ocs-hex], [data-ocs-split]').forEach((el) => el.dispatchEvent(new Event('input')));
       clearError(form);
       setDirty(false);
+      lock(true);
     });
     form.querySelectorAll('[data-ocs-preview]').forEach((box) => { box.dataset.original = box.innerHTML; });
 
@@ -120,7 +143,13 @@
       save.textContent = 'Saving…';
       try {
         await post('/settings/', body);
+        fields.forEach((el) => {  // Cancel must return to what was just saved, not to what the page loaded with
+          if (el.type === 'checkbox') el.defaultChecked = el.checked;
+          else if (el.tagName === 'SELECT') [...el.options].forEach((o) => { o.defaultSelected = o.selected; });
+          else if (el.type !== 'file' && !el.matches('[data-ocs-slug-input]')) el.defaultValue = el.value;
+        });
         setDirty(false);
+        lock(true);
         form.querySelectorAll('[data-ocs-preview]').forEach((box) => { box.dataset.original = box.innerHTML; });
         form.querySelectorAll('input[type="file"]').forEach((el) => { el.value = ''; });
         toast(`${label} saved`);

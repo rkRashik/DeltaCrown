@@ -5,12 +5,13 @@ from deltacrown.branding import brand_copy
 from dataclasses import dataclass
 import re
 from typing import Iterable
-from urllib.parse import quote_plus
 
 from django.apps import apps
 from django.core.paginator import Paginator
 from django.db.models import QuerySet
 from django.utils.html import escape, strip_tags
+
+from apps.siteui.templatetags.dc_avatar import initials_avatar
 
 from .models import Notification
 
@@ -494,11 +495,6 @@ def _user_span_label(username: str, label: str, include_at: bool = False) -> str
     )
 
 
-def _ui_avatar_url(label: str, background: str) -> str:
-    safe_label = quote_plus((label or "Player")[:48])
-    return f"https://ui-avatars.com/api/?name={safe_label}&background={background}&color=fff&size=128&bold=true"
-
-
 def _team_span(team_name: str, team_slug: str) -> str:
     escaped_name = escape(team_name or "Team")
     escaped_slug = escape(team_slug or "")
@@ -875,19 +871,19 @@ def map_notifications_to_payload(items: Iterable[Notification]) -> list[dict]:
         if ref_pref == "user" and (ctx.actor_avatar or avatar):
             avatar = _first_non_empty(ctx.actor_avatar, avatar)
             if not avatar and ctx.actor_username:
-                avatar = _ui_avatar_url(ctx.actor_name or ctx.actor_username, "334155")
+                avatar = initials_avatar(ctx.actor_name or ctx.actor_username)
         elif ref_pref == "team" and (ctx.team_logo or image):
             image = _first_non_empty(ctx.team_logo, image)
             if not image and (ctx.team_name or ctx.team_slug):
-                image = _ui_avatar_url(ctx.team_name or ctx.team_slug, "4c1d95")
+                image = initials_avatar(ctx.team_name or ctx.team_slug)
         elif ref_pref == "tournament" and (ctx.tournament_image or image):
             image = _first_non_empty(ctx.tournament_image, image)
             if not image and (ctx.tournament_name or ctx.tournament_slug):
-                image = _ui_avatar_url(ctx.tournament_name or ctx.tournament_slug, "92400e")
+                image = initials_avatar(ctx.tournament_name or ctx.tournament_slug)
         elif ref_pref == "organization" and (ctx.organization_logo or image):
             image = _first_non_empty(ctx.organization_logo, image)
             if not image and (ctx.organization_name or ctx.organization_slug):
-                image = _ui_avatar_url(ctx.organization_name or ctx.organization_slug, "0e7490")
+                image = initials_avatar(ctx.organization_name or ctx.organization_slug)
         else:
             if ctx.actor_avatar:
                 avatar = _first_non_empty(ctx.actor_avatar, avatar)
@@ -899,13 +895,13 @@ def map_notifications_to_payload(items: Iterable[Notification]) -> list[dict]:
                 image = _first_non_empty(ctx.organization_logo, image)
 
             if not avatar and ctx.actor_username:
-                avatar = _ui_avatar_url(ctx.actor_name or ctx.actor_username, "334155")
+                avatar = initials_avatar(ctx.actor_name or ctx.actor_username)
             elif not image and (ctx.team_name or ctx.team_slug):
-                image = _ui_avatar_url(ctx.team_name or ctx.team_slug, "4c1d95")
+                image = initials_avatar(ctx.team_name or ctx.team_slug)
             elif not image and (ctx.tournament_name or ctx.tournament_slug):
-                image = _ui_avatar_url(ctx.tournament_name or ctx.tournament_slug, "92400e")
+                image = initials_avatar(ctx.tournament_name or ctx.tournament_slug)
             elif not image and (ctx.organization_name or ctx.organization_slug):
-                image = _ui_avatar_url(ctx.organization_name or ctx.organization_slug, "0e7490")
+                image = initials_avatar(ctx.organization_name or ctx.organization_slug)
 
         if avatar:
             entry["avatar"] = avatar

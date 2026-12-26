@@ -41,7 +41,7 @@ class TOCDisputesService:
         """Get disputes for all matches in this tournament."""
         qs = DisputeRecord.objects.filter(
             submission__match__tournament=tournament,
-        ).select_related('submission', 'opened_by_user', 'resolved_by_user').order_by('-opened_at')
+        ).select_related('submission__match', 'opened_by_user', 'resolved_by_user').order_by('-opened_at')
 
         hub_qs = HubSupportTicket.objects.filter(
             tournament=tournament,
@@ -84,7 +84,7 @@ class TOCDisputesService:
 
     @classmethod
     def get_dispute_detail(cls, dispute_id: int, tournament: Tournament) -> Dict[str, Any]:
-        dispute = DisputeRecord.objects.select_related('submission', 'opened_by_user', 'resolved_by_user').get(
+        dispute = DisputeRecord.objects.select_related('submission__match', 'opened_by_user', 'resolved_by_user').get(
             pk=dispute_id,
             submission__match__tournament=tournament,
         )
@@ -326,9 +326,11 @@ class TOCDisputesService:
             'incorrect_map': 'low',
             'other': 'low',
         }
+        match = d.submission.match if d.submission_id else None
         return {
             'id': d.id,
             'ui_id': f'dispute-{d.id}',
+            'match_label': f'{match.participant1_name or "To be decided"} vs {match.participant2_name or "To be decided"}' if match else '',
             'source_type': 'match_dispute',
             'is_actionable': True,
             'match_id': d.submission.match_id if d.submission_id else None,
@@ -368,6 +370,8 @@ class TOCDisputesService:
         return {
             'id': t.id,
             'ui_id': f'hub-{t.id}',
+            'subject': t.subject,
+            'match_label': t.match_ref or '',
             'source_type': 'hub_support',
             'is_actionable': True,
             'match_id': cls._extract_match_id(t.match_ref),

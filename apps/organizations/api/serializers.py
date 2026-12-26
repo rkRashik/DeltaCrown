@@ -67,7 +67,7 @@ class CreateOrganizationSerializer(serializers.Serializer):
         name: Organization display name (required, 3-100 chars)
         slug: URL-friendly identifier (optional, auto-generated if missing)
         branding: Optional branding configuration (logo, colors, etc.)
-        badge: Short ticker symbol (e.g., 'SYN')
+        tag: Short tag shown next to the name (e.g., 'SYN')
         founded_year: Year organization was established
         description: Mission statement / manifesto
         organization_type: club | pro | guild
@@ -115,11 +115,11 @@ class CreateOrganizationSerializer(serializers.Serializer):
         max_length=50,
         help_text="URL-friendly identifier (auto-generated if omitted)"
     )
-    badge = serializers.CharField(
+    tag = serializers.CharField(
         required=False,
         allow_blank=True,
-        max_length=10,
-        help_text="Short ticker symbol (e.g., SYN)"
+        max_length=6,
+        help_text="Short tag shown next to the name (e.g., SYN)"
     )
     founded_year = serializers.IntegerField(
         required=False,
@@ -131,8 +131,8 @@ class CreateOrganizationSerializer(serializers.Serializer):
     description = serializers.CharField(
         required=False,
         allow_blank=True,
-        max_length=500,
-        help_text="Organization manifesto / mission statement"
+        max_length=2000,
+        help_text="About the organization"
     )
     
     # Step 2: Operations

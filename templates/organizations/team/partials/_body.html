@@ -89,7 +89,7 @@
           <h2><svg class="hm-i" aria-hidden="true"><use href="#hm-calendar-days"/></svg>Next match</h2>
           <a class="td-fix" {% if m.detail_url %}href="{{ m.detail_url }}"{% endif %}>
             <span class="td-fix__side"><span class="td-mini">{% if team.logo_url %}<img src="{{ team.logo_url }}" alt="" width="40" height="40">{% endif %}</span><b>{{ team.name }}</b></span>
-            <span class="td-fix__mid"><em>{{ m.scheduled_time|date:"D j M" }}</em><strong>{{ m.scheduled_time|date:"H:i" }}</strong><small>{{ m.format }}</small></span>
+            <span class="td-fix__mid"><em>{{ m.scheduled_time|date:"D j M" }}</em><strong>{{ m.scheduled_time|date:"H:i" }}</strong>{% if m.format %}<small>{{ m.format }}</small>{% endif %}</span>
             <span class="td-fix__side td-fix__side--r"><span class="td-mini">{{ m.opponent_name|slice:":2"|upper }}</span><b>{{ m.opponent_name }}</b></span>
           </a>
           <p class="td-sub">{{ m.tournament_name }}</p>
@@ -176,7 +176,7 @@
       {% if upcoming_matches %}
       <article class="td-card"><h2><svg class="hm-i" aria-hidden="true"><use href="#hm-calendar-days"/></svg>Upcoming</h2>
         <ul class="td-rows">{% for m in upcoming_matches %}
-          <li><a class="td-row" {% if m.detail_url %}href="{{ m.detail_url }}"{% endif %}><span class="td-mini">{{ m.opponent_name|slice:":2"|upper }}</span><span class="td-row__t"><b>{{ m.opponent_name }}</b><small>{{ m.tournament_name }} · {{ m.format }}</small></span><span class="td-when"><b>{{ m.scheduled_time|date:"H:i" }}</b>{{ m.scheduled_time|date:"D j M" }}</span></a></li>
+          <li><a class="td-row" {% if m.detail_url %}href="{{ m.detail_url }}"{% endif %}><span class="td-mini">{{ m.opponent_name|slice:":2"|upper }}</span><span class="td-row__t"><b>{{ m.opponent_name }}</b><small>{{ m.tournament_name }}{% if m.format %} · {{ m.format }}{% endif %}</small></span><span class="td-when"><b>{{ m.scheduled_time|date:"H:i" }}</b>{{ m.scheduled_time|date:"D j M" }}</span></a></li>
         {% endfor %}</ul></article>
       {% endif %}
       {% if match_history %}

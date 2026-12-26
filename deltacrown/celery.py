@@ -164,15 +164,6 @@ _heavy_schedule = {
         },
     },
 
-    # Auto-close expired match lobbies every 2 minutes
-    'auto-close-expired-lobbies': {
-        'task': 'apps.tournaments.tasks.auto_close_expired_lobbies',
-        'schedule': crontab(minute='*/2'),
-        'options': {
-            'expires': 120,
-        },
-    },
-
     # Reconcile stuck GROUP_PLAYOFF tournaments every 10 minutes
     'reconcile-group-playoff-transitions': {
         'task': 'apps.tournaments.tasks.reconcile_group_playoff_transitions',

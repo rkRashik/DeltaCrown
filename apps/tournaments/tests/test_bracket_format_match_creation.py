@@ -339,6 +339,31 @@ class TestSwiss:
         assert non_scheduled.count() == 0
 
     @pytest.mark.django_db
+    def test_every_table_shows_the_same_order(self, client, game, organizer):
+        """Ties go to the opponents' wins and a rest counts as a win: on the public page and in the Hub too."""
+        from django.urls import reverse
+        from apps.tournaments.services.swiss_service import SwissService
+
+        t = _make_tournament(None, game, organizer, Tournament.SWISS, 5)
+        SwissStrategy().generate_fixtures(t, {})
+        for match in Match.objects.filter(tournament=t):
+            Match.objects.filter(pk=match.pk).update(
+                state=Match.COMPLETED, winner_id=match.participant2_id, loser_id=match.participant1_id, participant2_score=1,
+            )
+        Tournament.objects.filter(pk=t.pk).update(status=Tournament.LIVE)
+        order = list(SwissService.table(t))
+        assert len(order) == 5
+
+        page = client.get(reverse("tournaments:detail", args=[t.slug]))
+        rows = page.context["standings_primary"]
+        assert [int(row["participant_id"].split("-")[1]) for row in rows] == order
+        assert [row["points"] for row in rows] == [1, 1, 1, 0, 0]
+
+        client.force_login(organizer)
+        hub = client.get(f"/tournaments/{t.slug}/hub/api/standings/").json()["rows"]
+        assert [row["participant_id"] for row in hub] == [pid for pid in order if pid in {row["participant_id"] for row in hub}]
+
+    @pytest.mark.django_db
     def test_total_rounds_set_on_bracket(self, game, organizer):
         """
         Swiss bracket must record the configured total_rounds.

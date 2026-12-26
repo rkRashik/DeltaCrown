@@ -1,0 +1,42 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="robots" content="noindex, nofollow">
+    <title>{% block title %}Workspace{% endblock %} · {{ tournament.name }}</title>
+    <script src="{% static 'tournaments/toc/js/toc-workspace-theme.js' %}?v={{ STATIC_VERSION }}"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&display=swap" rel="stylesheet">
+    {% include "partials/brand_head.html" %}
+    {% block styles %}{% endblock %}
+    <link rel="stylesheet" href="{% static 'dist/toc.css' %}?v={{ STATIC_VERSION }}">
+    {% if 'full_access' not in user_capabilities %}<style nonce="{{ request.csp_nonce }}">[data-cap-require]{% for cap in user_capabilities %}:not([data-cap-require="{{ cap }}"]){% endfor %} { display: none !important; } a:is([href="#-"]{% for tab in toc_tabs %}{% if not tab.allowed %}, [href="#{{ tab.id }}"]{% endif %}{% endfor %}):not(.tc-stat) { display: none !important; } a:is([href="#-"]{% for tab in toc_tabs %}{% if not tab.allowed %}, [href="#{{ tab.id }}"]{% endif %}{% endfor %}) { pointer-events: none; }</style>{% endif %}
+</head>
+<body class="toc-workspace {% block body_class %}{% endblock %}" data-game="{{ game_slug }}">
+    <a class="tc-skip" href="#toc-viewport">Skip to content</a>
+    {% include "tournaments/toc/_shell_menu.html" %}
+    <div id="toc-workspace-main" class="tc-main">
+        {% include "tournaments/toc/_shell_top.html" %}
+        {% for group in workspace_groups %}{% if group.tabs|length > 1 %}
+        <nav class="tc-pills" aria-label="{{ group.label }}" data-workspace-pills="{{ group.id }}" {% if not group.active %}hidden{% endif %}>
+            {% for tab in group.tabs %}<a href="{{ tab.url }}" {% if tab.page %}data-page="{{ tab.id }}"{% else %}data-tab-link="{{ tab.id }}"{% endif %} {% if tab.id == workspace_active %}aria-current="page"{% endif %}>{{ tab.label }}<span class="tc-count hidden" data-badge="{{ tab.id }}"></span></a>{% endfor %}
+        </nav>
+        {% endif %}{% endfor %}
+        {% block notices %}{% endblock %}
+        <main id="toc-viewport" tabindex="-1">{% block content %}{% endblock %}</main>
+    </div>
+    <nav class="tc-bottom" aria-label="Main sections">
+        {% for group in workspace_groups|slice:":4" %}
+        <a href="{{ group.tabs.0.url }}" data-workspace-group="{{ group.id }}" {% if group.active %}aria-current="true"{% endif %}><i data-lucide="{{ group.icon }}" aria-hidden="true"></i><span>{{ group.short|default:group.label }}</span><span class="tc-count hidden" data-group-badge="{{ group.id }}"></span></a>
+        {% endfor %}
+        <button type="button" id="toc-mobile-navigation" aria-controls="toc-sidebar" aria-expanded="false"{% for group in workspace_groups|slice:"4:" %}{% if group.active %} aria-current="true"{% endif %}{% endfor %}><i data-lucide="menu" aria-hidden="true"></i><span>More</span></button>
+    </nav>
+    {% block overlays %}{% endblock %}
+    <script defer src="https://unpkg.com/lucide@1.96.0/dist/umd/lucide.min.js"></script>
+    <script defer src="{% static 'js/csp-delegator.js' %}?v={{ STATIC_VERSION }}"></script>
+    <script defer src="{% static 'tournaments/toc/js/toc-workspace.js' %}?v={{ STATIC_VERSION }}"></script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

@@ -22,6 +22,7 @@ from django.db import models, transaction
 from django.db.models import Count, Q, Sum
 from django.utils import timezone
 
+from apps.tournaments.api.toc.participants_service import TOCParticipantService
 from apps.tournaments.models.bounty import TournamentBounty
 from apps.tournaments.models.kyc import KYCSubmission
 from apps.tournaments.models.registration import Payment, Registration
@@ -86,7 +87,7 @@ class TOCPaymentsService:
         ).exclude(
             registration__status__in=cls.INACTIVE_REGISTRATION_STATUSES,
         ).select_related(
-            "registration__user",
+            "registration__user__profile",
             "registration__payment_verification",
             "verified_by",
         ).only(
@@ -106,14 +107,19 @@ class TOCPaymentsService:
             "payer_account_number",
             "registration__id",
             "registration__registration_number",
+            "registration__team_id",
+            "registration__registration_data",
             "registration__user__username",
+            "registration__user__profile__display_name",
             "registration__payment_verification__proof_image",
             "verified_by__username",
         ).order_by(safe_ordering)
 
         t_build = time.perf_counter()
 
-        if status_filter:
+        if status_filter == "review":
+            qs = qs.filter(status__in=[Payment.PENDING, Payment.SUBMITTED])
+        elif status_filter:
             qs = qs.filter(status=status_filter)
 
         if method_filter:
@@ -122,6 +128,7 @@ class TOCPaymentsService:
         if search:
             qs = qs.filter(
                 Q(registration__user__username__icontains=search)
+                | Q(registration__registration_data__team_name__icontains=search)
                 | Q(transaction_id__icontains=search)
                 | Q(payer_account_number__icontains=search)
                 | Q(registration__registration_number__icontains=search)
@@ -149,10 +156,14 @@ class TOCPaymentsService:
 
         t_page = time.perf_counter()
 
+        teams = TOCParticipantService._build_team_cache([p.registration for p in rows])
         results = []
         for p in rows:
             reg = p.registration
-            results.append(cls._serialize_payment_row(p, reg))
+            results.append({
+                **cls._serialize_payment_row(p, reg),
+                "participant_name": TOCParticipantService._participant_name(reg, team_info=teams.get(reg.team_id)),
+            })
 
         t_serialize = time.perf_counter()
 
@@ -495,37 +506,6 @@ class TOCPaymentsService:
         }
 
     # ──────────────────────────────────────────────────────────────
-    # S4-B9: Trigger Prize Distribution (placeholder)
-    # ──────────────────────────────────────────────────────────────
-
-    @classmethod
-    @transaction.atomic
-    def distribute_prizes(
-        cls,
-        tournament: Tournament,
-        *,
-        distributed_by,
-    ) -> Dict[str, Any]:
-        """
-        Trigger prize distribution.
-
-        This creates a preview; actual money movement requires
-        the PrizeTransaction/PrizeClaim flow from existing services.
-        """
-        pool_data = cls.get_prize_pool(tournament)
-
-        logger.info(
-            "Prize distribution triggered for tournament %s by %s",
-            tournament.slug, distributed_by.username,
-        )
-
-        return {
-            "status": "preview",
-            "message": "Prize distribution preview generated. Confirm to execute.",
-            "pool": pool_data,
-        }
-
-    # ──────────────────────────────────────────────────────────────
     # S4-B10: Bounty CRUD
     # ──────────────────────────────────────────────────────────────
 
@@ -600,12 +580,12 @@ class TOCPaymentsService:
         tournament: Tournament,
         bounty_id: str,
         *,
-        user_id: int,
+        user_id: Optional[int] = None,
         registration_id: Optional[int] = None,
         assigned_by,
         reason: str = "",
     ) -> Dict[str, Any]:
-        """Assign a bounty to a winner."""
+        """Assign a bounty to a winner: a user, or whoever leads the given sign-up."""
         from django.contrib.auth import get_user_model
         User = get_user_model()
 
@@ -613,11 +593,15 @@ class TOCPaymentsService:
             id=bounty_id,
             tournament=tournament,
         )
-        user = User.objects.get(id=user_id)
-
         registration = None
         if registration_id:
-            registration = Registration.objects.get(id=registration_id)
+            registration = Registration.objects.get(id=registration_id, tournament=tournament)
+            lineup = registration.lineup_snapshot or []
+            captain = next((p for p in lineup if p.get("role") == "OWNER" or p.get("is_igl")), lineup[0] if lineup else {})
+            user_id = user_id or registration.user_id or captain.get("user_id")
+        user = User.objects.filter(id=user_id).first()
+        if user is None:
+            raise ValidationError("Pick who wins this prize.")
 
         bounty.assign(user, registration=registration, assigned_by=assigned_by, reason=reason)
 

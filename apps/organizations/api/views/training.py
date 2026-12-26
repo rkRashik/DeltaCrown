@@ -97,8 +97,8 @@ def training_overview(request, slug):
         "scrim_bookings": [_scrim_booking_payload(item, include_private=can_manage) for item in bookings],
         "tryout_applications": [_tryout_application_payload(item, include_private=can_manage) for item in tryouts],
         "tryout_sessions": [_tryout_session_payload(item, include_private=can_manage) for item in tryout_sessions],
-        "practice_sessions": [_practice_payload(item, include_private=can_manage) for item in practices],
-        "vod_reviews": [_vod_payload(item, include_private=can_manage) for item in vods],
+        "practice_sessions": [_practice_payload(item) for item in practices],
+        "vod_reviews": [_vod_payload(item) for item in vods],
         "stats": {
             "open_scrims": ScrimRequest.objects.filter(requesting_team=team, status=ScrimRequest.Status.OPEN).count(),
             "pending_tryouts": TryoutApplication.objects.filter(
@@ -174,6 +174,17 @@ def accept_scrim(request, slug, scrim_id):
             "booking": _scrim_booking_payload(booking),
             "message": "Scrim booking created.",
         })
+    except (ValidationError, PermissionDenied) as exc:
+        return _exception(exc)
+
+
+@api_login_required
+@require_http_methods(["POST"])
+def cancel_training_item(request, slug, kind, item_id):
+    team = get_object_or_404(Team, slug=slug, status=TeamStatus.ACTIVE)
+    try:
+        return JsonResponse({"success": True, "message": TeamTrainingService.cancel(
+            team=team, actor=request.user, kind=kind, item_id=item_id)})
     except (ValidationError, PermissionDenied) as exc:
         return _exception(exc)
 
@@ -278,7 +289,7 @@ def tryout_status(request, slug):
     return JsonResponse({
         "success": True,
         "tryout": _tryout_application_payload(tryout, include_private=False) if tryout else None,
-        "tryout_session": _tryout_session_payload(session, include_private=False) if session else None,
+        "tryout_session": {**_tryout_session_payload(session, include_private=False), "room_details": session.room_details} if session else None,
         "join_request": _join_request_status_payload(join_request) if join_request else None,
         "applicant_status": _applicant_status_payload(tryout, join_request, session),
     })
@@ -384,7 +395,7 @@ def send_tryout_join_offer(request, slug, application_id):
             "success": True,
             "tryout": _tryout_application_payload(app, include_private=True),
             "join_request": _join_request_status_payload(join_request),
-            "message": "Join offer moved into the roster pipeline.",
+            "message": "Join offer sent.",
         })
     except (ValidationError, PermissionDenied) as exc:
         return _exception(exc)
@@ -576,7 +587,7 @@ def _applicant_status_payload(tryout=None, join_request=None, session=None):
             TryoutApplication.Status.INVITED: "Tryout Invite",
             TryoutApplication.Status.SCHEDULED: "Tryout Scheduled",
             TryoutApplication.Status.OBSERVATION: "Under Review",
-            TryoutApplication.Status.ACCEPTED: "Offer Sent",
+            TryoutApplication.Status.ACCEPTED: "Tryout Passed",
             TryoutApplication.Status.REJECTED: "Not Selected",
         }
         return {
@@ -702,7 +713,7 @@ def _history_tryout_status_label(item, join_request=None, session=None):
         TryoutApplication.Status.INVITED: "Under Review",
         TryoutApplication.Status.SCHEDULED: "Tryout Scheduled",
         TryoutApplication.Status.OBSERVATION: "Under Review",
-        TryoutApplication.Status.ACCEPTED: "Offer Sent",
+        TryoutApplication.Status.ACCEPTED: "Tryout Passed",
         TryoutApplication.Status.REJECTED: "Declined / Not Selected",
         TryoutApplication.Status.WITHDRAWN: "Withdrawn / Closed",
     }

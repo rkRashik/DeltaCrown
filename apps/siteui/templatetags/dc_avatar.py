@@ -1,7 +1,10 @@
 # apps/siteui/templatetags/dc_avatar.py
+from types import SimpleNamespace
 from urllib.parse import quote
+from zlib import crc32
 
 from django import template
+from django.utils.html import escape
 
 from apps.common.media_urls import field_file_url, normalize_media_url
 
@@ -33,7 +36,7 @@ def _get_user_initials(user):
 
 def _generate_initials_avatar(user):
     """Generate a modern esports-style SVG avatar with user initials."""
-    initials = _get_user_initials(user)
+    initials = escape(_get_user_initials(user))
     
     # Pick gradient based on user ID or username hash for consistency
     user_id = getattr(user, 'id', 0) or 0
@@ -54,6 +57,12 @@ def _generate_initials_avatar(user):
     </svg>"""
     
     return f"data:image/svg+xml;utf8,{quote(svg)}"
+
+def initials_avatar(name):
+    """The same picture for a name alone: a team, an event, or a player we only know by name."""
+    name = str(name or 'Player')
+    return _generate_initials_avatar(SimpleNamespace(username=name, get_full_name=lambda: name, id=crc32(name.encode())))
+
 
 def _get(obj, name):
     try:

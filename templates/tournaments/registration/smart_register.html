@@ -11,7 +11,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Rajdhani:wght@500;600;700;800&family=Space+Grotesk:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 
-    <script nonce="{{ request.csp_nonce }}" src="https://unpkg.com/lucide@latest"></script>
+    <script nonce="{{ request.csp_nonce }}" src="https://unpkg.com/lucide@1.96.0/dist/umd/lucide.min.js"></script>
     <script nonce="{{ request.csp_nonce }}" src="https://cdn.tailwindcss.com"></script>
     <script nonce="{{ request.csp_nonce }}">
         tailwind.config = {
@@ -52,8 +52,6 @@
         label {
             color: #94a3b8;
             font-size: 0.75rem;
-            letter-spacing: 0.08em;
-            text-transform: uppercase;
             font-weight: 700;
         }
 
@@ -392,7 +390,7 @@
             "minTeamSize": {{ roster_config.min_team_size|default:5 }},
             "maxTeamSize": {{ roster_config.max_team_size|default:5 }},
             "minSubs": {{ roster_config.min_substitutes|default:0 }},
-            "maxSubs": {{ roster_config.max_substitutes|default:2 }},
+            "maxSubs": {{ roster_config.max_substitutes }},
             "minRoster": {{ roster_config.min_roster_size|default:5 }},
             "maxRoster": {{ roster_config.max_roster_size|default:10 }},
             "allowCoaches": {% if roster_config.allow_coaches %}true{% else %}false{% endif %},

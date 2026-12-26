@@ -188,28 +188,10 @@ class TeamSettingsUrlSecurityTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(self.refresh_team().tagline, tagline)
 
-    def test_add_member_bypasses_roster_lock(self):
-        target_user = UserFactory(username="locked_admin_add_target")
+    def test_a_locked_roster_takes_no_applications(self):
         applicant = UserFactory(username="locked_apply_target")
         self.team.roster_locked = True
         self.team.save(update_fields=["roster_locked"])
-
-        add_response = self.post_json(
-            "team_manage_add_member",
-            {
-                "identifier": target_user.username,
-                "role": MembershipRole.PLAYER,
-            },
-        )
-
-        self.assertEqual(add_response.status_code, 200)
-        self.assertTrue(
-            TeamMembership.objects.filter(
-                team=self.team,
-                user=target_user,
-                status=MembershipStatus.ACTIVE,
-            ).exists()
-        )
 
         self.client.force_login(applicant)
         apply_response = self.post_json(

@@ -7,7 +7,7 @@
 
   {% if section.id != 'clips' %}
     {% with item=section.items.0 %}
-      <button class="mcp-media__feature" type="button" data-media-cover data-media-source="{{ item.url }}" data-media-youtube="{{ item.youtube_id|default_if_none:'' }}" data-media-title="{{ item.title }}" aria-label="Play {{ item.title }}">
+      <button class="mcp-media__feature" type="button" data-media-cover data-media-source="{{ item.url }}" data-media-youtube="{{ item.youtube_id|default_if_none:'' }}" data-media-title="{{ item.title }}" data-media-start="{{ item.start }}" data-media-end="{{ item.end }}" aria-label="Play {{ item.title }}">
         {% if section.cover %}<img src="{{ section.cover }}" alt="" loading="lazy" decoding="async" width="960" height="540">{% endif %}
         <span class="mcp-media__play-icon" aria-hidden="true"></span>
         <span class="mcp-media__feature-text">
@@ -36,7 +36,7 @@
     <ul class="mcp-media__list" aria-label="{{ section.heading }} playlist">
       {% for item in section.items %}
         <li>
-          <button type="button" class="mcp-media__item" data-media-source="{{ item.url }}" data-media-youtube="{{ item.youtube_id|default_if_none:'' }}" data-media-title="{{ item.title }}" aria-pressed="false">
+          <button type="button" class="mcp-media__item" data-media-source="{{ item.url }}" data-media-youtube="{{ item.youtube_id|default_if_none:'' }}" data-media-title="{{ item.title }}" data-media-start="{{ item.start }}" data-media-end="{{ item.end }}" aria-pressed="false">
             <span class="mcp-media__item-icon" aria-hidden="true"></span>
             <span class="mcp-media__item-name">{{ item.title }}{% if item.youtube_id %}<small>YouTube</small>{% endif %}</span>
             {% if item.duration %}<span class="mcp-media__duration">{{ item.duration }}</span>{% endif %}
