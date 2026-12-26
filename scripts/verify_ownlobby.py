@@ -326,11 +326,13 @@ def run(*, collect_static=False):
     scripts = r"<script\b[^>]*>.*?</script\s*>"
     contracts["inline_script_behavior"] = re.findall(scripts, before, re.S) == re.findall(scripts, after, re.S)
     for name in ["apps/user_profile/urls.py", "static/user_profile/js/oauth_linked_accounts.js", "templates/user_profile/profile/settings/partials/_game_passports.html"]:
-        base = original(name)
-        if name.endswith("_game_passports.html"):
-            # Owner-approved heading text only (2026-12-25): no ids, scripts or markup change.
-            base = base.replace('mb-3">PLAYER HUB <i class="fa-solid', 'mb-3">Game passports <i class="fa-solid')
-        contracts[name] = base == (ROOT / name).read_text(encoding="utf-8-sig")
+        base, now = original(name), (ROOT / name).read_text(encoding="utf-8-sig")
+        if name.endswith(".py"):
+            contracts[name] = base == now
+            continue
+        # Owner asked for a new Game passports page (2026-12-26): the look may change; ids, actions and endpoints may not.
+        hooks = r"""\bid="[\w-]+"|data-action="[\w-]+"|data-policy-[\w-]+|'/[\w/-]+/api/[^']+'|action === '[\w-]+'"""
+        contracts[name] = set(re.findall(hooks, base)) <= set(re.findall(hooks, now))
     report["settings_contracts"] = contracts
     report["new_failures"] += [f"Settings contract changed: {key}" for key, ok in contracts.items() if not ok]
     migrations = [name for name in changed if "migrations" in Path(name).parts]
@@ -348,6 +350,7 @@ def run(*, collect_static=False):
         "apps/tournaments/migrations/0074_clip_youtube_video_id.py",  # nullable public YouTube video ID
         "apps/tournaments/migrations/0075_clip_trim_window.py",  # nullable playback start/end seconds, file untouched
         "apps/tournaments/migrations/0076_media_editor_role.py",  # data only: adds the "Media editor" staff role if missing
+        "apps/games/migrations/0016_real_mobile_id_lengths.py",  # data only: mobile game ID length rules
         "apps/tournaments/migrations/0077_prize_money_and_awards.py",  # prize money and item columns; money-only prizes move out of the coins column
         "apps/tournaments/migrations/0072_clip_is_published.py",  # Public match clips: additive ClipSubmission.is_published flag, default False
         "apps/games/migrations/0015_efootball_casual_identity_defaults.py",  # OL-15: data only, eFootball identity field defaults

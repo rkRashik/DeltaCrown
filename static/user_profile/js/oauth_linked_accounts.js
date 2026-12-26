@@ -370,11 +370,11 @@
 
     function getIdentityLabel(passport) {
         if (!passport) return '';
-        if (passport.identity_key) return passport.identity_key;
 
-        const ign = passport.ign || passport.in_game_name || '';
-        const discr = passport.discriminator ? '#' + passport.discriminator : '';
-        if (ign || discr) return ign + discr;
+        const metadataIds = passport.metadata || {};
+        if (metadataIds.riot_id) return metadataIds.riot_id;
+        const ign = passport.ign || passport.in_game_name || passport.identity_key || '';
+        if (ign) return ign;
 
         const metadata = passport.metadata || {};
         const values = Object.keys(metadata).map(function (key) {
@@ -399,7 +399,7 @@
                 kind: 'verified',
                 isDeleteBlocked: true,
                 title: 'Verified account',
-                message: 'Verified game links cannot be disconnected from this screen.'
+                message: 'A verified ID cannot be changed or unlinked here. Contact support if it is wrong.'
             };
         }
 
@@ -408,7 +408,7 @@
             return {
                 kind: 'cooldown',
                 isDeleteBlocked: true,
-                title: 'Disconnect locked',
+                title: "Can't unlink yet",
                 message: days > 0
                     ? 'This game is in cooldown for ' + days + ' more day(s).'
                     : 'This game is in cooldown right now.'
@@ -420,7 +420,7 @@
             return {
                 kind: 'locked',
                 isDeleteBlocked: true,
-                title: 'Disconnect locked',
+                title: "Can't unlink yet",
                 message: daysLocked > 0
                     ? 'This game is locked for ' + daysLocked + ' more day(s).'
                     : 'This game is currently locked.'
@@ -436,36 +436,20 @@
     }
 
     function showDeletionBlockedMessage(title, message) {
-        const text = (title ? title + ': ' : '') + (message || 'This game cannot be disconnected right now.');
+        const text = (title ? title + ': ' : '') + (message || 'This game cannot be unlinked right now.');
         showToast(text, 'warning');
-    }
-
-    function hexToRgba(hex, alpha) {
-        const clean = String(hex || '').replace('#', '').trim();
-        if (!/^[a-fA-F0-9]{6}$/.test(clean)) {
-            return 'rgba(0, 240, 255, ' + alpha + ')';
-        }
-
-        const r = parseInt(clean.slice(0, 2), 16);
-        const g = parseInt(clean.slice(2, 4), 16);
-        const b = parseInt(clean.slice(4, 6), 16);
-        return 'rgba(' + r + ', ' + g + ', ' + b + ', ' + alpha + ')';
     }
 
     function getGameDisplay(game, passport) {
         return (game && (game.display_name || game.name)) || passport.game_display_name || 'Game';
     }
 
-    function getGameAccent(game) {
-        return (game && game.primary_color) || '#00f0ff';
-    }
-
     function getGameIconMarkup(game, fallbackText) {
-        if (game && game.icon_url) {
-            return '<img src="' + escapeHtml(game.icon_url) + '" alt="' + escapeHtml(fallbackText) + '" class="w-full h-full object-contain" />';
+        if (game && (game.icon_url || game.poster_url)) {
+            return '<img src="' + escapeHtml(game.icon_url || game.poster_url) + '" alt="' + escapeHtml(fallbackText) + '" loading="lazy" />';
         }
 
-        return '<span class="text-sm font-black text-white">' + escapeHtml(String(fallbackText).slice(0, 2).toUpperCase()) + '</span>';
+        return escapeHtml(String(fallbackText).slice(0, 2).toUpperCase());
     }
 
     function humanizeFieldKey(key) {
@@ -528,245 +512,6 @@
         );
     }
 
-    function isLiveStatsSnapshot(value) {
-        if (!value || typeof value !== 'object' || Array.isArray(value)) {
-            return false;
-        }
-
-        return !!(
-            value.recent_kd_ratio !== undefined ||
-            value.recent_win_rate_pct !== undefined ||
-            value.sample_size !== undefined ||
-            value.most_played_role !== undefined ||
-            value.synced_at !== undefined
-        );
-    }
-
-    function asNumber(value) {
-        if (value === null || value === undefined || value === '') return null;
-        const parsed = Number(value);
-        return Number.isFinite(parsed) ? parsed : null;
-    }
-
-    function asInt(value) {
-        const parsed = asNumber(value);
-        return parsed === null ? null : Math.round(parsed);
-    }
-
-    function formatAgoLabel(value) {
-        if (!value) return 'Live feed';
-
-        const ts = new Date(value);
-        if (Number.isNaN(ts.getTime())) return 'Live feed';
-
-        const deltaMs = Date.now() - ts.getTime();
-        if (deltaMs < 0) return 'Just now';
-
-        const minutes = Math.floor(deltaMs / 60000);
-        if (minutes < 1) return 'Just now';
-        if (minutes < 60) return minutes + 'm ago';
-
-        const hours = Math.floor(minutes / 60);
-        if (hours < 24) return hours + 'h ago';
-
-        const days = Math.floor(hours / 24);
-        return days + 'd ago';
-    }
-
-    function getRoleVisual(role) {
-        const normalized = String(role || '').trim().toLowerCase();
-        const map = {
-            duelist: { cls: 'duelist', icon: 'fa-crosshairs' },
-            initiator: { cls: 'initiator', icon: 'fa-satellite-dish' },
-            controller: { cls: 'controller', icon: 'fa-chess-rook' },
-            sentinel: { cls: 'sentinel', icon: 'fa-shield-halved' },
-            support: { cls: 'support', icon: 'fa-life-ring' },
-            sniper: { cls: 'sniper', icon: 'fa-bullseye' },
-            fragger: { cls: 'fragger', icon: 'fa-bolt' },
-            roamer: { cls: 'roamer', icon: 'fa-compass' },
-            jungler: { cls: 'jungler', icon: 'fa-tree' }
-        };
-
-        return map[normalized] || { cls: 'generic', icon: 'fa-user-astronaut' };
-    }
-
-    function getTrendMeta(kind, value) {
-        const numeric = asNumber(value);
-        if (numeric === null) {
-            return {
-                cls: 'neutral',
-                icon: 'fa-wave-square',
-                label: 'No trend',
-            };
-        }
-
-        if (kind === 'kd') {
-            if (numeric >= 1.3) {
-                return { cls: 'up', icon: 'fa-arrow-trend-up', label: 'Rising' };
-            }
-            if (numeric < 0.9) {
-                return { cls: 'down', icon: 'fa-arrow-trend-down', label: 'Recovery' };
-            }
-            return { cls: 'flat', icon: 'fa-arrow-right-long', label: 'Steady' };
-        }
-
-        if (numeric >= 58) {
-            return { cls: 'up', icon: 'fa-arrow-trend-up', label: 'Hot streak' };
-        }
-        if (numeric < 46) {
-            return { cls: 'down', icon: 'fa-arrow-trend-down', label: 'Climbing' };
-        }
-        return { cls: 'flat', icon: 'fa-arrow-right-long', label: 'Stable' };
-    }
-
-    function getLivePerformance(passport, game) {
-        const metadata = passport && typeof passport.metadata === 'object' && passport.metadata ? passport.metadata : {};
-        const payload = passport && typeof passport.live_performance === 'object' && passport.live_performance ? passport.live_performance : {};
-        const map = metadata.live_stats && typeof metadata.live_stats === 'object' ? metadata.live_stats : {};
-        const slug = canonicalSlug((game && (game.slug || game.name || game.display_name)) || getPassportSlug(passport));
-
-        const aliasKeys = [slug, slug.replace(/-/g, ''), slug.replace(/-/g, '_')];
-        let snapshot = null;
-        aliasKeys.some(function (key) {
-            const candidate = map[key];
-            if (candidate && typeof candidate === 'object' && !Array.isArray(candidate)) {
-                snapshot = candidate;
-                return true;
-            }
-            return false;
-        });
-
-        if (!snapshot) {
-            if (isLiveStatsSnapshot(map)) {
-                snapshot = map;
-            }
-        }
-
-        if (!snapshot) {
-            Object.keys(map).some(function (key) {
-                const candidate = map[key];
-                if (candidate && typeof candidate === 'object' && !Array.isArray(candidate)) {
-                    snapshot = candidate;
-                    return true;
-                }
-                return false;
-            });
-        }
-
-        const kdRatio = asNumber(payload.kd_ratio);
-        const winRate = asNumber(payload.win_rate_pct);
-        const matchesPlayed = asInt(payload.matches_played);
-
-        const merged = {
-            kdRatio: kdRatio !== null
-                ? kdRatio
-                : asNumber(snapshot && snapshot.recent_kd_ratio) !== null
-                    ? asNumber(snapshot && snapshot.recent_kd_ratio)
-                    : asNumber(passport && passport.kd_ratio),
-            winRate: winRate !== null
-                ? winRate
-                : asNumber(snapshot && snapshot.recent_win_rate_pct) !== null
-                    ? asNumber(snapshot && snapshot.recent_win_rate_pct)
-                    : asNumber(passport && passport.win_rate),
-            matchesPlayed: matchesPlayed !== null
-                ? matchesPlayed
-                : asInt(snapshot && snapshot.sample_size) !== null
-                    ? asInt(snapshot && snapshot.sample_size)
-                    : asInt(passport && passport.matches_played) || 0,
-            mainRole: String(
-                payload.main_role ||
-                (snapshot && snapshot.most_played_role) ||
-                (passport && passport.main_role) ||
-                ''
-            ).trim(),
-            syncedAt: payload.synced_at || (snapshot && snapshot.synced_at) || metadata.riot_last_match_sync_at || '',
-            hasStats: !!(
-                payload.has_stats ||
-                (snapshot && Object.keys(snapshot).length) ||
-                kdRatio !== null ||
-                winRate !== null ||
-                (matchesPlayed || 0) > 0 ||
-                String(payload.main_role || (snapshot && snapshot.most_played_role) || (passport && passport.main_role) || '').trim()
-            ),
-        };
-
-        return merged;
-    }
-
-    function shouldRenderLivePerformance(passport, game) {
-        if (isApiSyncedPassport(passport, game)) {
-            return true;
-        }
-
-        const perf = getLivePerformance(passport, game);
-        return !!perf.hasStats;
-    }
-
-    function renderLivePerformance(passport, game) {
-        if (!shouldRenderLivePerformance(passport, game)) {
-            return '';
-        }
-
-        const perf = getLivePerformance(passport, game);
-        if (!perf.hasStats) {
-            return (
-                '<section class="gp-live-panel gp-live-syncing" aria-label="Live Performance Syncing">' +
-                    '<div class="gp-live-head">' +
-                        '<span class="gp-live-title"><i class="fa-solid fa-chart-line"></i> Live Performance</span>' +
-                        '<span class="gp-live-sync-tag">Pending</span>' +
-                    '</div>' +
-                    '<div class="gp-live-syncing-body">' +
-                        '<i class="fa-solid fa-arrows-rotate fa-spin"></i>' +
-                        '<div>' +
-                            '<p class="gp-live-syncing-copy gp-live-syncing-pulse">Fetching live stats...</p>' +
-                            '<p class="gp-live-syncing-sub">K/D, win rate, and role projection will appear after the next sync cycle.</p>' +
-                        '</div>' +
-                    '</div>' +
-                '</section>'
-            );
-        }
-
-        const kdTrend = getTrendMeta('kd', perf.kdRatio);
-        const wrTrend = getTrendMeta('wr', perf.winRate);
-        const winPct = Math.max(0, Math.min(100, perf.winRate || 0));
-        const roleName = perf.mainRole || 'Unassigned';
-        const roleVisual = getRoleVisual(roleName);
-        const kdText = perf.kdRatio !== null ? perf.kdRatio.toFixed(2) : '--';
-        const wrText = perf.winRate !== null ? perf.winRate.toFixed(1) + '%' : '--';
-        const syncedLabel = formatAgoLabel(perf.syncedAt);
-
-        return (
-            '<section class="gp-live-panel" aria-label="Live Performance Metrics">' +
-                '<div class="gp-live-head">' +
-                    '<span class="gp-live-title"><i class="fa-solid fa-chart-line"></i> Live Performance</span>' +
-                    '<span class="gp-live-sync-tag">Synced ' + escapeHtml(syncedLabel) + '</span>' +
-                '</div>' +
-                '<div class="gp-live-grid">' +
-                    '<div class="gp-live-metric">' +
-                        '<span class="gp-live-label">K/D Ratio</span>' +
-                        '<span class="gp-live-value">' + escapeHtml(kdText) + '</span>' +
-                        '<span class="gp-live-trend gp-live-trend-' + kdTrend.cls + '"><i class="fa-solid ' + kdTrend.icon + '"></i>' + escapeHtml(kdTrend.label) + '</span>' +
-                    '</div>' +
-                    '<div class="gp-live-metric gp-live-metric-ring">' +
-                        '<div class="gp-win-ring" style="--gp-win-rate:' + winPct + ';"><span>' + escapeHtml(wrText) + '</span></div>' +
-                        '<span class="gp-live-label">Win Rate</span>' +
-                        '<span class="gp-live-trend gp-live-trend-' + wrTrend.cls + '"><i class="fa-solid ' + wrTrend.icon + '"></i>' + escapeHtml(wrTrend.label) + '</span>' +
-                    '</div>' +
-                    '<div class="gp-live-metric">' +
-                        '<span class="gp-live-label">Matches</span>' +
-                        '<span class="gp-live-value">' + escapeHtml(String(perf.matchesPlayed || 0)) + '</span>' +
-                        '<span class="gp-live-subtle">Recent sample</span>' +
-                    '</div>' +
-                    '<div class="gp-live-metric">' +
-                        '<span class="gp-live-label">Main Role</span>' +
-                        '<span class="gp-role-chip gp-role-' + roleVisual.cls + '"><i class="fa-solid ' + roleVisual.icon + '"></i>' + escapeHtml(roleName) + '</span>' +
-                    '</div>' +
-                '</div>' +
-            '</section>'
-        );
-    }
-
-    // Traverse a dot-notation path (e.g. "provider_data.steam.persona_name") on a passport object.
     function getFieldValueFromPath(passport, valuePath) {
         if (!valuePath || !passport) return '';
         var parts = String(valuePath).split('.');
@@ -836,7 +581,7 @@
                     ? getFieldValueFromPath(passport, sf.value_path)
                     : getPassportFieldValue(passport, sfKey);
                 if (!sfVal) continue;
-                // Skip raw URL values ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â images/links surface in dedicated UI slots, not chips
+                // Skip raw URL values ; images/links surface in dedicated UI slots, not chips
                 if (looksLikeUrl(sfVal)) continue;
                 schemaTags.push({
                     key: sfKey,
@@ -857,7 +602,7 @@
             var value = metadata[key];
             if (value === null || value === undefined || value === '') return;
             if (typeof value === 'object') return;
-            // Skip raw URL values ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â images/links surface in dedicated UI slots, not chips
+            // Skip raw URL values ; images/links surface in dedicated UI slots, not chips
             if (looksLikeUrl(value)) return;
             tags.push({ key: key, label: getFieldDisplayLabel(key, game), value: value });
         });
@@ -876,196 +621,85 @@
     function renderSkeletons(count) {
         const container = document.getElementById('activeRosterGrid');
         if (!container) return;
-        count = count || 3;
-        var skeletonHTML = '';
-        for (var i = 0; i < count; i++) {
-            skeletonHTML +=
-                '<div class="liquid-glass rounded-[2rem] p-1 animate-pulse overflow-hidden w-full">' +
-                    '<div class="bg-[#0A0F1A] rounded-[30px] h-full w-full p-5 flex flex-col min-h-[300px]">' +
-                        '<div class="flex items-start gap-3 mb-4">' +
-                            '<div class="w-14 h-14 rounded-2xl bg-white/5 shrink-0"></div>' +
-                            '<div class="flex flex-col gap-2 flex-1 min-w-0 pt-1">' +
-                                '<div class="h-2 bg-white/5 rounded-full w-1/3"></div>' +
-                                '<div class="h-4 bg-white/8 rounded-full w-2/3"></div>' +
-                                '<div class="flex gap-1.5 mt-1">' +
-                                    '<div class="h-4 bg-white/5 rounded-md w-20"></div>' +
-                                    '<div class="h-4 bg-white/5 rounded-md w-16"></div>' +
-                                '</div>' +
-                            '</div>' +
-                            '<div class="flex flex-col gap-1.5 shrink-0">' +
-                                '<div class="h-7 bg-white/5 rounded-xl w-20"></div>' +
-                                '<div class="h-7 bg-white/5 rounded-xl w-20"></div>' +
-                            '</div>' +
-                        '</div>' +
-                        '<div class="grid grid-cols-2 gap-2 mt-3">' +
-                            '<div class="h-14 bg-white/5 rounded-xl"></div>' +
-                            '<div class="h-14 bg-white/5 rounded-xl"></div>' +
-                            '<div class="h-14 bg-white/5 rounded-xl"></div>' +
-                            '<div class="h-14 bg-white/5 rounded-xl"></div>' +
-                        '</div>' +
-                        '<div class="mt-auto pt-3 border-t border-white/5 flex justify-between">' +
-                            '<div class="h-4 bg-white/5 rounded-full w-16"></div>' +
-                            '<div class="h-4 bg-white/5 rounded-full w-24"></div>' +
-                        '</div>' +
-                    '</div>' +
-                '</div>';
-        }
-        container.innerHTML = skeletonHTML;
+        container.innerHTML = '<div class="gpc is-loading" aria-hidden="true"><span></span><span></span><span></span></div>'.repeat(count || 3);
     }
 
     function renderConnectedGames() {
         const container = document.getElementById('activeRosterGrid');
-        const empty = byId('gp-connected-empty');
         const counter = byId('gp-roster-count');
         if (!container) return;
 
+        if (counter) counter.textContent = String(state.passports.length);
         if (!state.passports.length) {
             container.innerHTML =
-                '<div class="border border-dashed border-white/20 bg-white/[0.02] backdrop-blur-md p-10 text-center rounded-[2rem] col-span-full flex flex-col items-center gap-4">' +
-                    '<i class="fa-solid fa-ghost text-5xl text-teal-500/50"></i>' +
-                    '<div>' +
-                        '<h3 class="text-xl font-black text-white mb-1">Your Roster is Empty</h3>' +
-                        '<p class="text-sm text-slate-400 max-w-sm mx-auto">Link your first game from the <span class="text-teal-400 font-bold">Game Library</span> below to build your competitive identity.</p>' +
-                    '</div>' +
-                    '<div class="flex items-center gap-2 text-xs text-slate-500 animate-bounce mt-1">' +
-                        '<i class="fa-solid fa-arrow-down"></i>' +
-                        '<span class="font-bold uppercase tracking-widest">Scroll to Game Library</span>' +
-                        '<i class="fa-solid fa-arrow-down"></i>' +
-                    '</div>' +
-                '</div>';
-            if (empty) empty.classList.add('hidden');
-            if (counter) counter.textContent = '0';
+                '<div class="gp-empty"><i class="fa-solid fa-gamepad" aria-hidden="true"></i>' +
+                '<div><b>No games saved yet</b>Pick a game below and add your ID. You only do this once per game.</div></div>';
             return;
         }
 
-        if (empty) empty.classList.add('hidden');
-        if (counter) counter.textContent = String(state.passports.length);
-
         container.innerHTML = '';
-
-        state.passports.forEach(function (passport, index) {
+        state.passports.forEach(function (passport) {
             var game = findGameBySlug(getPassportSlug(passport));
+            var gameSlug = getPassportSlug(passport);
             var title = getGameDisplay(game, passport);
             var identity = getIdentityLabel(passport);
             var lockState = getPassportLockState(passport);
-            var accent = getGameAccent(game);
-            var icon = getGameIconMarkup(game, title);
-            var tags = collectMetaTags(passport, game);
-            var gameSlug = getPassportSlug(passport);
             var isLocked = lockState.isDeleteBlocked;
+            var id = String(passport.id);
 
             var providerData = (passport.provider_data && typeof passport.provider_data === 'object')
                 ? passport.provider_data : {};
-
-            // Resolve Avatar
-            var avatarUrl = '';
-            if (providerData.steam && providerData.steam.avatar_full) avatarUrl = providerData.steam.avatar_full;
-            else if (providerData.steam && providerData.steam.avatar_medium) avatarUrl = providerData.steam.avatar_medium;
-            else if (providerData.riot && providerData.riot.profile_icon_url) avatarUrl = providerData.riot.profile_icon_url;
-
-            var avatarHTML = avatarUrl
-                ? '<img src="' + escapeHtml(avatarUrl) + '" class="w-full h-full object-cover" alt="Avatar">'
-                : '<span class="text-2xl font-black text-white">' + icon + '</span>';
-
-            // Background
-            var bgImage = (game && game.icon_url)
-                ? '<img src="' + escapeHtml(game.icon_url) + '" class="absolute inset-0 w-full h-full object-cover opacity-10 mix-blend-luminosity blur-[2px] pointer-events-none z-0" alt="BG">'
-                : '';
-
-            // Badges
             var isProviderLinked = !!(providerData.steam && providerData.steam.persona_name)
                 || !!(providerData.riot && (providerData.riot.puuid || providerData.riot.game_name || providerData.riot.tag_line))
                 || !!(providerData.epic && (providerData.epic.account_id || providerData.epic.epic_id || providerData.epic.display_name));
+
+            // verification_status is canonical; is_verified is a deprecated sync field.
             var vstatus = String(passport.verification_status || '').toUpperCase();
-            // Trust verification_status as canonical — is_verified is a deprecated
-            // sync field and may lag behind if the DB was updated without a full save().
             var isVerified = vstatus === 'VERIFIED';
-            var isApiSynced = isApiSyncedPassport(passport, game) && isProviderLinked && isVerified;
-            var badgeHTML = (vstatus === 'FLAGGED')
-                ? '<span class="bg-red-500/10 border border-red-500/20 px-2 py-0.5 rounded-md text-[10px] font-bold text-red-400 flex items-center gap-1"><i class="fa-solid fa-triangle-exclamation"></i> FLAGGED</span>'
-                : (isVerified
-                    ? '<span class="bg-white/10 border border-white/5 px-2 py-0.5 rounded-md text-[10px] font-bold text-slate-300 flex items-center gap-1"><i class="fa-solid fa-shield-check"></i> VERIFIED</span>'
-                    : '<span class="bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded-md text-[10px] font-bold text-amber-400 flex items-center gap-1"><i class="fa-solid fa-clock"></i> PENDING</span>');
+            var tag = vstatus === 'FLAGGED'
+                ? '<span class="gpc__tag is-bad" title="Staff could not confirm this ID. Contact support to fix it."><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Needs attention</span>'
+                : isVerified
+                    ? '<span class="gpc__tag is-ok" title="This ID is confirmed."><i class="fa-solid fa-circle-check" aria-hidden="true"></i> Verified</span>'
+                    : '<span class="gpc__tag" title="You can already join with this ID. Staff may confirm it later.">Not verified</span>';
 
-            var typeBadgeHTML = isApiSynced
-                ? '<span class="liquid-glass px-2 py-0.5 rounded-md text-[10px] font-bold text-teal-400 flex items-center gap-1 whitespace-nowrap"><i class="fa-solid fa-cloud-arrow-down"></i> API SYNCED</span>'
-                : '<span class="bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded-md text-[10px] font-bold text-amber-400 flex items-center gap-1 whitespace-nowrap"><i class="fa-solid fa-keyboard"></i> MANUAL ENTRY</span>';
-
-            // Privacy footer
-            var visibilityVal = String(passport.visibility || 'PUBLIC').toUpperCase();
-            var isPublic = visibilityVal === 'PUBLIC';
-            var privacyIcon = isPublic ? '<i class="fa-solid fa-eye text-teal-500"></i>' : '<i class="fa-solid fa-eye-slash text-slate-500"></i>';
-            var privacyText = isPublic ? '<span class="text-slate-300">Public</span>' : '<span class="text-slate-500">Private</span>';
-
-            // Data chips from collectMetaTags
-            var dataChipsHTML = '';
-            if (tags && tags.length) {
-                tags.slice(0, 4).forEach(function (entry) {
-                    dataChipsHTML +=
-                        '<div class="bg-black/40 border border-white/5 rounded-xl p-3 backdrop-blur-md overflow-hidden">' +
-                            '<p class="text-[9px] text-slate-500 font-black uppercase tracking-widest mb-1 truncate">' + escapeHtml(entry.label || entry.key) + '</p>' +
-                            '<p class="text-sm font-medium text-slate-200 truncate">' + escapeHtml(String(entry.value || '--')) + '</p>' +
-                        '</div>';
-                });
-            } else {
-                dataChipsHTML = '<div class="col-span-2 text-slate-500 text-xs italic p-2">No identity data configured.</div>';
+            var facts = collectMetaTags(passport, game).filter(function (entry) {
+                return String(entry.value) !== identity;
+            }).slice(0, 4).map(function (entry) {
+                return '<div><dt>' + escapeHtml(entry.label || entry.key) + '</dt><dd>' + escapeHtml(String(entry.value)) + '</dd></div>';
+            }).join('');
+            if (isApiSyncedPassport(passport, game) && isProviderLinked) {
+                facts += '<div><dt>Source</dt><dd>' + escapeHtml(getProviderLabel(gameSlug)) + '</dd></div>';
             }
 
-            var ign = escapeHtml(identity) || 'Configure ID';
+            var visibility = String(passport.visibility || 'PUBLIC').toUpperCase();
+            var isPublic = visibility === 'PUBLIC';
 
-            // Edit button — uses data-action delegation (openIdModal lives in closure)
-            var editBtnHtml = !isLocked
-                ? '<button type="button" data-action="edit" data-passport-id="' + String(passport.id) + '" class="liquid-glass px-3 py-1.5 rounded-xl text-xs font-bold text-white hover:bg-white/10 transition flex items-center gap-1.5 whitespace-nowrap"><i class="fa-solid fa-pen"></i> EDIT ID</button>'
-                : '';
-
-            var lockFooterHtml = isLocked
-                ? '<span class="text-xs font-black text-amber-500 tracking-wide uppercase"><i class="fa-solid fa-lock mr-1"></i> Identity Locked</span>'
-                : '<span class="text-xs font-black text-green-400 tracking-wide uppercase"><i class="fa-solid fa-check mr-1"></i> Roster Ready</span>';
-
-            var gameLabel = escapeHtml(String(game && game.display_name || title || gameSlug));
-
-            var div = document.createElement('div');
-            div.id = 'card-' + passport.id;
-            div.className = 'liquid-glass rounded-[2rem] p-1 accent-' + gameSlug + ' transition-all duration-300 relative group overflow-hidden w-full';
-            div.style.cssText = '--game-color:' + accent + ';animation-delay:' + (index * 80) + 'ms;';
-            div.innerHTML =
-                '<div class="bg-[#0A0F1A] rounded-[30px] h-full w-full p-5 relative z-10 overflow-hidden game-glow flex flex-col min-h-[300px]">' +
-                    bgImage +
-                    '<div class="relative z-20 flex flex-col flex-1 min-h-0">' +
-                        '<div class="flex justify-between items-start w-full mb-4 gap-3">' +
-                            '<div class="flex items-center gap-3 flex-1 min-w-0">' +
-                                '<div class="w-14 h-14 rounded-2xl overflow-hidden border border-white/20 shadow-2xl bg-slate-800 flex items-center justify-center shrink-0">' +
-                                    avatarHTML +
-                                '</div>' +
-                                '<div class="flex flex-col flex-1 min-w-0">' +
-                                    '<span class="text-[10px] font-black text-white/50 tracking-widest uppercase truncate mb-0.5">' + gameLabel + '</span>' +
-                                    '<h3 class="text-xl font-black text-white leading-tight truncate" title="' + ign + '">' + ign + '</h3>' +
-                                    '<div class="flex flex-wrap gap-1.5 mt-1">' +
-                                        typeBadgeHTML +
-                                        badgeHTML +
-                                    '</div>' +
-                                '</div>' +
-                            '</div>' +
-                            '<div class="flex flex-col gap-1.5 shrink-0 items-end">' +
-                                editBtnHtml +
-                                '<button type="button" data-action="disconnect" data-passport-id="' + String(passport.id) + '" class="bg-red-500/10 border border-red-500/20 px-3 py-1.5 rounded-xl text-xs font-bold text-red-400 hover:bg-red-500/20 transition flex items-center gap-1.5 whitespace-nowrap"' + (isLocked ? ' disabled' : '') + '><i class="fa-solid fa-link-slash"></i> UNLINK</button>' +
-                            '</div>' +
-                        '</div>' +
-                        '<div class="grid grid-cols-2 gap-2 mt-3 w-full">' +
-                            dataChipsHTML +
-                        '</div>' +
-                        '<div class="mt-auto pt-3 border-t border-white/5 flex justify-between items-center w-full">' +
-                            '<button type="button" data-action="toggle-privacy" data-passport-id="' + String(passport.id) + '" data-game-slug="' + escapeHtml(gameSlug) + '" data-current="' + visibilityVal + '" class="flex items-center gap-2 text-xs font-bold hover:opacity-80 transition">' +
-                                privacyIcon + ' ' + privacyText +
-                            '</button>' +
-                            lockFooterHtml +
-                        '</div>' +
-                    '</div>' +
+            var card = document.createElement('article');
+            card.id = 'card-' + id;
+            card.className = 'gpc';
+            card.innerHTML =
+                (game && game.poster_url ? '<img class="gpc__art" src="' + escapeHtml(game.poster_url) + '" alt="" loading="lazy">' : '<span class="gpc__art"></span>') +
+                '<div class="gpc__head">' +
+                    '<span class="gp-ico">' + getGameIconMarkup(game, title) + '</span>' +
+                    '<div class="gpc__who"><h3>' + escapeHtml(title) + '</h3><div class="gpc__name">' + escapeHtml(identity) + '</div>' + tag + '</div>' +
+                '</div>' +
+                (facts ? '<dl class="gpc__facts">' + facts + '</dl>' : '') +
+                '<div class="gpc__foot">' +
+                    '<button type="button" class="gp-b gp-b--quiet" data-action="toggle-privacy" data-passport-id="' + id + '" data-game-slug="' + escapeHtml(gameSlug) + '" data-current="' + visibility + '" title="' +
+                        (isPublic ? 'Anyone can see this game on your profile. Press to hide it.' : 'Only you can see this game. Press to show it on your profile.') + '">' +
+                        '<i class="fa-solid ' + (isPublic ? 'fa-eye' : 'fa-eye-slash') + '" aria-hidden="true"></i> ' + (isPublic ? 'On your profile' : 'Hidden') +
+                    '</button>' +
+                    (isLocked
+                        ? '<span class="gpc__lock" title="' + escapeHtml(lockState.message) + '"><i class="fa-solid fa-lock" aria-hidden="true"></i> Locked</span>'
+                        : '<span class="gpc__acts">' +
+                            '<button type="button" class="gp-b" data-action="edit" data-passport-id="' + id + '">Edit</button>' +
+                            '<button type="button" class="gp-b" data-action="disconnect" data-passport-id="' + id + '">Unlink</button>' +
+                          '</span>') +
                 '</div>';
-
-            container.appendChild(div);
+            container.appendChild(card);
         });
     }
+
     function renderAddGames() {
         const grid = byId('gp-add-grid');
         if (!grid) return;
@@ -1079,60 +713,23 @@
         });
 
         if (!availableGames.length) {
-            grid.innerHTML = (
-                '<div class="col-span-full liquid-glass rounded-2xl p-10 text-center">' +
-                    '<div class="w-14 h-14 mx-auto mb-4 rounded-2xl border border-white/10 bg-white/5 flex items-center justify-center">' +
-                        '<i class="fa-solid fa-trophy text-xl text-teal-400/70"></i>' +
-                    '</div>' +
-                    '<h4 class="text-white font-black text-base">All games connected</h4>' +
-                    '<p class="text-slate-500 text-xs mt-1">Your roster is ready for team play and tournaments.</p>' +
-                '</div>'
-            );
+            grid.innerHTML = '<div class="gp-empty"><i class="fa-solid fa-circle-check" aria-hidden="true"></i><div><b>Every game is added</b>Your IDs are ready for teams and tournaments.</div></div>';
             return;
         }
 
         grid.innerHTML = availableGames.map(function (game) {
             const slug = canonicalSlug(game.slug || game.name || game.display_name);
             const title = game.display_name || game.name || slug;
-            const accent = getGameAccent(game);
-            const icon = getGameIconMarkup(game, title);
-            const isDirect = !!DIRECT_CONNECT_ROUTES[slug];
+            const how = DIRECT_CONNECT_ROUTES[slug] ? 'Sign in with ' + getProviderLabel(slug) : 'Add your ID';
 
-            // Type badge: AUTO-SYNC vs MANUAL
-            var typeBadge = isDirect
-                ? '<span class="bg-white/5 border border-white/10 px-2 py-1 rounded text-[9px] font-bold text-slate-400 flex items-center gap-1">' +
-                      '<i class="fa-solid fa-bolt text-teal-400"></i> AUTO-SYNC' +
-                  '</span>'
-                : '<span class="bg-white/5 border border-white/10 px-2 py-1 rounded text-[9px] font-bold text-slate-400 flex items-center gap-1">' +
-                      '<i class="fa-solid fa-keyboard text-amber-500"></i> MANUAL' +
-                  '</span>';
-
-            // Connect button label
-            var connectLabel = isDirect ? 'CONNECT' : 'ADD ID MANUALLY';
-            var accentHex = escapeHtml(accent);
-
-            return (
-                '<div class="liquid-glass-hover liquid-glass rounded-2xl p-5 flex flex-col justify-between cursor-pointer group gp-add-card">' +
-                    '<div class="flex justify-between items-start mb-4">' +
-                        '<div class="w-14 h-14 rounded-xl border border-white/10 bg-black/30 flex items-center justify-center group-hover:scale-110 transition-transform duration-500 text-xl" style="color:' + accentHex + ';">' +
-                            icon +
-                        '</div>' +
-                        typeBadge +
-                    '</div>' +
-                    '<div>' +
-                        '<h4 class="text-lg font-black text-white mb-1">' + escapeHtml(title) + '</h4>' +
-                        '<p class="text-xs text-slate-500 mb-4">' +
-                            (isDirect ? 'Secure OAuth provider connect.' : 'Enter your in-game player ID fields.') +
-                        '</p>' +
-                        '<button type="button" data-action="add-game" data-game-slug="' + escapeHtml(slug) + '" ' +
-                            'class="w-full py-2.5 px-4 rounded-xl bg-white/5 border border-white/10 text-sm font-bold text-white text-center hover:bg-white/10 transition-all duration-300">' +
-                            connectLabel +
-                        '</button>' +
-                    '</div>' +
-                '</div>'
-            );
+            return '<button type="button" class="gp-add-btn" data-action="add-game" data-game-slug="' + escapeHtml(slug) + '">' +
+                '<span class="gp-ico">' + getGameIconMarkup(game, title) + '</span>' +
+                '<div>' + escapeHtml(title) + '<span class="text-xs">' + escapeHtml(how) + '</span></div>' +
+                '<i class="fa-solid ' + (DIRECT_CONNECT_ROUTES[slug] ? 'fa-arrow-up-right-from-square' : 'fa-plus') + '" aria-hidden="true"></i>' +
+            '</button>';
         }).join('');
     }
+
     function syncBodyModalLock() {
         const idModal = byId('gp-id-modal');
         const disModal = byId('gp-disconnect-modal');
@@ -1165,7 +762,7 @@
     function showFormError(message) {
         const el = byId('gp-id-error');
         if (!el) return;
-        el.textContent = message || 'Unable to save passport right now.';
+        el.textContent = message || 'Could not save. Try again.';
         el.classList.remove('hidden');
     }
 
@@ -1207,83 +804,36 @@
         var type = String(field.type || field.field_type || 'text').toLowerCase();
         var required = !!(field.required || field.is_required);
         var fieldClass = String(field.field_class || '').toUpperCase();
-        var isLocked = fieldClass === 'VERIFIED_IDENTITY' || fieldClass === 'API_SYNCED';
+        var isSynced = fieldClass === 'VERIFIED_IDENTITY' || fieldClass === 'API_SYNCED';
+        var savedValue = !currentPassport ? '' : field.value_path
+            ? getFieldValueFromPath(currentPassport, field.value_path)
+            : getPassportFieldValue(currentPassport, key);
 
-        // ΓöÇΓöÇ Locked field: render as read-only display panel ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇ
-        if (isLocked) {
-            var rawValue = '';
-            if (currentPassport) {
-                rawValue = field.value_path
-                    ? getFieldValueFromPath(currentPassport, field.value_path)
-                    : getPassportFieldValue(currentPassport, key);
-            }
-            var lockIcon = fieldClass === 'VERIFIED_IDENTITY'
-                ? '<i class="fa-solid fa-lock text-amber-400 text-[10px]"></i>'
-                : '<i class="fa-solid fa-cloud text-z-cyan text-[10px]"></i>';
-            var panelCls = fieldClass === 'VERIFIED_IDENTITY'
-                ? 'border-amber-500/25 bg-amber-500/8 text-amber-100/80'
-                : 'border-z-cyan/20 bg-z-cyan/5 text-z-cyan/80';
-            return (
-                '<div class="mb-4">' +
-                    '<div class="flex items-center gap-1.5 mb-1.5 ml-1">' +
-                        lockIcon +
-                        '<label class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">' +
-                            escapeHtml(label) +
-                        '</label>' +
-                    '</div>' +
-                    '<div class="w-full rounded-lg border ' + panelCls + ' px-4 py-2.5 text-sm font-mono select-all cursor-default">' +
-                        (rawValue
-                            ? escapeHtml(rawValue)
-                            : '<span class="text-gray-500 italic text-xs">Not synced yet</span>') +
-                    '</div>' +
-                '</div>'
-            );
+        // Synced from the game, or an ID that is fixed once saved: show it, don't offer to edit it.
+        if (isSynced || (field.immutable && savedValue)) {
+            return '<div class="gp-f"><span class="gp-lab">' + escapeHtml(label) + '</span>' +
+                '<div class="gp-in is-fixed"><i class="fa-solid fa-lock" aria-hidden="true"></i> ' + escapeHtml(savedValue || 'Not synced yet') + '</div>' +
+                '<p class="gp-f__help">' + (isSynced ? 'This comes from your ' + escapeHtml(getProviderLabel(state.selectedGame && state.selectedGame.slug)) + ' account.' : 'Saved IDs are fixed. Contact support if it is wrong.') + '</p></div>';
         }
 
-        var minLength = (field.min_length || field.minLength) ? Number(field.min_length || field.minLength) : 0;
-        var maxLength = (field.max_length || field.maxLength) ? Number(field.max_length || field.maxLength) : 0;
+        var minLength = Number(field.min_length || field.minLength || 0);
+        var maxLength = Number(field.max_length || field.maxLength || 0);
+        var attrs = ' id="gp-field-' + escapeHtml(key) + '" data-id-field="' + escapeHtml(key) + '" class="gp-in"' + (required ? ' required' : '');
+        var control = type === 'select'
+            ? '<select' + attrs + '><option value="">Choose</option>' + getFieldOptions(field).map(function (option) {
+                return '<option value="' + escapeHtml(option.value) + '">' + escapeHtml(option.label) + '</option>';
+            }).join('') + '</select>'
+            : '<input type="text" autocomplete="off"' + attrs +
+                (field.placeholder ? ' placeholder="' + escapeHtml(String(field.placeholder)) + '"' : '') +
+                (minLength ? ' minlength="' + minLength + '"' : '') +
+                (maxLength ? ' maxlength="' + maxLength + '"' : '') + '>';
 
-        var baseLabel =
-            '<label class="block text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1.5 ml-1" for="gp-field-' + escapeHtml(key) + '">' +
-                escapeHtml(label) + (required ? ' <span class="text-red-400">*</span>' : '') +
-            '</label>';
-
-        var helpText = field.help_text
-            ? '<p class="text-[11px] text-gray-500 mt-1">' + escapeHtml(field.help_text) + '</p>'
-            : '';
-
-        if (type === 'select') {
-            var optionsMarkup = getFieldOptions(field).map(function (option) {
-                return '<option value="' + escapeHtml(option.value) + '" style="color:#0f172a;background:#f8fafc;">' + escapeHtml(option.label) + '</option>';
-            }).join('');
-
-            return (
-                '<div class="mb-4 relative">' +
-                    baseLabel +
-                    '<select id="gp-field-' + escapeHtml(key) + '" data-id-field="' + escapeHtml(key) + '" class="w-full bg-gray-900/60 border border-slate-600/50 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-teal-500 focus:ring-1 focus:ring-teal-500 transition appearance-none cursor-pointer" style="color:#e5edf8;background:rgba(17,24,39,0.78);"' + (required ? ' required' : '') + '>' +
-                        '<option value="" style="color:#64748b;background:#f8fafc;">Select ' + escapeHtml(label) + '</option>' +
-                        optionsMarkup +
-                    '</select>' +
-                    '<div class="absolute right-4 top-[42px] pointer-events-none text-gray-500"><i class="fa-solid fa-chevron-down text-xs"></i></div>' +
-                    '<p id="gp-field-error-' + escapeHtml(key) + '" class="hidden text-[11px] text-red-300 mt-1"></p>' +
-                    helpText +
-                '</div>'
-            );
-        }
-
-        return (
-            '<div class="mb-4 relative">' +
-                baseLabel +
-                '<input id="gp-field-' + escapeHtml(key) + '" data-id-field="' + escapeHtml(key) + '" type="text" class="w-full bg-gray-900/60 border border-slate-600/50 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-teal-500 focus:ring-1 focus:ring-teal-500 transition" autocomplete="off"' +
-                    (field.placeholder ? ' placeholder="' + escapeHtml(String(field.placeholder)) + '"' : '') +
-                    (required ? ' required' : '') +
-                    (minLength ? ' minlength="' + String(minLength) + '"' : '') +
-                    (maxLength ? ' maxlength="' + String(maxLength) + '"' : '') +
-                ' />' +
-                '<p id="gp-field-error-' + escapeHtml(key) + '" class="hidden text-[11px] text-red-300 mt-1"></p>' +
-                helpText +
-            '</div>'
-        );
+        return '<div class="gp-f">' +
+            '<label for="gp-field-' + escapeHtml(key) + '">' + escapeHtml(label) + (required ? '' : ' <small>Optional</small>') + '</label>' +
+            control +
+            '<p id="gp-field-error-' + escapeHtml(key) + '" class="gp-f__err hidden"></p>' +
+            (field.help_text ? '<p class="gp-f__help">' + escapeHtml(field.help_text) + '</p>' : '') +
+        '</div>';
     }
 
     function setIdModalVisible(open) {
@@ -1334,30 +884,14 @@
         var saveBtn = byId('gp-id-save');
 
         var title = game.display_name || game.name || 'Game';
-        var accent = getGameAccent(game);
 
-        if (iconEl) {
-            iconEl.style.backgroundColor = hexToRgba(accent, 0.2);
-            iconEl.style.borderColor = hexToRgba(accent, 0.5);
-            iconEl.style.color = accent;
-            iconEl.innerHTML = game.icon_url
-                ? '<img src="' + escapeHtml(game.icon_url) + '" alt="' + escapeHtml(title) + '" class="w-6 h-6 object-contain" />'
-                : escapeHtml(String(title).slice(0, 2).toUpperCase());
-        }
-
-        if (titleEl) titleEl.textContent = isEditMode ? ('Edit ' + title + ' Details') : ('Set ID for ' + title);
-        if (subtitleEl) subtitleEl.textContent = isEditMode
-            ? 'Update your player details and keep your roster current.'
-            : 'Enter your player details to finish linking this game.';
-
-        if (saveBtn) {
-            saveBtn.innerHTML = isEditMode
-                ? '<i class="fa-solid fa-pen-to-square"></i> Update Passport'
-                : '<i class="fa-solid fa-shield-check"></i> Save Passport';
-        }
+        if (iconEl) iconEl.innerHTML = getGameIconMarkup(game, title);
+        if (titleEl) titleEl.textContent = title;
+        if (subtitleEl) subtitleEl.textContent = isEditMode ? 'Update your details' : 'Add your ID exactly as the game shows it';
+        if (saveBtn) saveBtn.textContent = isEditMode ? 'Save changes' : 'Save ID';
 
         // Use field_schema from passport (dynamic) if available in edit mode, else fall back.
-        var fieldSchema = isEditMode && Array.isArray(editingPassport && editingPassport.field_schema)
+        var fieldSchema = isEditMode && Array.isArray(editingPassport.field_schema) && editingPassport.field_schema.length
             ? editingPassport.field_schema
             : null;
         var schema = fieldSchema || (Array.isArray(game.passport_schema) ? game.passport_schema : []);
@@ -1365,11 +899,18 @@
 
         if (fieldsEl) {
             if (!schema.length) {
-                fieldsEl.innerHTML = '<div class="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-200">This game has no profile fields configured right now.</div>';
+                fieldsEl.innerHTML = '<p class="gp-alert">This game is not ready for IDs yet. Try again later.</p>';
             } else {
-                fieldsEl.innerHTML = schema.map(function (field) {
-                    return renderSchemaField(field, passportForSchema);
-                }).join('');
+                // What a sign-up needs comes first; rank, role and the like fold away.
+                var isMain = function (field) {
+                    return field.required || ['ign', 'username'].indexOf(field.key || field.field_name) !== -1;
+                };
+                var draw = function (field) { return renderSchemaField(field, passportForSchema); };
+                var extra = schema.filter(function (field) { return !isMain(field); });
+                fieldsEl.innerHTML = schema.filter(isMain).map(draw).join('') + (extra.length
+                    ? '<details class="gp-more"' + (isEditMode ? ' open' : '') + '><summary>More details <small>Optional</small></summary><div>' + extra.map(draw).join('') + '</div></details>'
+                    : '');
+                fieldsEl.scrollTop = 0;
             }
         }
 
@@ -1389,6 +930,8 @@
                 var input = document.querySelector('[data-id-field="' + key + '"]');
                 if (!input) return;
 
+                // No name saved: leave it blank instead of repeating the ID.
+                if (key === 'ign' && !(editingPassport.metadata || {}).ign) return;
                 var rawValue = getPassportFieldValue(editingPassport, key);
                 var value = String(rawValue || '').trim();
                 if (!value) return;
@@ -1518,7 +1061,7 @@
         var editingPassport = state.modalMode === 'edit' && state.editingPassportId
             ? state.passports.find(function (p) { return Number(p.id) === Number(state.editingPassportId); })
             : null;
-        var fieldSchema = editingPassport && Array.isArray(editingPassport.field_schema)
+        var fieldSchema = editingPassport && Array.isArray(editingPassport.field_schema) && editingPassport.field_schema.length
             ? editingPassport.field_schema
             : null;
         var schema = fieldSchema || (Array.isArray(game.passport_schema) ? game.passport_schema : []);
@@ -1568,7 +1111,7 @@
         }
 
         const saveBtn = byId('gp-id-save');
-        const originalText = saveBtn ? saveBtn.innerHTML : 'Save Passport';
+        const originalText = saveBtn ? saveBtn.innerHTML : 'Save ID';
         const isEditMode = state.modalMode === 'edit' && Number(state.editingPassportId) > 0;
 
         try {
@@ -1603,7 +1146,7 @@
 
             closeIdModal();
             await refreshData();
-            showToast(isEditMode ? 'Passport updated successfully.' : 'Game linked successfully.', 'success');
+            showToast(isEditMode ? 'Changes saved.' : 'Game added.', 'success');
         } catch (error) {
             const fieldErrors = error.fieldErrors || {};
             const firstKey = Object.keys(fieldErrors)[0] || '';
@@ -1614,7 +1157,7 @@
                 setFieldValidationState(firstKey, String(message));
             }
 
-            showFormError(message || error.message || 'Unable to save passport right now.');
+            showFormError(message || error.message || 'Could not save. Try again.');
         } finally {
             if (saveBtn) {
                 saveBtn.disabled = false;
@@ -1626,7 +1169,7 @@
     function showDisconnectError(message) {
         const el = byId('gp-disconnect-error');
         if (!el) return;
-        el.textContent = message || 'Disconnect failed.';
+        el.textContent = message || 'Could not unlink this game.';
         el.classList.remove('hidden');
     }
 
@@ -1730,7 +1273,7 @@
         const identity = getIdentityLabel(passport);
 
         if (context) {
-            context.textContent = title + ' - ' + identity;
+            context.textContent = title + ', ' + identity;
         }
 
         if (codeInput) {
@@ -1771,7 +1314,7 @@
 
     async function confirmDisconnect() {
         if (!state.otpPassport) {
-            showDisconnectError('No game selected for disconnect.');
+            showDisconnectError('No game selected.');
             return;
         }
 
@@ -1784,20 +1327,20 @@
             return;
         }
 
-        const originalText = confirmBtn ? confirmBtn.textContent : 'Disconnect';
+        const originalText = confirmBtn ? confirmBtn.textContent : 'Unlink';
 
         try {
             if (confirmBtn) {
                 confirmBtn.disabled = true;
-                confirmBtn.textContent = 'Disconnecting...';
+                confirmBtn.textContent = 'Unlinking...';
             }
 
             await confirmDeleteOtp(state.otpPassport.id, code);
             closeDisconnectModal();
             await refreshData();
-            showToast('Game disconnected.', 'success');
+            showToast('Game unlinked.', 'success');
         } catch (error) {
-            const message = error.message || 'Could not disconnect this game.';
+            const message = error.message || 'Could not unlink this game.';
             showDisconnectError(message);
             showToast(message, 'error');
         } finally {
@@ -1824,17 +1367,20 @@
             return;
         }
 
-        setButtonLoading(triggerButton, true, 'Sending Code...');
+        setButtonLoading(triggerButton, true, 'Sending code...');
         try {
             await requestDeleteOtp(passport.id);
             openDisconnectModal(passport);
             showToast('Confirmation code sent.', 'success');
         } catch (error) {
             const details = (error.payload && error.payload.metadata) || {};
-            if (error.status === 429 && Number(details.seconds_remaining || 0) > 0) {
-                startResendTimer(Number(details.seconds_remaining));
+            if (error.status === 429) {
+                // A code is already in their inbox: let them use it.
+                openDisconnectModal(passport);
+                startResendTimer(Number(details.seconds_remaining) || 60);
+                return;
             }
-            showToast(error.message || 'Could not start disconnect flow.', 'error');
+            showToast(error.message || 'Could not send the code. Try again.', 'error');
         } finally {
             setButtonLoading(triggerButton, false);
         }
@@ -1920,7 +1466,7 @@
                     var passport = state.passports.find(function (p) { return Number(p.id) === passportId; });
                     if (passport) passport.visibility = newVis;
                     renderPlayerHub();
-                    showToast('Privacy set to ' + newVis.charAt(0) + newVis.slice(1).toLowerCase(), 'success');
+                    showToast(newVis === 'PUBLIC' ? 'Shown on your profile.' : 'Hidden from your profile.', 'success');
                 } else {
                     showToast((result && result.error) || 'Failed to update privacy', 'error');
                     actionBtn.disabled = false;
@@ -1996,7 +1542,7 @@
             }
         });
 
-        // Career deep-link: delegated listener ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â supports any [data-career-deep-link] element,
+        // Career deep-link: delegated listener ; supports any [data-career-deep-link] element,
         // including outer container divs. Skips clicks that land on interactive children.
         document.addEventListener('click', function (evt) {
             var trigger = evt.target && typeof evt.target.closest === 'function'

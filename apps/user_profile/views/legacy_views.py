@@ -606,9 +606,9 @@ def save_game_profiles(request):
     
     # Show results
     if errors:
-        messages.warning(request, f'âš ï¸ Saved with errors: {created_count} created, {updated_count} updated. Errors: {"; ".join(errors)}')
+        messages.warning(request, f'⚠️ Saved with errors: {created_count} created, {updated_count} updated. Errors: {"; ".join(errors)}')
     else:
-        messages.success(request, f'âœ… Game profiles saved successfully! ({created_count} created, {updated_count} updated)')
+        messages.success(request, f'✅ Game profiles saved successfully! ({created_count} created, {updated_count} updated)')
     
     return redirect('user_profile:settings')
 
@@ -1194,9 +1194,9 @@ def save_game_profiles_safe(request):
             logger.error(f"Error saving {game_slug}: {e}", exc_info=True)
     
     if errors:
-        messages.warning(request, f'âš ï¸ Saved with errors: {created_count} created, {updated_count} updated. Errors: {"; ".join(errors)}')
+        messages.warning(request, f'⚠️ Saved with errors: {created_count} created, {updated_count} updated. Errors: {"; ".join(errors)}')
     else:
-        messages.success(request, f'âœ… Game profiles saved successfully! ({created_count} created, {updated_count} updated)')
+        messages.success(request, f'✅ Game profiles saved successfully! ({created_count} created, {updated_count} updated)')
     
     return redirect('user_profile:settings')
 

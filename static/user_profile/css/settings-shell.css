@@ -167,20 +167,20 @@ html[data-ol-theme="light"] #settings-page-shell select.z-input option { backgro
   html[data-ol-theme="light"] :is(
     .dc-mobile-row-group, .dc-mobile-profile-card, #identity-form, #notifications-form > .glass-panel, #tab-security #session-info,
     #tab-privacy form > .glass-panel > .flex.items-center.justify-between, #tab-security #dob-form, #tab-security #dob-form > div,
-    #career-form > .grid, .dc-settings-main .rounded-3xl, #tab-inventory > .glass-panel, #gp-add-grid,
+    #career-form > .grid, .dc-settings-main .rounded-3xl, #tab-inventory > .glass-panel,
     #tab-billing > .glass-panel:nth-of-type(2) > .mb-6
   ) { background: #FFFFFF !important; border-color: rgb(18 19 20 / .09) !important; box-shadow: 0 1px 2px rgb(18 19 20 / .04) !important; }
   html[data-ol-theme="light"] :is(
     .dc-mobile-settings-link, .dc-mobile-settings-detail-bar, .dc-mobile-settings-savebar,
     #identity-form > div, #tab-security .glass-panel .flex.items-center.gap-4, #tab-security #dob-form > div,
-    #gp-add-grid > .gp-add-card, #activeRosterGrid .mt-auto, #notifications-form .flex.items-center.justify-between
+    #notifications-form .flex.items-center.justify-between
   ) { border-color: rgb(18 19 20 / .08) !important; }
   html[data-ol-theme="light"] :is(
     .dc-mobile-settings-title, .dc-mobile-profile-name, .dc-mobile-settings-link, .dc-mobile-row-label,
     .dc-mobile-settings-current-title, .dc-mobile-row-icon, .dc-mobile-profile-card.active,
     .dc-settings-main .z-input, #identity-form .z-input, #notifications-form .z-input, #tab-security .font-bold,
     #tab-recruitment input.peer:checked + div, #career-form input.peer + div span, #tab-inventory #inventory-sort,
-    #outgoing-requests-list .font-bold, #tab-billing > .glass-panel:first-of-type h1, #activeRosterGrid h3, #gp-add-grid h4,
+    #outgoing-requests-list .font-bold, #tab-billing > .glass-panel:first-of-type h1,
     #outgoing-requests-content > .flex.gap-2 > button.bg-white\/10
   ) { color: #121314 !important; }
   html[data-ol-theme="light"] #settings-page-shell.mobile-settings-detail-mode .tab-section :is(h4, .text-slate-300) { color: #121314 !important; }
@@ -188,7 +188,7 @@ html[data-ol-theme="light"] #settings-page-shell select.z-input option { backgro
   html[data-ol-theme="light"] :is(.dc-mobile-row-meta, .dc-mobile-group-label, .dc-mobile-caret, #identity-form .z-label span,
     #notifications-form > .glass-panel > h3, #notifications-form > .glass-panel > h3 i, #notifications-form > .glass-panel > p, #notifications-form .z-label,
     #tab-privacy form > .glass-panel > h3, #tab-security #dob-form .z-label, #tab-inventory > .glass-panel h3, #tab-inventory > .glass-panel h3 i,
-    #tab-passports .dc-mobile-passports-lede, #tab-passports section h2, #activeRosterGrid span.text-\[10px\]) { color: #6B655C !important; }
+    #tab-passports .dc-mobile-passports-lede) { color: #6B655C !important; }
   html[data-ol-theme="light"] .dc-settings-main .z-label { color: #4A453E !important; }
   html[data-ol-theme="light"] :is(.dc-mobile-row-icon, .dc-mobile-badge, #notifications-form .flex.items-center.justify-between,
     #outgoing-requests-content > .flex.gap-2 > button, #outgoing-requests-list > p, #outgoing-requests-list .grid.grid-cols-2) {
@@ -252,19 +252,10 @@ html[data-ol-theme="light"] #settings-page-shell #tab-security .text-white { col
   #tab-billing > .glass-panel:first-of-type .uppercase { text-transform: none !important; letter-spacing: 0 !important; }
 }
 
-/* Game passports in light: the partial and its cards are dark-only, so restyle them here (partial itself is frozen). */
-html[data-ol-theme="light"] #tab-passports :is(.liquid-glass, .gp-glass-panel) {
-  background: #FFFFFF !important; border-color: rgb(18 19 20 / .09) !important; box-shadow: 0 1px 2px rgb(18 19 20 / .04) !important;
-  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
-}
-html[data-ol-theme="light"] #tab-passports .bg-\[\#0A0F1A\] { background: #FFFFFF !important; }
-html[data-ol-theme="light"] #tab-passports .game-glow::before, html[data-ol-theme="light"] #tab-passports .game-glow::after { opacity: .18 !important; }
 html[data-ol-theme="light"] #settings-page-shell :is(.text-slate-200, .text-slate-300) { color: #4A453E !important; }
 html[data-ol-theme="light"] #settings-page-shell :is(.text-slate-400, .text-slate-500) { color: #6B655C !important; }
 html[data-ol-theme="light"] #settings-page-shell :is(.text-teal-300, .text-teal-400) { color: #0E7F62 !important; }
 html[data-ol-theme="light"] #settings-page-shell .text-red-300 { color: #B42318 !important; }
-html[data-ol-theme="light"] #tab-passports .pointer-events-none.fixed.inset-0 { display: none; }
-html[data-ol-theme="light"] #settings-page-shell #activeRosterGrid { border-color: rgb(18 19 20 / .09) !important; }
 
 /* ══ Round 4: read-only sections with Edit, calmer cards, new phone list ══ */
 

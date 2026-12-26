@@ -15,6 +15,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.cache import cache
 from django.db.models import Max
 
+from apps.common.game_poster_preview import static_poster
 from apps.games.models import Game, GamePlayerIdentityConfig
 from apps.user_profile.models_main import SocialLink, PrivacySettings
 from apps.user_profile.models.game_passport_schema import GameChoiceConfig
@@ -198,7 +199,7 @@ def get_available_games(request):
                 passport_schema = [
                     {
                         'key': 'ign',
-                        'label': 'In-Game Name',
+                        'label': 'In-game name',
                         'type': 'text',
                         'required': True,
                         'immutable': False,
@@ -206,31 +207,7 @@ def get_available_games(request):
                         'help_text': '',
                         'validation_regex': '',
                         'min_length': None,
-                        'max_length': None
-                    },
-                    {
-                        'key': 'region',
-                        'label': 'Region',
-                        'type': 'text',
-                        'required': False,
-                        'immutable': False,
-                        'placeholder': '',
-                        'help_text': '',
-                        'validation_regex': '',
-                        'min_length': None,
-                        'max_length': None
-                    },
-                    {
-                        'key': 'rank_name',
-                        'label': 'Rank',
-                        'type': 'text',
-                        'required': False,
-                        'immutable': False,
-                        'placeholder': '',
-                        'help_text': '',
-                        'validation_regex': '',
-                        'min_length': None,
-                        'max_length': None
+                        'max_length': 64
                     }
                 ]
 
@@ -240,6 +217,7 @@ def get_available_games(request):
                 'name': game.name,  # Backward compatibility (Phase 7B)
                 'display_name': game.display_name,  # Phase 8A standard
                 'icon_url': safe_image_url(game.icon),
+                'poster_url': static_poster(game.slug),
                 'primary_color': game.primary_color or '#7c3aed',
                 'passport_schema': passport_schema,
                 'rules': {

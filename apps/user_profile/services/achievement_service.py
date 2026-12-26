@@ -72,7 +72,7 @@ def check_tournament_achievements(user):
             ach = award_achievement(
                 user, 'First Blood',
                 'Won your first tournament',
-                'ðŸ¥‡', 'common',
+                '🥇', 'common',
                 {'wins': wins}
             )
             if ach:
@@ -83,7 +83,7 @@ def check_tournament_achievements(user):
             ach = award_achievement(
                 user, 'Triple Crown',
                 'Won 3 tournaments',
-                'ðŸ‘‘', 'rare',
+                '👑', 'rare',
                 {'wins': wins}
             )
             if ach:
@@ -94,7 +94,7 @@ def check_tournament_achievements(user):
             ach = award_achievement(
                 user, 'Champion',
                 'Won 10 tournaments',
-                'ðŸ†', 'epic',
+                '🏆', 'epic',
                 {'wins': wins}
             )
             if ach:
@@ -105,7 +105,7 @@ def check_tournament_achievements(user):
             ach = award_achievement(
                 user, 'Legend',
                 'Won 25 tournaments',
-                'â­', 'legendary',
+                '⭐', 'legendary',
                 {'wins': wins}
             )
             if ach:
@@ -116,7 +116,7 @@ def check_tournament_achievements(user):
             ach = award_achievement(
                 user, 'Rookie',
                 'Participated in your first tournament',
-                'ðŸŽ®', 'common',
+                '🎮', 'common',
                 {'tournaments': total_tournaments}
             )
             if ach:
@@ -127,7 +127,7 @@ def check_tournament_achievements(user):
             ach = award_achievement(
                 user, 'Veteran',
                 'Participated in 10 tournaments',
-                'ðŸŽ¯', 'rare',
+                '🎯', 'rare',
                 {'tournaments': total_tournaments}
             )
             if ach:
@@ -138,7 +138,7 @@ def check_tournament_achievements(user):
             ach = award_achievement(
                 user, 'Grinder',
                 'Participated in 50 tournaments',
-                'âš¡', 'epic',
+                '⚡', 'epic',
                 {'tournaments': total_tournaments}
             )
             if ach:
@@ -149,7 +149,7 @@ def check_tournament_achievements(user):
             ach = award_achievement(
                 user, 'Competitor',
                 'Participated in 100 tournaments',
-                'ðŸ”¥', 'legendary',
+                '🔥', 'legendary',
                 {'tournaments': total_tournaments}
             )
             if ach:
@@ -161,7 +161,7 @@ def check_tournament_achievements(user):
             ach = award_achievement(
                 user, 'Runner Up',
                 'Placed 2nd in a tournament',
-                'ðŸ¥ˆ', 'common',
+                '🥈', 'common',
                 {'placement': 2}
             )
             if ach:
@@ -173,7 +173,7 @@ def check_tournament_achievements(user):
             ach = award_achievement(
                 user, 'Bronze Medalist',
                 'Placed 3rd in a tournament',
-                'ðŸ¥‰', 'common',
+                '🥉', 'common',
                 {'placement': 3}
             )
             if ach:
@@ -184,7 +184,7 @@ def check_tournament_achievements(user):
             ach = award_achievement(
                 user, 'Consistent',
                 'Placed in top 3 five times',
-                'ðŸ“ˆ', 'rare',
+                '📈', 'rare',
                 {'top_3_count': top_3}
             )
             if ach:
@@ -209,7 +209,7 @@ def check_social_achievements(user):
         ach = award_achievement(
             user, 'Influencer',
             'Gained 100 followers',
-            'ðŸŒŸ', 'rare',
+            '🌟', 'rare',
             {'followers': follower_count}
         )
         if ach:
@@ -220,7 +220,7 @@ def check_social_achievements(user):
         ach = award_achievement(
             user, 'Celebrity',
             'Gained 500 followers',
-            'âœ¨', 'epic',
+            '✨', 'epic',
             {'followers': follower_count}
         )
         if ach:
@@ -231,7 +231,7 @@ def check_social_achievements(user):
         ach = award_achievement(
             user, 'Icon',
             'Gained 1,000 followers',
-            'ðŸŽ–ï¸', 'legendary',
+            '🎖️', 'legendary',
             {'followers': follower_count}
         )
         if ach:
@@ -247,7 +247,7 @@ def check_social_achievements(user):
         ach = award_achievement(
             user, 'Team Player',
             'Joined your first team',
-            'ðŸ¤', 'common',
+            '🤝', 'common',
             {'teams': team_count}
         )
         if ach:
@@ -266,7 +266,7 @@ def check_profile_achievements(user):
             ach = award_achievement(
                 user, 'Verified',
                 'Completed KYC verification',
-                'âœ…', 'rare',
+                '✅', 'rare',
                 {'verified': True}
             )
             if ach:
@@ -280,7 +280,7 @@ def check_profile_achievements(user):
         ach = award_achievement(
             user, 'Multi-Game Master',
             'Added game profiles for 3+ games',
-            'ðŸŽ²', 'rare',
+            '🎲', 'rare',
             {'games': game_profile_count}
         )
         if ach:
@@ -292,7 +292,7 @@ def check_profile_achievements(user):
         ach = award_achievement(
             user, 'Social Butterfly',
             'Connected 3+ social media accounts',
-            'ðŸ¦‹', 'common',
+            '🦋', 'common',
             {'links': social_link_count}
         )
         if ach:
@@ -322,7 +322,7 @@ def check_economic_achievements(user):
             ach = award_achievement(
                 user, 'First Earnings',
                 'Earned your first coin',
-                'ðŸ’µ', 'common',
+                '💵', 'common',
                 {'earnings': total_earnings}
             )
             if ach:
@@ -333,7 +333,7 @@ def check_economic_achievements(user):
             ach = award_achievement(
                 user, 'Whale',
                 'Accumulated 10,000 Coins',
-                'ðŸ‹', 'epic',
+                '🐋', 'epic',
                 {'balance': wallet.balance}
             )
             if ach:
@@ -344,7 +344,7 @@ def check_economic_achievements(user):
             ach = award_achievement(
                 user, 'Mogul',
                 'Total lifetime earnings exceeded 50,000 Coins',
-                'ðŸ’Ž', 'legendary',
+                '💎', 'legendary',
                 {'earnings': total_earnings}
             )
             if ach:
@@ -360,7 +360,7 @@ def check_economic_achievements(user):
             ach = award_achievement(
                 user, 'Big Spender',
                 'Spent 1,000 Coins',
-                'ðŸ’¸', 'rare',
+                '💸', 'rare',
                 {'spent': total_spent}
             )
             if ach:
@@ -383,7 +383,7 @@ def check_special_achievements(user):
         ach = award_achievement(
             user, 'Early Adopter',
             'Joined DeltaCrown in the first month',
-            'ðŸš€', 'legendary',
+            '🚀', 'legendary',
             {'joined': user.date_joined.isoformat()}
         )
         if ach:
@@ -397,7 +397,7 @@ def check_special_achievements(user):
             ach = award_achievement(
                 user, 'Certified',
                 'Earned your first tournament certificate',
-                'ðŸ“œ', 'rare',
+                '📜', 'rare',
                 {'certificates': cert_count}
             )
             if ach:
