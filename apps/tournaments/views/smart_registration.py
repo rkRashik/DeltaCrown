@@ -21,7 +21,7 @@ from django.views import View
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib import messages
 from django.core.exceptions import ValidationError
-from django.core.mail import send_mail
+from django.core.mail import send_mass_mail
 from django.conf import settings
 from django.urls import reverse
 from django.utils.crypto import salted_hmac
@@ -1437,20 +1437,18 @@ class SmartRegistrationView(LoginRequiredMixin, View):
         card_url = request.build_absolute_uri(card_path)
         hub_url = request.build_absolute_uri(hub_path)
 
-        subject = f"[{brand_copy('[[brand]]')}] Registration Confirmed - {tournament.name}"
+        confirmed = registration.status == Registration.CONFIRMED
+        subject = f"[{brand_copy('[[brand]]')}] {'You are in' if confirmed else 'Sign-up received'} - {tournament.name}"
         message = (
-            f"Your registration for {tournament.name} is complete.\n\n"
-            f"Registration ID: {reg_code}\n"
-            f"View your VIP pass card: {card_url}\n"
-            f"Open Tournament Hub: {hub_url}\n\n"
-            "Keep this pass ready for check-in and match operations."
+            ("Your sign-up is confirmed.\n\n" if confirmed else "We got your sign-up. The organizer still has to approve it, and we will notify you.\n\n")
+            + f"Registration ID: {reg_code}\n"
+            f"Your pass: {card_url}\n"
+            f"Tournament Hub: {hub_url}\n"
         )
 
-        send_mail(
-            subject=subject,
-            message=message,
-            from_email=getattr(settings, 'DEFAULT_FROM_EMAIL', None),
-            recipient_list=sorted(recipients),
+        # One message each, so teammates don't see each other's addresses.
+        send_mass_mail(
+            [(subject, message, getattr(settings, 'DEFAULT_FROM_EMAIL', None), [to]) for to in sorted(recipients)],
             fail_silently=True,
         )
 

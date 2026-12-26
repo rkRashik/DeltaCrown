@@ -35,6 +35,7 @@ from apps.tournaments.models.result_submission import (
 )
 from apps.tournaments.models.dispute import DisputeRecord
 from apps.tournaments.models.tournament import Tournament
+from apps.tournaments.services.match_lobby_service import split_notes
 from apps.tournaments.services.match_service import MatchService
 from apps.tournaments.services.match_read_model import shootout_score
 
@@ -737,15 +738,7 @@ class TOCMatchesService:
     @classmethod
     def add_note(cls, match_id: int, tournament: Tournament, *, text: str, user_id: int) -> Dict[str, Any]:
         match = Match.objects.get(pk=match_id, tournament=tournament)
-        notes = match.lobby_info.get('notes', [])
-        notes.append({
-            'text': text,
-            'user_id': user_id,
-            'created_at': timezone.now().isoformat(),
-        })
-        match.lobby_info['notes'] = notes
-        match.save(update_fields=['lobby_info'])
-        return {'notes': notes}
+        return {'notes': cls._action_add_note(match, user_id, text)['notes']}
 
     # ── S6-B10: Match media ──────────────────────────────────
 
@@ -991,7 +984,7 @@ class TOCMatchesService:
                 })
 
         # Notes from lobby_info
-        notes = match.lobby_info.get('notes', [])
+        notes = split_notes(dict(match.lobby_info)).get('staff_notes', [])
 
         # ── Verification status (smart mismatch detection) ──
         verification_status = cls._compute_verification_status(match, submissions)
@@ -1380,14 +1373,13 @@ class TOCMatchesService:
 
     @classmethod
     def _action_add_note(cls, match, user_id, notes):
-        """Add an admin note to lobby_info."""
-        note_list = match.lobby_info.get('notes', [])
+        """Add a private organizer note to lobby_info."""
+        note_list = split_notes(match.lobby_info).setdefault('staff_notes', [])
         note_list.append({
             'text': notes,
             'user_id': user_id,
             'created_at': timezone.now().isoformat(),
         })
-        match.lobby_info['notes'] = note_list
         match.save(update_fields=['lobby_info'])
         return {
             'status': 'noted',
@@ -1803,7 +1795,7 @@ class TOCMatchesService:
             'completed_at': m.completed_at.isoformat() if m.completed_at else None,
             'stream_url': m.stream_url,
             'is_paused': lobby.get('paused', False),
-            'notes_count': len(lobby.get('notes', [])),
+            'notes_count': len(split_notes(dict(lobby)).get('staff_notes', [])),
             # Sprint 26 additions
             'bracket_id': m.bracket_id,
             'bracket_node_id': canonical_view.get('bracket_node_id') if canonical_view else None,
