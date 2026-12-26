@@ -444,7 +444,6 @@ class CreateAPIFeeIntegrationTest(TestCase):
         self.assertEqual(self.client.get(base + "participants/").status_code, 403)
         shell = self.client.get(reverse("toc:hub", kwargs={"slug": tournament.slug}))
         self.assertEqual(shell.status_code, 200)
-        self.assertEqual(json.loads(shell.context["toc_initial_settings_json"]), {})
         self.assertEqual(self.client.get(base + "payments/").status_code, 403)
         role.capabilities = {"manage_registrations": True}
         role.save(update_fields=["capabilities"])
@@ -590,22 +589,14 @@ class CreateAPIFeeIntegrationTest(TestCase):
         self.assertContains(public, revised_rules, html=True)
         self.assertNotContains(public, "old-style")
 
-        rules_dashboard = f"/api/toc/{tournament.slug}/rules/"
-        section_url = f"{rules_dashboard}sections/general/"
-        markdown = "**Match conduct**\n\n1. Join\n2. Play"
-        added = self.client.post(section_url, {"content": markdown}, content_type="application/json")
-        self.assertEqual(added.status_code, 200, added.content)
-        general = self.client.get(rules_dashboard).json()["sections"][0]
-        self.assertEqual(general["content"], markdown)
-        self.assertIn("<strong>Match conduct</strong>", general["content_html"])
-        self.assertIn("<ol>", general["content_html"])
-        updated = self.client.post(section_url, {
-            "content": '<p class="old-style"><em>Play fair</em></p>',
+        rules_url = f"/api/toc/{tournament.slug}/rules/"
+        saved = self.client.put(rules_url, {
+            "rules_text": '<p class="old-style"><em>Play fair</em></p>', "terms_and_conditions": "No refunds.", "require_terms_acceptance": True,
         }, content_type="application/json")
-        self.assertEqual(updated.status_code, 200, updated.content)
-        general = self.client.get(rules_dashboard).json()["sections"][0]
-        self.assertEqual(general["content"], "<p><em>Play fair</em></p>")
-        self.assertEqual(general["content_html"], general["content"])
+        self.assertEqual(saved.status_code, 200, saved.content)
+        self.assertEqual(saved.json()["rules_html"], "<p><em>Play fair</em></p>")
+        self.assertEqual(saved.json()["terms_and_conditions"], "No refunds.")
+        self.assertContains(Client().get(public_url), "<p><em>Play fair</em></p>", html=True)
 
     def test_creation_rejects_unsupported_platform(self):
         response = self._post(self.staff, platform="other")

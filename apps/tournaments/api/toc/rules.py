@@ -1,100 +1,44 @@
-"""
-TOC API Views — Sprint 28: Rules & Info tab.
+"""TOC Rules: the text, PDF and terms players read on the event page, in the hub and when they sign up.
 
-GET   rules/                  — Full rules dashboard
-POST  rules/sections/<id>/    — Update/create section
-DEL   rules/sections/<id>/    — Delete section
-POST  rules/faq/              — Add FAQ
-PUT   rules/faq/<id>/         — Update FAQ
-DEL   rules/faq/<id>/         — Delete FAQ
-POST  rules/publish/          — Publish new version
-POST  rules/prize-info/       — Update prize info
-POST  rules/quick-reference/  — Update quick reference
-POST  rules/acknowledge/      — Acknowledge rules
+GET rules/  PUT rules/ {rules_text, terms_and_conditions, require_terms_acceptance}
+PDF files go through settings/upload/.
 """
+
+from html import escape
 
 from rest_framework import status
 from rest_framework.response import Response
 
-from apps.tournaments.api.toc.base import TOCBaseView
-from apps.tournaments.api.toc.rules_service import TOCRulesService
+from apps.tournaments.api.toc.settings import TOCConfigurationView
+from apps.tournaments.api.toc.settings_service import TOCSettingsService
+from apps.tournaments.services.rich_text import render_rich_text
+
+FIELDS = ("rules_text", "terms_and_conditions", "require_terms_acceptance")
 
 
-class RulesDashboardView(TOCBaseView):
-    """Full rules & info dashboard."""
+def _unseen_notes(tournament):
+    """Text typed in the old version of this screen, which no player page ever showed."""
+    saved = (tournament.config or {}).get("rules_info") or {}
+    parts = [(item.get("title"), render_rich_text(item.get("content", ""))) for item in saved.get("sections") or [] if item.get("content")]
+    parts += [(item.get("question"), f"<p>{escape(item.get('answer') or '')}</p>") for item in saved.get("faq") or [] if item.get("answer")]
+    return "".join(f"<h3>{escape(title or '')}</h3>{body}" for title, body in parts)
 
+
+class RulesView(TOCConfigurationView):
     def get(self, request, slug):
-        result = TOCRulesService.get_rules_dashboard(self.tournament)
-        return Response(result)
+        event = self.tournament
+        return Response({
+            "rules_text": event.rules_text or "",
+            "rules_html": render_rich_text(event.rules_text),
+            "rules_pdf": event.rules_pdf.url if event.rules_pdf else "",
+            "terms_and_conditions": event.terms_and_conditions or "",
+            "terms_pdf": event.terms_pdf.url if event.terms_pdf else "",
+            "require_terms_acceptance": event.require_terms_acceptance,
+            "unseen_notes": _unseen_notes(event),
+        })
 
-
-class RulesSectionView(TOCBaseView):
-    """Update or create a rulebook section."""
-
-    def post(self, request, slug, section_id):
-        result = TOCRulesService.update_section(
-            self.tournament, section_id=section_id, data=request.data,
-        )
-        return Response(result)
-
-    def delete(self, request, slug, section_id):
-        result = TOCRulesService.delete_section(self.tournament, section_id=section_id)
-        return Response(result)
-
-
-class RulesFaqView(TOCBaseView):
-    """Add a FAQ entry."""
-
-    def post(self, request, slug):
-        result = TOCRulesService.add_faq(self.tournament, request.data)
-        return Response(result, status=status.HTTP_201_CREATED)
-
-
-class RulesFaqDetailView(TOCBaseView):
-    """Update / delete a FAQ entry."""
-
-    def put(self, request, slug, faq_id):
-        result = TOCRulesService.update_faq(
-            self.tournament, faq_id=faq_id, data=request.data,
-        )
-        return Response(result)
-
-    def delete(self, request, slug, faq_id):
-        result = TOCRulesService.delete_faq(self.tournament, faq_id=faq_id)
-        return Response(result)
-
-
-class RulesPublishView(TOCBaseView):
-    """Publish a new version of the rules."""
-
-    def post(self, request, slug):
-        data = request.data.copy()
-        data["published_by"] = request.user.username
-        result = TOCRulesService.publish_version(self.tournament, data)
-        return Response(result)
-
-
-class RulesPrizeInfoView(TOCBaseView):
-    """Update prize distribution info."""
-
-    def post(self, request, slug):
-        result = TOCRulesService.update_prize_info(self.tournament, request.data)
-        return Response(result)
-
-
-class RulesQuickReferenceView(TOCBaseView):
-    """Update quick reference card."""
-
-    def post(self, request, slug):
-        result = TOCRulesService.update_quick_reference(self.tournament, request.data)
-        return Response(result)
-
-
-class RulesAcknowledgeView(TOCBaseView):
-    """Record that a user has acknowledged the rules."""
-
-    def post(self, request, slug):
-        result = TOCRulesService.acknowledge_rules(
-            self.tournament, user_id=request.user.id,
-        )
-        return Response(result)
+    def put(self, request, slug):
+        result = TOCSettingsService.update_settings(self.tournament, {key: request.data[key] for key in FIELDS if key in request.data})
+        if result.get("error"):
+            return Response(result, status=status.HTTP_400_BAD_REQUEST)
+        return self.get(request, slug)

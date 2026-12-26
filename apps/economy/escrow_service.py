@@ -39,6 +39,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from decimal import Decimal
+from hashlib import sha256
 from typing import Optional
 
 from django.core.exceptions import ValidationError
@@ -101,6 +102,8 @@ def _make_transaction(
     On duplicate key (retry scenario), returns the existing transaction silently.
     """
     idem_key = f"escrow_{key_suffix}_{reference_id}"
+    if len(idem_key) > 64:  # the column's limit; Dropzone references carry a full UUID
+        idem_key = f"escrow_{key_suffix}_{sha256(reference_id.encode()).hexdigest()[:40]}"
     balance_after = wallet.cached_balance
 
     try:

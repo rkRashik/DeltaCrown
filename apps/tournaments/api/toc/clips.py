@@ -26,6 +26,8 @@ from apps.tournaments.models.clip import (
 )
 from apps.tournaments.services import clip_submission_service as clip_svc
 from apps.tournaments.services import google_drive_clips as gdrive
+from apps.tournaments.services.bracket_view_model import match_codes
+from apps.tournaments.services.participant_identity import ParticipantIdentityService
 from apps.tournaments.services.youtube_playback import parse_video_id
 
 
@@ -33,13 +35,23 @@ def _is_organizer(tournament, user) -> bool:
     return bool(user and user.is_authenticated and (user.is_superuser or tournament.organizer_id == user.id))
 
 
+def _match_label(match, codes) -> str:
+    """"P2: Naimul vs Rafi", with the same short names the other screens use."""
+    p1, p2 = ParticipantIdentityService.sides(match, {})
+    if not p2:
+        return p1
+    group = str((match.lobby_info or {}).get("group_label") or "")
+    if group and not group.lower().startswith("group"):
+        group = f"Group {group}"
+    place = codes.get(match.id) or group or f"Match {match.match_number}"
+    return f"{place}: {p1} vs {p2}"
+
+
 def _serialize_submission(sub: ClipSubmission) -> dict:
     user = sub.submitted_by_user
     reg = sub.registration
     match = sub.match
-    match_label = ""
-    if match:
-        match_label = f"R{match.round_number} M{match.match_number} · {match.participant1_name or 'TBD'} vs {match.participant2_name or 'TBD'}"
+    match_label = _match_label(match, {}) if match else ""
 
     return {
         "session_uuid": str(sub.session_uuid),
@@ -161,16 +173,20 @@ def _build_dashboard_payload(request, tournament, clip_settings: TournamentClipS
     page = Paginator(qs.order_by(order, "pk"), 24).get_page(request.GET.get("page", 1))
     filtered = list(page.object_list)
 
+    # A video is of a match that was played, so those come first, the newest on top.
+    event_matches = list(Match.objects.filter(tournament=tournament, is_deleted=False).order_by(
+        F("scheduled_time").desc(nulls_last=True), "-round_number", "-match_number")[:500])
+    event_matches.sort(key=lambda m: m.state in (Match.SCHEDULED, Match.CHECK_IN, Match.READY))
+    codes = match_codes(tournament) if any(m.bracket_id for m in event_matches) else {}
     matches = [
         {
             "id": m.id,
-            "label": f"R{m.round_number} M{m.match_number}: {m.participant1_name or 'TBD'} vs {m.participant2_name or 'TBD'}",
+            "label": _match_label(m, codes),
             "state": m.state,
             "p1": m.participant1_id,
             "p2": m.participant2_id,
         }
-        for m in Match.objects.filter(tournament=tournament, is_deleted=False)
-        .order_by("-round_number", "-match_number")[:100]
+        for m in event_matches
     ]
     suggestions = _suggest_matches(filtered[:100], matches)
     for m in matches:
@@ -217,6 +233,9 @@ def _build_dashboard_payload(request, tournament, clip_settings: TournamentClipS
         "stats": counts,
         "page": page.number,
         "pages": page.paginator.num_pages,
+        "page_size": page.paginator.per_page,
+        "total": page.paginator.count,
+        "formats": DEFAULT_ALLOWED_VIDEO_EXTENSIONS,
         "submissions": [
             {**_serialize_submission(s), "suggested_match_ids": suggestions.get(s.id, [])}
             for s in filtered[:100]

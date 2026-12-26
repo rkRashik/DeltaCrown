@@ -1,0 +1,10 @@
+{% extends "tournaments/toc/shell.html" %}{% load static %}
+{% block title %}{{ workspace_title }}{% endblock %}
+{% block content %}
+<div class="tc-screen">
+    <header class="tc-head"><div><h1>{{ workspace_title }}</h1><p>{{ workspace_hint }}</p></div><div class="tc-head__actions">{% block actions %}{% endblock %}</div></header>
+    {% include "tournaments/toc/_tool_notes.html" %}
+    {% block tool %}{% endblock %}
+</div>
+{% endblock %}
+{% block scripts %}<script defer src="{% static 'tournaments/toc/js/toc-tools.js' %}?v={{ STATIC_VERSION }}"></script>{% endblock %}

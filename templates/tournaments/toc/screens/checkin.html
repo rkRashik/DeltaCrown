@@ -1,0 +1,47 @@
+<div id="view-checkin" data-tab-content="checkin" class="hidden-view">
+    <header class="tc-head">
+        <div><h1>{{ tab.label }}</h1><p>{{ tab.hint }}</p></div>
+        <div id="checkin-actions" class="tc-head__actions"></div>
+    </header>
+    <div id="checkin-off" class="tc-notice is-flush" hidden><i data-lucide="info" aria-hidden="true"></i><p><strong>Check-in is off</strong>Players can play without confirming. Turn it on under Check-in rules.</p></div>
+
+    <div class="tc-stats">
+        <div class="tc-stat"><span>Check-in</span><strong id="checkin-state">–</strong><small id="checkin-clock">&nbsp;</small></div>
+        <div class="tc-stat"><span>Checked in</span><strong id="checkin-done">–</strong><small id="checkin-total">&nbsp;</small></div>
+        <div class="tc-stat"><span>Still waiting</span><strong id="checkin-waiting">–</strong><small>not checked in yet</small></div>
+    </div>
+
+    <div class="tc-split">
+        <div class="tc-stack">
+            <section id="checkin-rounds" class="tc-panel" hidden aria-labelledby="checkin-rounds-title">
+                <div class="tc-panel__head"><h2 id="checkin-rounds-title">Matches this round</h2></div>
+                <div id="checkin-rounds-list" class="tc-rows tc-panel__list"></div>
+            </section>
+            <section class="tc-panel" aria-labelledby="checkin-players-title">
+                <div class="tc-panel__head"><h2 id="checkin-players-title">Players</h2></div>
+                <div class="tc-toolbar tc-panel__tools">
+                    <label class="tc-find"><i data-lucide="search" aria-hidden="true"></i><input id="checkin-find" type="search" class="tc-input" placeholder="Search a player or team" aria-label="Search a player or team"></label>
+                    <div id="checkin-filter" class="tc-seg" role="group" aria-label="Show">
+                        <button type="button" data-filter="all" aria-pressed="true">All</button>
+                        <button type="button" data-filter="waiting" aria-pressed="false">Waiting</button>
+                        <button type="button" data-filter="done" aria-pressed="false">Checked in</button>
+                    </div>
+                </div>
+                <div id="checkin-list" class="tc-rows"><div class="tc-skel"><i></i><i></i><i></i></div></div>
+            </section>
+        </div>
+        <form id="checkin-rules" class="tc-panel" data-submit-action="TOC.checkin.saveConfig">
+            <div class="tc-panel__head"><h2>Check-in rules</h2></div>
+            <div class="tc-panel__body tc-form">
+                <label class="tc-option"><span><strong>Players must check in</strong><small>They confirm they are ready before the event starts</small></span><input id="checkin-required" type="checkbox" class="toc-switch"></label>
+                <label class="tc-option"><span><strong>Check in for every round</strong><small>Not only before the first match</small></span><input id="checkin-per-round" type="checkbox" class="toc-switch"></label>
+                <label class="tc-option"><span><strong>Remove no-shows on closing</strong><small>Players who miss check-in lose their place</small></span><input id="checkin-auto-dq" type="checkbox" class="toc-switch"></label>
+                <div class="tc-form-row">
+                    <div class="tc-field"><label for="checkin-window">Open for (minutes)</label><input id="checkin-window" type="number" min="5" max="120" class="tc-input"></div>
+                    <div class="tc-field"><label for="checkin-closes">Close before start (minutes)</label><input id="checkin-closes" type="number" min="0" max="120" class="tc-input"></div>
+                </div>
+                <button type="submit" id="checkin-save" class="tc-btn tc-btn-primary">Save rules</button>
+            </div>
+        </form>
+    </div>
+</div>

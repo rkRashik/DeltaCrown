@@ -588,7 +588,7 @@ class GroupStageService:
             'participant_id': pid(st), 'points': st.points, 'wins': st.matches_won,
             'goal_diff': st.goal_difference, 'goals_for': st.goals_for, '_st': st,
         } for st in standings]
-        points_system = {'win': 3, 'draw': 1, 'loss': 0}
+        points_system = GroupStageService.points_system(group.tournament, group.config)
         ordered, _tied = GroupStageService._order_group(
             rows, matches, ['points', *(r for r in tiebreakers if r != 'points')], points_system,
         )
@@ -1006,6 +1006,20 @@ class GroupStageService:
         return GroupStageService.effective_rules(rules)
 
     @staticmethod
+    def points_system(tournament, config=None):
+        """Points for a win, draw and loss: the event's own choice, then the game's rule, then 3/1/0."""
+        from apps.games.services.game_service import GameService
+
+        points = (tournament.config or {}).get('points_system')
+        if not points:
+            try:
+                rules = GameService.get_scoring_rules(tournament.game.slug)
+                points = rules[0].config.get('points_system') if rules else None
+            except ValueError:
+                pass
+        return {'win': 3, 'draw': 1, 'loss': 0, **(points or (config or {}).get('points_system') or {})}
+
+    @staticmethod
     def _order_group(rows, matches, rules, points_system):
         """Order one group by the configured rules, then a head-to-head mini-table.
 
@@ -1100,23 +1114,8 @@ class GroupStageService:
         stage = GroupStage.objects.select_related('tournament', 'tournament__game').get(id=stage_id)
         game_slug = stage.tournament.game.slug
         
-        default_points_system = {'win': 3, 'draw': 1, 'loss': 0}
-        points_system = (stage.tournament.config or {}).get('points_system')
+        points_system = GroupStageService.points_system(stage.tournament, stage.config)
 
-        if not points_system:
-            try:
-                scoring_rules = GameService.get_scoring_rules(game_slug)
-                if scoring_rules:
-                    scoring_rule = scoring_rules[0]  # Highest priority
-                    points_system = scoring_rule.config.get('points_system')
-            except ValueError:
-                pass
-
-        if not points_system:
-            points_system = stage.config.get('points_system', default_points_system)
-
-        points_system = {**default_points_system, **(points_system or {})}
-        
         # Get tiebreaker rules from tournament config if available
         try:
             tournament_config = GameService.get_tournament_config_by_slug(game_slug)

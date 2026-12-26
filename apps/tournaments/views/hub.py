@@ -5464,8 +5464,8 @@ class HubStandingsAPIView(LoginRequiredMixin, View):
                     raw_gs = []
                 for g in raw_gs:
                     is_p1 = (pid == m.participant1_id)
-                    rw = g.get('team1_rounds', 0) if is_p1 else g.get('team2_rounds', 0)
-                    rl = g.get('team2_rounds', 0) if is_p1 else g.get('team1_rounds', 0)
+                    r1, r2 = g.get('team1_rounds', g.get('p1', 0)), g.get('team2_rounds', g.get('p2', 0))
+                    rw, rl = (r1, r2) if is_p1 else (r2, r1)
                     entry['round_wins'] += rw or 0
                     entry['round_losses'] += rl or 0
 
@@ -5493,7 +5493,13 @@ class HubStandingsAPIView(LoginRequiredMixin, View):
                 'round_losses': s['round_losses'],
             })
 
-        rows.sort(key=lambda r: (-r['points'], -r['wins'], -r['map_diff'], -r['round_diff']))
+        from apps.tournaments.services.swiss_service import SwissService
+        swiss = SwissService.table(tournament)
+        for r in rows:
+            place = swiss.get(r['participant_id'])
+            if place:  # a round of rest counts as a win, and a win is one point
+                r.update(wins=place['wins'], losses=place['losses'], points=place['wins'])
+        rows.sort(key=lambda r: (swiss.get(r['participant_id'], {}).get('rank', 0), -r['points'], -r['wins'], -r['map_diff'], -r['round_diff']))
         for i, r in enumerate(rows, 1):
             r['rank'] = i
 

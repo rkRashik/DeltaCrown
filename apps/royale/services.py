@@ -260,8 +260,8 @@ class RoyaleService:
     def settle_lobby(*, lobby_id, actor=None) -> RoyaleLobby:
         """Distribute the prize pot per ``lobby.prize_distribution``.
 
-        Forfeited (NO_SHOW) entry fees are transferred to the platform
-        treasury before the prize pot is calculated.  The remainder of
+        Forfeited (NO_SHOW) entry fees go to the platform treasury and are
+        not part of the prize pot.  The remainder of
         the pot (after placement payouts) is implicitly retained as
         platform revenue.
         """
@@ -275,7 +275,7 @@ class RoyaleService:
         )
         total_pot_dc = lobby.entry_fee_dc * sum(
             1 for e in all_entries
-            if e.status in ('SCORED', 'NO_SHOW') and e.escrow_lock_txn_id
+            if e.status == 'SCORED' and e.escrow_lock_txn_id
         )
 
         # 1. Transfer NO_SHOW entry fees to treasury (forfeit).

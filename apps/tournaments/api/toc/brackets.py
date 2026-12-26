@@ -11,7 +11,6 @@ S5-B7  POST  schedule/bulk-shift/     — Bulk shift times
 S5-B8  POST  schedule/add-break/      — Insert break
 S5-B9  GET   schedule/                — Full schedule
 S5-B10       groups/                  — Group stage CRUD
-S5-B11       pipelines/               — Qualifier pipeline CRUD
 """
 
 from django.core.cache import cache
@@ -31,7 +30,6 @@ from .serializers import (
     GroupConfigInputSerializer,
     GroupDrawInputSerializer,
     GroupMatchGenerateInputSerializer,
-    PipelineCreateInputSerializer,
     ScheduleReminderInputSerializer,
     SeedReorderInputSerializer,
 )
@@ -918,8 +916,8 @@ class ScheduleExportICSView(TOCBaseView):
                 continue  # Skip unscheduled matches
 
             any_event = True
-            p1 = match.get('participant1_name') or 'TBD'
-            p2 = match.get('participant2_name') or 'TBD'
+            title = match.get('lobby') or f"{match['participant1_name']} vs {match['participant2_name']}"
+            stage = match.get('group_name') or match.get('phase_label') or ''
             rn = match.get('round_number') or 0
             mn = match.get('match_number') or 0
             state = match.get('state', 'scheduled')
@@ -940,9 +938,7 @@ class ScheduleExportICSView(TOCBaseView):
             except Exception:
                 continue
 
-            round_label = f'R{rn}' if rn else 'Round'
-            group_tag = f' [{_ics_escape(group_name)}]' if group_name else ''
-            summary = f'{round_label} M{mn}{group_tag}: {_ics_escape(p1)} vs {_ics_escape(p2)}'
+            summary = _ics_escape(f'{title} ({stage})' if stage else title)
 
             desc_parts = [
                 f'Tournament: {_ics_escape(t_name)}',
@@ -1295,54 +1291,6 @@ class GroupTieResolveView(TOCBaseView):
         return Response(data)
 
 
-# ── Qualifier Pipeline endpoints ───────────────────────────────
-
-class PipelineListCreateView(TOCBaseView):
-    """S5-B11: GET/POST /api/toc/<slug>/pipelines/"""
-
-    def get(self, request, slug):
-        cache_key = toc_cache_key('brackets', self.tournament.id, 'pipelines')
-        cached = cache.get(cache_key)
-        if cached is not None:
-            return Response(cached)
-
-        data = TOCBracketsService.list_pipelines(self.tournament)
-        cache.set(cache_key, data, timeout=300)
-        return Response(data)
-
-    def post(self, request, slug):
-        ser = PipelineCreateInputSerializer(data=request.data)
-        ser.is_valid(raise_exception=True)
-        data = TOCBracketsService.create_pipeline(
-            self.tournament, ser.validated_data, request.user
-        )
-        bump_toc_scopes(self.tournament.id, 'brackets', 'overview', 'analytics')
-        return Response(data, status=status.HTTP_201_CREATED)
-
-
-class PipelineDetailView(TOCBaseView):
-    """S5-B11: PATCH/DELETE /api/toc/<slug>/pipelines/<id>/"""
-
-    def patch(self, request, slug, pipeline_id):
-        try:
-            data = TOCBracketsService.update_pipeline(
-                self.tournament, str(pipeline_id), request.data
-            )
-            bump_toc_scopes(self.tournament.id, 'brackets', 'overview', 'analytics')
-            return Response(data)
-        except Exception as e:
-            return Response(
-                {"error": str(e)}, status=status.HTTP_400_BAD_REQUEST
-            )
-
-    def delete(self, request, slug, pipeline_id):
-        TOCBracketsService.delete_pipeline(
-            self.tournament, str(pipeline_id)
-        )
-        bump_toc_scopes(self.tournament.id, 'brackets', 'overview', 'analytics')
-        return Response(status=status.HTTP_204_NO_CONTENT)
-
-
 # ------------------------------------------------------------------
 # Swiss System endpoints
 # ------------------------------------------------------------------
@@ -1364,6 +1312,10 @@ class SwissStandingsView(TOCBaseView):
         except Bracket.DoesNotExist:
             return Response({"error": "No Swiss bracket found for this tournament."}, status=status.HTTP_404_NOT_FOUND)
         standings = SwissService.get_standings(bracket)
+        from apps.tournaments.services.participant_identity import ParticipantIdentityService
+        names = ParticipantIdentityService.names(self.tournament, {row["id"] for row in standings})
+        for row in standings:
+            row["name"] = names.get(row["id"], row["name"])
         structure = bracket.bracket_structure or {}
         payload = {
             "bracket_id": bracket.id,

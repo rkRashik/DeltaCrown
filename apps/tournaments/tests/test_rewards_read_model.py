@@ -18,8 +18,10 @@ from apps.tournaments.models import (
     PrizeClaim,
     PrizeTransaction,
     Registration,
+    StaffRole,
     Tournament,
     TournamentResult,
+    TournamentStaffAssignment,
 )
 from apps.brackets.models import Bracket
 from apps.organizations.models import Team
@@ -308,6 +310,16 @@ def test_toc_payload_includes_operations_fields():
     assert first['payout']['transaction_id'] == claim.prize_transaction_id
     assert first['certificate']['id'] == certificate.id
     assert first['contact']['enabled'] is False
+
+
+def test_staff_without_the_payment_role_never_see_where_a_winner_is_paid():
+    tournament, organizer, *_ = _seed_rewards_fixture()
+    role = StaffRole.objects.create(name='Prize editor', code='prize-editor', capabilities={'view_all': True, 'edit_settings': True})
+    helper = _user('prize_helper')
+    TournamentStaffAssignment.objects.create(tournament=tournament, user=helper, role=role, assigned_by=organizer)
+
+    assert '01700000000' not in str(TournamentRewardsReadModel.toc_payload(tournament, user=helper))
+    assert '01700000000' in str(TournamentRewardsReadModel.toc_payload(tournament, user=organizer))
 
 
 def test_live_tournament_with_result_reads_as_completed_without_writing_standings():

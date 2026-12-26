@@ -138,7 +138,7 @@ class TestCommandCenterAlerts(TestCase):
         assert len(alerts) == 1
         assert alerts[0]['severity'] == 'warning'
         assert '5' in alerts[0]['title']
-        assert 'Payment' in alerts[0]['title']
+        assert 'payment' in alerts[0]['title']
 
     def test_warning_alert_for_ready_matches_without_a_time(self):
         """TA-10: next-round matches with both players but no kick-off time prompt the organizer."""
@@ -152,7 +152,7 @@ class TestCommandCenterAlerts(TestCase):
         )
         assert len(alerts) == 1
         assert alerts[0]['severity'] == 'warning'
-        assert alerts[0]['title'] == '4 Matches Need a Time'
+        assert alerts[0]['title'] == '4 matches without a time'
         assert alerts[0]['link_tab'] == 'schedule'
 
     def test_warning_alert_for_pending_registrations(self):
@@ -167,7 +167,7 @@ class TestCommandCenterAlerts(TestCase):
         )
         assert len(alerts) == 1
         assert alerts[0]['severity'] == 'warning'
-        assert 'Registration' in alerts[0]['title']
+        assert 'sign-up' in alerts[0]['title']
 
     def test_warning_when_registration_closes_within_24h(self):
         """Registration deadline within 24h generates WARNING."""
@@ -183,7 +183,7 @@ class TestCommandCenterAlerts(TestCase):
         )
         assert len(alerts) == 1
         assert alerts[0]['severity'] == 'warning'
-        assert 'Closes' in alerts[0]['title']
+        assert 'closes' in alerts[0]['title']
 
     def test_no_deadline_alert_when_more_than_24h(self):
         """No deadline alert when > 24h remaining."""
@@ -211,21 +211,20 @@ class TestCommandCenterAlerts(TestCase):
         )
         assert len(alerts) == 1
         assert alerts[0]['severity'] == 'info'
-        assert 'Under Review' in alerts[0]['title']
+        assert 'under review' in alerts[0]['title']
 
-    def test_info_alert_for_live_matches(self):
-        """Live matches generate INFO alert."""
+    def test_results_to_check_are_a_task_and_live_matches_are_not(self):
         t = self._make_tournament_mock()
         alerts = CommandCenterService.get_alerts(
             t,
             reg_stats={'pending': 0},
             payment_stats={'pending': 0},
             dispute_stats={'open': 0, 'under_review': 0},
-            match_stats={'live': 4},
+            match_stats={'live': 4, 'pending_result': 2},
         )
         assert len(alerts) == 1
-        assert alerts[0]['severity'] == 'info'
-        assert 'Live' in alerts[0]['title']
+        assert alerts[0]['title'] == '2 results to check'
+        assert alerts[0]['link_tab'] == 'matches'
 
     def test_checkin_alert_when_within_2h(self):
         """Check-in imminent generates INFO alert."""
@@ -243,7 +242,7 @@ class TestCommandCenterAlerts(TestCase):
         )
         assert len(alerts) == 1
         assert alerts[0]['severity'] == 'info'
-        assert 'Check-In' in alerts[0]['title']
+        assert 'Check-in' in alerts[0]['title']
 
     def test_multiple_alerts_sorted_by_severity(self):
         """Multiple alerts produced; critical first."""
@@ -272,7 +271,7 @@ class TestCommandCenterAlerts(TestCase):
             match_stats={'live': 0},
         )
         assert len(alerts) == 1
-        assert alerts[0]['title'] == '1 Payment Awaiting Verification'
+        assert alerts[0]['title'] == '1 payment to check'
 
 
 # ===========================================================================
@@ -324,7 +323,7 @@ class TestUpcomingEvents(TestCase):
         del t.tournament_end  # so hasattr returns False
         events = CommandCenterService.get_upcoming_events(t)
         assert len(events) == 2
-        assert events[0]['label'] == 'Registration Closes'
+        assert events[0]['label'] == 'Registration closes'
 
     def test_past_events_excluded(self):
         t = MagicMock()
@@ -344,8 +343,8 @@ class TestUpcomingEvents(TestCase):
         del t.tournament_end
         events = CommandCenterService.get_upcoming_events(t)
         labels = [e['label'] for e in events]
-        assert 'Check-In Opens' in labels
-        assert 'Tournament Starts' in labels
+        assert 'Check-in opens' in labels
+        assert 'Tournament starts' in labels
 
 
 # ===========================================================================

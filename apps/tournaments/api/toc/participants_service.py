@@ -18,7 +18,7 @@ from typing import Any, Dict, List, Optional
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import Case, CharField, F, Q, Value, When
+from django.db.models import Case, CharField, Count, F, Q, Value, When
 from django.db.models.functions import Coalesce, Lower
 from django.utils import timezone
 
@@ -26,6 +26,7 @@ from apps.tournaments.models.registration import Registration, Payment
 from apps.tournaments.models.payment_verification import PaymentVerification
 from apps.tournaments.models.tournament import Tournament
 from apps.tournaments.api.toc.notifications_service import TOCNotificationsService
+from apps.tournaments.services.participant_identity import _registration_name
 from apps.tournaments.services.registration_service import RegistrationService
 from apps.tournaments.services.checkin_service import CheckinService
 from apps.tournaments.services.registration_verification import RegistrationVerificationService
@@ -70,6 +71,9 @@ class TOCParticipantService:
         Registration.CANCELLED,
         Registration.NO_SHOW,
     ]
+
+    # Sign-ups the organizer still has to decide on.
+    STATUS_REVIEW = [*STATUS_PENDING, Registration.PAYMENT_SUBMITTED]
 
     # ── S2-S2: Filtered / Ordered Queryset ────────────────────────────
 
@@ -125,6 +129,7 @@ class TOCParticipantService:
             'user__id',
             'user__username',
             'user__profile__avatar',
+            'user__profile__display_name',
             'payment_verification__id',
             'payment_verification__status',
             'payment_verification__transaction_id',
@@ -145,6 +150,8 @@ class TOCParticipantService:
                 qs = qs.filter(status__in=cls.STATUS_ACTIVE)
             elif status == 'pending':
                 qs = qs.filter(status__in=cls.STATUS_PENDING)
+            elif status == 'review':
+                qs = qs.filter(status__in=cls.STATUS_REVIEW)
             elif status == 'inactive':
                 qs = qs.filter(status__in=cls.STATUS_INACTIVE)
             elif status == 'waitlisted':
@@ -186,6 +193,7 @@ class TOCParticipantService:
             search = search.strip()
             qs = qs.filter(
                 Q(user__username__icontains=search)
+                | Q(user__profile__display_name__icontains=search)
                 | Q(registration_number__icontains=search)
                 | Q(registration_data__team_name__icontains=search)
                 | Q(registration_data__guest_team__team_name__icontains=search)
@@ -281,12 +289,20 @@ class TOCParticipantService:
                 needs_payment_fallback,
             )
 
+        counts = Registration.objects.filter(tournament=tournament, is_deleted=False).aggregate(
+            all=Count('id', filter=~Q(status__in=cls.STATUS_INACTIVE)),
+            review=Count('id', filter=Q(status__in=cls.STATUS_REVIEW)),
+            waitlisted=Count('id', filter=Q(status=Registration.WAITLISTED)),
+            inactive=Count('id', filter=Q(status__in=cls.STATUS_INACTIVE)),
+        )
+
         return {
             'results': results,
             'total': total,
             'page': page,
             'pages': pages,
             'page_size': cls.PAGE_SIZE,
+            'counts': counts,
         }
 
     @classmethod
@@ -396,6 +412,7 @@ class TOCParticipantService:
             'status_display': reg.get_status_display(),
             'is_hard_blocked': is_hard_blocked,
             'hard_block_reason': block_meta.get('reason', '') if is_hard_blocked else '',
+            'out_reason': reg_data.get('disqualification_reason', ''),
             'registered_at': reg.registered_at.isoformat() if reg.registered_at else None,
             'checked_in': reg.checked_in,
             'checked_in_at': reg.checked_in_at.isoformat() if reg.checked_in_at else None,
@@ -439,8 +456,16 @@ class TOCParticipantService:
             registration=reg,
             rejected_by=actor,
         )
+        cls._keep_reason(reg, reason)
         reg.refresh_from_db()
         return cls._serialize_participant_row(reg)
+
+    @staticmethod
+    def _keep_reason(reg: Registration, reason: str) -> None:
+        """Remember why someone was turned down, next to the reason a removal stores."""
+        if reason.strip():
+            reg.registration_data = {**(reg.registration_data or {}), 'disqualification_reason': reason.strip()}
+            reg.save(update_fields=['registration_data', 'updated_at'])
 
     @classmethod
     def disqualify_registration(
@@ -722,6 +747,7 @@ class TOCParticipantService:
                 registration=reg,
                 rejected_by=actor,
             )
+            cls._keep_reason(reg, reason)
             return
 
         if action == 'disqualify':
@@ -734,10 +760,8 @@ class TOCParticipantService:
             return
 
         if action == 'checkin':
-            CheckinService.organizer_toggle_checkin(
-                registration=reg,
-                actor=actor,
-            )
+            if not reg.checked_in:
+                CheckinService.organizer_toggle_checkin(registration=reg, actor=actor)
             return
 
         raise ValidationError(f"Invalid bulk action: {action}")
@@ -927,11 +951,13 @@ class TOCParticipantService:
             'coordinator': coordinator,
             'coordinator_game_id': coordinator_game_id,
             'username': reg.user.username if reg.user else None,
+            'user_id': reg.user_id,
             'team_id': reg.team_id,
             'status': reg.status,
             'status_display': reg.get_status_display(),
             'is_hard_blocked': is_hard_blocked,
             'hard_block_reason': block_meta.get('reason', '') if is_hard_blocked else '',
+            'out_reason': reg_data.get('disqualification_reason', ''),
             'payment_status': payment_status,
             'checked_in': reg.checked_in,
             'seed': reg.seed,
@@ -1177,9 +1203,8 @@ class TOCParticipantService:
                     return obj['name']
             except Exception:
                 pass
-        # Fall back to username
         if reg.user:
-            return reg.user.username
+            return _registration_name(reg)
         return f"Registration #{reg.id}"
 
     @classmethod

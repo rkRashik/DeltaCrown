@@ -5,8 +5,9 @@
   "scripts": {
     "build-css": "tailwindcss -i ./static/src/input.css -o ./static/dist/tailwind.css --minify",
     "watch-css": "tailwindcss -i ./static/src/input.css -o ./static/dist/tailwind.css --watch",
+    "build-toc-css": "tailwindcss -c tailwind.toc.config.js -i ./static/tournaments/toc/css/src/toc.css -o ./static/dist/toc.css --minify",
     "build-community": "node scripts/build-community.cjs",
-    "build": "npm run build-community && npm run build-css"
+    "build": "npm run build-community && npm run build-css && npm run build-toc-css"
   },
   "devDependencies": {
     "@tailwindcss/forms": "^0.5.7",

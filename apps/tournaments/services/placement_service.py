@@ -61,6 +61,28 @@ def _registration_label(reg: Optional[Registration]) -> str:
 
 class PlacementService:
 
+    # These have no final match: the places are the table.
+    TABLE_FORMATS = (Tournament.ROUND_ROBIN, Tournament.SWISS, Tournament.BATTLE_ROYALE)
+
+    @classmethod
+    def _places_from_table(cls, tournament: Tournament) -> List[Dict[str, Any]]:
+        """The table the organizer sees, once every match is finished."""
+        from apps.tournaments.api.toc.standings_service import TOCStandingsService
+        from apps.tournaments.services.lifecycle_service import _guard_complete
+
+        if tournament.status not in (Tournament.COMPLETED, Tournament.ARCHIVED) and _guard_complete(tournament):
+            return []
+        tables = TOCStandingsService.get_standings(tournament)['groups']
+        if len(tables) != 1 or not any(row['matches_played'] for row in tables[0]['standings']):
+            return []
+        entrants = {reg.team_id or reg.user_id: reg for reg in Registration.objects.filter(
+            tournament=tournament, status=Registration.CONFIRMED, is_deleted=False).select_related('user')}
+        placed = [entrants[pid] for row in tables[0]['standings'] if (pid := row['team_id'] or row['user_id']) in entrants]
+        return [{
+            'placement': rank, 'registration_id': reg.pk, 'team_name': _registration_label(reg),
+            'source': 'table', 'is_tied': False, 'tied_with': [],
+        } for rank, reg in enumerate(placed, start=1)]
+
     @classmethod
     def build_final_standings(cls, tournament: Tournament) -> List[Dict[str, Any]]:
         """
@@ -72,9 +94,7 @@ class PlacementService:
         Honest about what it can derive:
           * Single elim / double elim: 1st, 2nd, 3rd, 4th (semifinal losers / LB
             losers) where the bracket exposes them.
-          * Round Robin / group_playoff / swiss: best-effort using existing
-            standings tables; falls back to top 3 from the existing
-            TournamentResult.
+          * Round Robin / swiss / battle royale: the final table.
 
         If a TournamentResult does not yet exist, only attempts what can be
         inferred from completed matches without raising.
@@ -82,6 +102,9 @@ class PlacementService:
         result = TournamentResult.objects.filter(
             tournament=tournament, is_deleted=False,
         ).first()
+
+        if tournament.format in cls.TABLE_FORMATS and (table := cls._places_from_table(tournament)):
+            return table
 
         ordered: List[Dict[str, Any]] = []
 
@@ -145,6 +168,8 @@ class PlacementService:
         is missing. It does not write anything; callers that want persistence
         should use persist_standings().
         """
+        if tournament.format in cls.TABLE_FORMATS:
+            return cls._places_from_table(tournament)
         bracket, final_match = cls._completed_final_match(tournament, result=result)
         if not final_match or not final_match.winner_id:
             return []
@@ -239,6 +264,14 @@ class PlacementService:
                 bracket = tournament.bracket
             except Bracket.DoesNotExist:
                 bracket = None
+
+        # While rounds are still to be played, the latest finished match is not the final.
+        if not result and tournament.status not in (Tournament.COMPLETED, Tournament.ARCHIVED) and (
+            not bracket or BracketNode.objects.filter(
+                bracket=bracket, is_bye=False, winner_id__isnull=True, match__winner_id__isnull=True,
+            ).exclude(bracket_type=BracketNode.THIRD_PLACE).exists()
+        ):
+            return bracket, None
 
         base_filter = Q(tournament=tournament, is_deleted=False)
         # bracket_node covers advancement-created matches saved before they carried the bracket FK
@@ -589,7 +622,7 @@ class PlacementService:
         result = TournamentResult.objects.filter(
             tournament=tournament, is_deleted=False,
         ).first()
-        if not result and tournament.participation_type == Tournament.SOLO:
+        if not result and (tournament.participation_type == Tournament.SOLO or tournament.format in cls.TABLE_FORMATS):
             # Solo bracket slots hold user ids; WinnerDeterminationService assumes Registration ids,
             # so it fails (or, on an id collision, could pick another player's registration).
             result = cls._backfill_result_from_completed_final(tournament, actor=actor)
@@ -631,9 +664,13 @@ class PlacementService:
             ('fourth_place_id', 4),
         ):
             value = cls._registration_id_for_rank(ordered, rank)
-            if value and not getattr(result, field_name):
+            # A table can change after a corrected score, so publishing again follows it.
+            if value and (not getattr(result, field_name) or tournament.format in cls.TABLE_FORMATS):
                 setattr(result, field_name, value)
                 update_fields.append(field_name)
+        if tournament.format in cls.TABLE_FORMATS and ordered:
+            result.winner_id = ordered[0]['registration_id']
+            update_fields.append('winner')
 
         result.save(update_fields=update_fields)
         return result

@@ -1802,6 +1802,7 @@ class TournamentDetailView(DetailView):
             from apps.tournaments.models import Registration, Match
             from apps.organizations.models import Team
             from apps.tournaments.models.prize import PrizeTransaction
+            from apps.tournaments.services.swiss_service import SwissService
 
             registrations = Registration.objects.filter(
                 tournament=tournament,
@@ -1830,6 +1831,7 @@ class TournamentDetailView(DetailView):
                         reg_prize_map[pid] = prize_lookup[reg.id]
 
             standings_rows = []
+            swiss = SwissService.table(tournament)
 
             # Batch-load all completed matches once (not per participant)
             all_matches = list(Match.objects.filter(
@@ -1864,6 +1866,10 @@ class TournamentDetailView(DetailView):
                 wins = len(winner_matches)
                 losses = matches_played - wins
                 points = wins * 3
+                place = swiss.get(pid)
+                if place:  # a round of rest counts as a win, and a win is one point
+                    wins, losses, points = place['wins'], place['losses'], place['wins']
+                    matches_played = wins + losses
 
                 # Compute map differential from game_scores
                 maps_won = 0
@@ -1883,7 +1889,7 @@ class TournamentDetailView(DetailView):
                 prize_amount = reg_prize_map.get(pid)
 
                 standings_rows.append({
-                    'rank': 0,
+                    'rank': place['rank'] if place else 0,
                     'global_rank': None,
                     'name': participant_name,
                     'participant_id': participant_id,
@@ -1903,7 +1909,7 @@ class TournamentDetailView(DetailView):
                     'game_specific_label': None
                 })
 
-            standings_rows.sort(key=lambda x: (-x['points'], -x['wins']))
+            standings_rows.sort(key=lambda x: (x['rank'], -x['points'], -x['wins']))
 
             for idx, row in enumerate(standings_rows, start=1):
                 row['rank'] = idx

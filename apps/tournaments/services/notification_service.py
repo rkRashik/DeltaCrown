@@ -93,6 +93,17 @@ class TournamentNotificationService:
             yield uid
 
     @staticmethod
+    def player_ids(registrations) -> List[int]:
+        """User ids behind these sign-ups: the player, or everyone in a team's line-up."""
+        ids: set = set()
+        for registration in registrations.only('user_id', 'team_id', 'lineup_snapshot'):
+            if registration.user_id:
+                ids.add(registration.user_id)
+            else:
+                ids.update(TournamentNotificationService._iter_lineup_user_ids(registration))
+        return list(ids)
+
+    @staticmethod
     def _resolve_recipients(registration: Registration) -> List:
         """Return User objects to notify for a fan-out notification.
 

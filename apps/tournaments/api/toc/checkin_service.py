@@ -13,6 +13,7 @@ from datetime import timedelta
 from django.db.models import Q, Count, Case, When, BooleanField, Value
 from django.utils import timezone
 
+from apps.tournaments.services.participant_identity import ParticipantIdentityService, _registration_name
 from apps.tournaments.models.tournament import Tournament
 from apps.tournaments.models.match import Match
 
@@ -53,7 +54,7 @@ class TOCCheckinService:
                 tournament=tournament,
                 status__in=["confirmed", "auto_approved", "pending"],
             )
-            .select_related("user")
+            .select_related("user", "user__profile")
             .order_by("-checked_in", "-updated_at")
         )
 
@@ -132,17 +133,19 @@ class TOCCheckinService:
         # ── Per-round check-in ──
         round_checkin = {}
         if per_round_checkin and round_number > 0:
-            matches = Match.objects.filter(
+            matches = list(Match.objects.filter(
                 tournament=tournament,
                 round_number=round_number,
-            ).exclude(state__in=["completed", "cancelled", "forfeit"])
+            ).exclude(state__in=["completed", "cancelled", "forfeit"]))
+            names = ParticipantIdentityService.names(tournament, [i for m in matches for i in (m.participant1_id, m.participant2_id)])
             for m in matches:
+                p1, p2 = ParticipantIdentityService.sides(m, names)
                 round_checkin[m.id] = {
                     "match_id": m.id,
                     "match_number": getattr(m, "match_number", m.id),
                     "round": m.round_number,
-                    "p1_name": getattr(m, "participant1_name", "") or "TBD",
-                    "p2_name": getattr(m, "participant2_name", "") or "TBD",
+                    "p1_name": p1,
+                    "p2_name": p2,
                     "p1_checked_in": getattr(m, "participant1_checked_in", False),
                     "p2_checked_in": getattr(m, "participant2_checked_in", False),
                     "scheduled_time": m.scheduled_time.isoformat()
@@ -163,7 +166,7 @@ class TOCCheckinService:
 
             if reg.user:
                 username = reg.user.username
-                display_name = getattr(reg.user, "display_name", "") or username
+                display_name = _registration_name(reg)
 
             if reg.team_id:
                 meta = team_meta.get(reg.team_id, {})
@@ -202,6 +205,7 @@ class TOCCheckinService:
             "config": {
                 "open": checkin_open,
                 "is_open": checkin_open,
+                "was_opened": bool(checkin_config.get("opened_at")),
                 "checkin_required": checkin_required,
                 "deadline": checkin_deadline,
                 "auto_dq": auto_dq_enabled,
@@ -327,7 +331,10 @@ class TOCCheckinService:
         config = tournament.config or {}
         checkin = config.get("checkin", {})
         if checkin.get("is_open"):
-            return {"error": "Check-in is still open. Close it before running auto-DQ."}
+            return {"error": "Check-in is still open. Close it first."}
+        if not checkin.get("opened_at"):
+            # Nobody could check in, so everyone would be marked as a no-show.
+            return {"error": "Check-in was never opened, so no one can be removed for missing it."}
 
         not_checked_in = Registration.objects.filter(
             tournament=tournament,
@@ -395,7 +402,7 @@ class TOCCheckinService:
             tournament=tournament,
             checked_in=False,
             status__in=["confirmed", "auto_approved", "pending"],
-        ).select_related("user")
+        ).select_related("user", "user__profile")
 
         count = pending_regs.count()
         if count == 0:

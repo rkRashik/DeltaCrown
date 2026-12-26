@@ -83,7 +83,7 @@ class CapacityOverflowRepairView(TOCBaseView):
                 'ok': False,
                 'applied': False,
                 'overflow': 0,
-                'message': 'Tournament has no positive capacity configured.',
+                'message': 'Set the number of places in Settings first.',
                 'candidates': [],
             }, status=400)
 
@@ -114,12 +114,12 @@ class CapacityOverflowRepairView(TOCBaseView):
         ]
 
         if overflow <= 0:
-            payload['message'] = 'No capacity overflow detected.'
+            payload['message'] = 'There are no extra players.'
             return Response(payload)
 
         if len(candidates) < overflow:
             payload['ok'] = False
-            payload['message'] = 'Not enough safe candidates found for auto-repair. Manual review required.'
+            payload['message'] = 'It is not clear which players are extra. Reject them one by one in Participants.'
             return Response(payload, status=400)
 
         if not apply_fix:
@@ -172,7 +172,7 @@ class CapacityOverflowRepairView(TOCBaseView):
             for reg in selected
             if reg.user and getattr(reg.user, 'username', None)
         ]
-        payload['message'] = 'Capacity overflow repair applied.'
+        payload['message'] = 'The extra players were removed.'
         return Response(payload)
 
     def _find_safe_candidates(self, overflow):

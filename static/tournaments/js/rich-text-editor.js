@@ -125,12 +125,14 @@
         button.setAttribute('aria-pressed', 'false');
       }
       button.addEventListener('mousedown', event => event.preventDefault());
-      button.addEventListener('click', () => {
+      button.addEventListener('click', async () => {
         rememberSelection();
         feedback.textContent = '';
         let value = argument;
         if (command === 'createLink') {
-          const url = window.prompt('Enter a link URL');
+          const url = window.TOC?.ask
+            ? await window.TOC.ask({ title: 'Add a link', confirmText: 'Add link', danger: false, input: { label: 'Web address', type: 'url' } })
+            : window.prompt('Enter a link URL');
           if (!url) return;
           value = safeLink(url);
           if (!value) {

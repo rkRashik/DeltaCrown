@@ -35,6 +35,7 @@ from django.views.decorators.csrf import csrf_protect
 from django.views.generic import DetailView
 
 from apps.common.media import origin
+from apps.tournaments.services import match_settings as match_settings_fields
 from apps.tournaments.models import Match, MatchResultSubmission
 from apps.tournaments.models.dispute import DisputeRecord
 from apps.tournaments.services.match_lobby_service import (
@@ -124,44 +125,6 @@ TOURNAMENT_MODE_LABELS = {
     "online": "Online",
     "lan": "LAN",
     "hybrid": "Hybrid",
-}
-
-MATCH_CONFIGURATION_SCHEMAS = {
-    "efootball": [
-        ("match_type", "Match Type"),
-        ("match_time", "Match Time"),
-        ("injuries", "Injuries"),
-        ("extra_time", "Extra Time"),
-        ("penalties", "Penalties"),
-        ("substitutions", "Substitutions"),
-        ("condition_home", "Condition (Home)"),
-        ("condition_away", "Condition (Away)"),
-    ],
-    "valorant": [
-        ("mode", "Mode"),
-        ("cheats", "Cheats"),
-        ("tournament_mode", "Tournament Mode"),
-        ("overtime_win_by_two", "Overtime Win by Two"),
-        ("server_region", "Server Region"),
-    ],
-}
-
-MATCH_CONFIGURATION_SCHEMA_SIGNAL_KEYS = {
-    "efootball": {
-        "match_type",
-        "match_time",
-        "injuries",
-        "substitutions",
-        "condition_home",
-        "condition_away",
-    },
-    "valorant": {
-        "mode",
-        "cheats",
-        "tournament_mode",
-        "overtime_win_by_two",
-        "server_region",
-    },
 }
 
 MATCH_CONFIGURATION_META_KEYS = {
@@ -416,7 +379,7 @@ def _format_dynamic_match_configuration_value(field_key: str, value: Any) -> str
     if not text:
         return ""
 
-    if field_key == "match_time":
+    if field_key in ("match_time", "pause_limit"):
         minutes = _coerce_positive_int(text)
         if minutes:
             return f"{minutes} min"
@@ -435,23 +398,18 @@ def _build_dynamic_match_configuration_rules(
         runtime_game_key=runtime_game_key,
         runtime_game_slug=runtime_game_slug,
     )
-    schema = MATCH_CONFIGURATION_SCHEMAS.get(schema_key, [])
-    if not schema or not values:
-        return []
-
-    signal_keys = MATCH_CONFIGURATION_SCHEMA_SIGNAL_KEYS.get(schema_key, set())
-    has_schema_signal = any(key in values for key in signal_keys)
-    if not has_schema_signal:
+    schema = match_settings_fields.fields_for(schema_key)
+    if not any(field[0] in values for field in schema if field[0] not in match_settings_fields.SHARED_KEYS):
         return []
 
     cards: List[Dict[str, str]] = []
-    for field_key, label in schema:
+    for field_key, label, *_ in schema:
         if field_key not in values:
             continue
         formatted = _format_dynamic_match_configuration_value(field_key, values.get(field_key))
         if not formatted:
             continue
-        cards.append({"title": label, "value": formatted})
+        cards.append({"title": label.removesuffix(" in minutes"), "value": formatted})
 
     return cards
 
@@ -1609,6 +1567,12 @@ def _resolve_match_room_access(
                 user_side = 2
         except Exception:
             user_side = None
+
+    # Event staff who run matches get in too. Only checked for people who are not playing this match.
+    if user_side is None and not is_official_staff:
+        from apps.tournaments.services.staff_permission_checker import StaffPermissionChecker
+
+        is_official_staff = StaffPermissionChecker(match.tournament, user).has_any(("manage_brackets", "can_referee_matches"))
 
     denied_reason = None
     lobby_opens_at = None

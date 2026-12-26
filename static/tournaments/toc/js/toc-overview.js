@@ -1,997 +1,254 @@
 /**
- * TOC — Overview Tab (Command Center) JavaScript.
- *
- * Sprint 1: S1-F1 through S1-F9
- * Sprint 25: Action Queue, Tournament Progress, Quick Stats, Activity Log
- *
- * Loads from /api/toc/<slug>/overview/ and renders:
- *   - Lifecycle pipeline visualizer (S1-F2)
- *   - Vital stat hero cards by ID (S1-F1 + S1-F6, refactored S25)
- *   - Quick stats strip from overview payload (fallback /stats/) (S25)
- *   - Alerts panel (S1-F4)
- *   - Action Queue (S25, derived from actionable alerts)
- *   - Tournament Progress timeline (S25, derived from lifecycle)
- *   - Activity Log from overview payload (fallback /audit-log/) (S25)
- *   - Upcoming events timeline (S1-F7)
- *   - Transition modal (S1-F3)
- *   - Freeze / Unfreeze (S1-F5)
- *   - Auto-refresh every 30s (S1-F9)
+ * TOC Overview: what needs the organizer now, what is played next, and the event stage controls.
+ * Data: GET /api/toc/<slug>/overview/, refreshed every 30 seconds while the screen is open.
  */
-
 ;(function () {
   'use strict';
 
   const CFG = window.TOC_CONFIG || {};
   const API = CFG.apiBase || '';
-  const $ = (s, ctx) => (ctx || document).querySelector(s);
-  const $$ = (s, ctx) => [...(ctx || document).querySelectorAll(s)];
+  const REFRESH_MS = 30000;
+  const $ = (selector) => document.querySelector(selector);
+  const { esc, empty, icons, bar, when, ago } = TOC;
+  let timer = null;
+  let loadedAt = 0;
+  let chosenStage = null;
 
-  // ── Severity config ──
-  const SEVERITY = {
-    critical: { icon: 'shield-alert', bg: 'bg-dc-dangerBg', border: 'border-dc-danger/30', text: 'text-dc-danger', dot: 'bg-dc-danger' },
-    warning:  { icon: 'alert-triangle', bg: 'bg-dc-warningBg', border: 'border-dc-warning/30', text: 'text-dc-warning', dot: 'bg-dc-warning' },
-    info:     { icon: 'info', bg: 'bg-dc-infoBg', border: 'border-dc-info/30', text: 'text-dc-info', dot: 'bg-dc-info' },
-  };
-
-  // ── Stat card icon map ──
-  const STAT_ICONS = {
-    registrations: 'users',
-    payments: 'wallet',
-    matches: 'crosshair',
-    disputes: 'shield-alert',
-  };
-
-  const STAT_COLORS = {
-    theme:   { iconBg: 'bg-theme-surface', iconBorder: 'border-theme-border', iconText: 'text-theme', hoverBorder: 'hover:border-theme' },
-    success: { iconBg: 'bg-dc-successBg', iconBorder: 'border-dc-success/30', iconText: 'text-dc-success', hoverBorder: 'hover:border-dc-success' },
-    danger:  { iconBg: 'bg-dc-dangerBg', iconBorder: 'border-dc-danger/30', iconText: 'text-dc-danger', hoverBorder: 'hover:border-dc-danger' },
-    warning: { iconBg: 'bg-dc-warningBg', iconBorder: 'border-dc-warning/30', iconText: 'text-dc-warning', hoverBorder: 'hover:border-dc-warning' },
-  };
-
-  // Track dismissed alerts (client-side for Sprint 1)
-  const DISMISSED_KEY = `toc-dismissed-${CFG.tournamentSlug}`;
-  function getDismissed() {
-    try { return JSON.parse(localStorage.getItem(DISMISSED_KEY) || '[]'); } catch { return []; }
+  function setText(selector, value) { const el = $(selector); if (el) el.textContent = value; }
+  function sentence(text) { return String(text || '').charAt(0) + String(text || '').slice(1).toLowerCase(); }
+  function until(ms) {
+    const minutes = Math.max(0, Math.round(ms / 60000));
+    if (minutes < 60) return `in ${minutes} min`;
+    if (minutes < 1440) return `in ${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+    const days = Math.floor(minutes / 1440);
+    return `in ${days} ${days === 1 ? 'day' : 'days'}`;
   }
-  function addDismissed(title) {
-    const d = getDismissed();
-    if (!d.includes(title)) { d.push(title); localStorage.setItem(DISMISSED_KEY, JSON.stringify(d)); }
+  /** Only link to screens this person can open. */
+  function canOpen(tab) { return !!tab && !!document.querySelector(`[data-tab-content="${CSS.escape(tab)}"]`); }
+  function tabName(tab) {
+    const link = document.querySelector(`.tc-nav__sub [data-tab="${CSS.escape(tab)}"], .tc-nav__item[data-tab="${CSS.escape(tab)}"]`);
+    return link ? link.firstChild.textContent.trim() || link.textContent.trim() : tab;
   }
-
-  let _refreshTimer = null;
-  let _selectedTransition = null;
-  let _lastSyncAt = null;
-  let _overviewFeedItems = [];
-  let _overviewFeedFilter = 'all';
-  let _overviewFeedSearch = '';
-  let _overviewFeedDebounce = null;
-  const OVERVIEW_REFRESH_MS = 30000;
-  let overviewSnapshot = null;
-  let auditLoaded = false;
-  try {
-    localStorage.removeItem(`toc-overview-cache-${CFG.tournamentSlug || 'default'}`);
-  } catch {
-    // Local storage can be disabled in an embedded browser.
-  }
-
-  const LOADING_IDS = [
-    '#stat-participants', '#stat-revenue', '#stat-active-matches', '#stat-open-disputes',
-    '#stat-completion', '#stat-avg-duration', '#stat-dq-rate', '#stat-checked-in', '#stat-in-progress', '#stat-forfeits',
-    '#health-score-value', '#health-grade', '#health-label',
-    '#hb-reg', '#hb-pay', '#hb-match', '#hb-disp', '#hb-alert',
-  ];
-
-  // ═══════════════════════════════════════════════════════════════
-  //  Main fetch & render
-  // ═══════════════════════════════════════════════════════════════
-
-  async function load(options) {
-    const opts = options || {};
-    if (opts.background && _lastSyncAt && Date.now() - _lastSyncAt.getTime() < OVERVIEW_REFRESH_MS) return;
-    const showLoading = !opts.background;
-    if (showLoading) {
-      setOverviewLoading(true);
-    }
-    updateSyncStatus('loading');
+  async function load({ background = false } = {}) {
+    if (background && Date.now() - loadedAt < REFRESH_MS) return;
+    const error = $('#overview-error');
     try {
       const data = await TOC.fetch(`${API}/overview/`);
-      overviewSnapshot = data;
-      render(data);
-      _lastSyncAt = new Date();
-      updateSyncStatus('ok');
+      loadedAt = Date.now();
+      error.classList.add('hidden');
+      render(data || {});
     } catch (e) {
-      console.error('[TOC:overview] Load failed:', e);
-      updateSyncStatus('error', e && e.message ? String(e.message) : 'request failed');
-      renderError(e);
-      if (showLoading) {
-        setOverviewLoading(false);
-      }
+      error.textContent = `The overview could not load: ${e.message}. It tries again every 30 seconds.`;
+      error.classList.remove('hidden');
     }
   }
 
   function render(data) {
-    const payload = data || {};
-    const lifecycle = payload.lifecycle || { stages: [], progress_pct: 0 };
-    const lifecycleStepper = payload.lifecycle_stepper || null;
-    const transitions = Array.isArray(payload.transitions) ? payload.transitions : [];
-    const alerts = Array.isArray(payload.alerts) ? payload.alerts : [];
-    const events = Array.isArray(payload.events) ? payload.events : [];
-    const isCompleted = isCompletedPayload(payload);
+    const status = String(data.status || '').toLowerCase();
+    const finished = status === 'completed' || status === 'archived' || !!data.completion?.completed;
+    renderStages(data.lifecycle_stepper, data.lifecycle, data.transitions || [], finished);
+    renderNumbers(data.operational_counts, data.stats || []);
+    renderNeeds(data.alerts || []);
+    renderMatches(data.upcoming_matches || [], finished || data.lifecycle_stepper?.next_action?.tab === 'results-achievements');
+    renderGroups(data.group_progress, finished);
+    renderDates(data.events || []);
+    renderActivity(data.activity_log || []);
+    renderStatus(data, status, finished);
+    icons();
+  }
 
-    renderLifecycle(lifecycle, transitions, lifecycleStepper);
-    renderStats(Array.isArray(payload.stats) ? payload.stats : [], isCompleted);
-    const counts = payload.operational_counts;
+  /* Stage track: the current stage carries the "what next" line. */
+  const STAGE_NAMES = { 'Generate bracket': 'Bracket', 'Generate matches': 'Matches', 'Generate fixtures': 'Matches', 'Finalize table': 'Final table', Scheduling: 'Schedule', Completed: 'Results' };
+  const STAGE_ICONS = { done: 'check', skipped: 'minus', blocked: 'lock' };
+
+  function renderStages(stepper, lifecycle, transitions, finished) {
+    const steps = stepper?.steps || lifecycle?.stages || [];
+    $('#lifecycle-stages').innerHTML = steps.map((step) => {
+      const name = sentence(step.label || step.name || step.key);
+      const label = esc(STAGE_NAMES[name] || name);
+      const state = step.status === 'active' ? 'now' : step.status;
+      return `<li data-state="${esc(state)}" ${state === 'now' ? 'aria-current="step"' : ''} title="${esc(step.detail || '')}">
+        <span class="tc-track__dot">${STAGE_ICONS[state] ? `<i data-lucide="${STAGE_ICONS[state]}" aria-hidden="true"></i>` : ''}</span>
+        ${canOpen(step.tab) ? `<a href="#${esc(step.tab)}">${label}</a>` : `<span>${label}</span>`}</li>`;
+    }).join('');
+
+    const box = $('#lifecycle-next-action');
+    const next = stepper?.next_action;
+    const goLive = transitions.find((item) => item.to_status === 'live');
+    const text = next?.label || (finished ? 'The event is over. Check the final placings and pay the prizes.' : '');
+    const tab = next?.tab || (finished ? 'results-achievements' : '');
+    box.classList.toggle('hidden', !text && !goLive);
+    box.innerHTML = `<p><strong>Next</strong>${esc(text)}</p>
+      ${goLive ? `<button type="button" class="tc-btn ${goLive.can_transition ? 'tc-btn-primary' : ''}" data-go-live>${goLive.can_transition ? 'Go live' : 'What is needed to go live'}</button>` : ''}
+      ${canOpen(tab) ? `<a class="tc-btn ${goLive ? '' : 'tc-btn-primary'}" href="#${esc(tab)}">Open ${esc(tabName(tab).toLowerCase())}</a>` : ''}`;
+    box.querySelector('[data-go-live]')?.addEventListener('click', () => openStageDialog([goLive]));
+
+    const change = $('#btn-transition');
+    change.classList.toggle('hidden', !transitions.length);
+    change.onclick = () => openStageDialog(transitions);
+    $('#lifecycle-stages [aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }
+
+  function renderNumbers(counts, stats) {
     if (counts) {
-      _setText('#toc-pending-entries', counts.pending);
-      _setText('#stat-participants-meta', '/ ' + counts.capacity);
-      _setText('#stat-active-meta', counts.match_total ? '/ ' + counts.match_total : '');
-      const registrationMeter = $('#toc-registration-meter');
-      const matchesMeter = $('#toc-matches-meter');
-      if (registrationMeter) {
-        registrationMeter.max = counts.capacity || 1;
-        registrationMeter.value = counts.confirmed;
-      }
-      if (matchesMeter) {
-        matchesMeter.max = counts.match_total || 1;
-        matchesMeter.value = counts.matches_played;
-      }
+      setText('#stat-confirmed', counts.confirmed);
+      setText('#stat-confirmed-meta', `of ${counts.capacity} places`);
+      setText('#stat-pending', counts.pending);
+      $('#stat-pending').parentElement.classList.toggle('is-warn', counts.pending > 0);
+      setText('#stat-played', counts.matches_played);
+      setText('#stat-played-meta', counts.match_total ? `of ${counts.match_total}` : 'no matches yet');
     }
-    const error = $('#overview-alerts');
-    if (error) error.replaceChildren();
-    renderEvents(events);
-    renderActionQueue(alerts);
-    renderProgress(lifecycle);
-    renderHealthScore(payload.health_score || null);
-    renderUpcomingMatches(isCompleted ? [] : (payload.upcoming_matches || []), isCompleted);
-    renderGroupProgress(payload.group_progress || null, isCompleted);
-    renderCountdowns(payload.countdowns || []);
-    renderQuickStats(payload.quick_stats || null);
-    if (Array.isArray(payload.activity_log)) {
-      renderActivityLog(payload.activity_log);
-      auditLoaded = true;
-    }
-    renderTournamentFeed(payload.tournament_feed || []);
-    updateGlobalStatus(payload);
-    applyCompletedState(payload, isCompleted);
-
-    // Backward compatibility fallback when backend doesn't provide bundled data yet.
-
-    if (!Array.isArray(payload.activity_log) && $('#overview-audit-details')?.open) loadActivityLog();
-
-
-    setOverviewLoading(false);
+    const disputes = stats.find((item) => item.key === 'disputes');
+    setText('#stat-disputes', disputes ? disputes.value : 0);
+    $('#stat-disputes').parentElement.classList.toggle('is-alert', Number(disputes?.value) > 0);
   }
 
-  function isCompletedPayload(payload) {
-    const status = String((payload && payload.status) || '').toLowerCase();
-    return status === 'completed' || status === 'archived' || !!(payload && payload.completion && payload.completion.completed);
+  const TONES = { critical: ['is-bad', 'circle-alert'], warning: ['is-warn', 'triangle-alert'], info: ['is-gold', 'info'] };
+
+  function renderNeeds(alerts) {
+    const items = alerts.filter((alert) => canOpen(alert.link_tab));
+    TOC.badge('overview', items.length);
+    $('#action-queue').innerHTML = items.map((alert) => {
+      const [tone, icon] = TONES[alert.severity] || TONES.info;
+      return `<a class="tc-row" href="#${esc(alert.link_tab)}"><span class="tc-row__icon ${tone}"><i data-lucide="${icon}" aria-hidden="true"></i></span>
+        <span class="tc-row__main"><strong>${esc(alert.title)}</strong><small>${esc(alert.description || '')}</small></span><i data-lucide="chevron-right" aria-hidden="true"></i></a>`;
+    }).join('') || empty('circle-check', 'Nothing is waiting for you', 'New sign-ups, payments, results and disputes show up here.');
   }
 
-  function renderError(err) {
-    const el = $('#overview-alerts');
-    if (el) {
-      const detail = err && err.message ? _esc(String(err.message)) : 'Could not load overview data. Retrying in 30s…';
-      el.innerHTML = `
-        <div class="flex items-center gap-3 p-4 bg-dc-dangerBg border border-dc-danger/30 rounded-lg">
-          <i data-lucide="wifi-off" class="w-5 h-5 text-dc-danger shrink-0"></i>
-          <div>
-            <p class="text-sm font-bold text-white">Connection Error</p>
-            <p class="text-xs text-dc-text mt-1">${detail}</p>
-            <button class="mt-2 px-2.5 py-1.5 rounded border border-dc-danger/40 text-[10px] font-bold uppercase tracking-wider text-dc-danger hover:bg-dc-danger/20 transition-colors" data-click="TOC.overview.load">Retry Now</button>
-          </div>
-        </div>`;
-      _reinitIcons();
-    }
+  function renderMatches(matches, finished) {
+    const now = Date.now();
+    $('#upcoming-matches').innerHTML = matches.map((match) => {
+      const start = match.scheduled_time ? new Date(match.scheduled_time) : null;
+      const live = match.state === 'live';
+      const badge = live ? '<span class="tc-badge is-bad">Live</span>'
+        : match.state === 'pending_result' ? '<span class="tc-badge is-warn">Needs a result</span>'
+        : start && start < now ? '<span class="tc-badge is-warn">Not played yet</span>'
+        : start ? `<span class="tc-badge">${until(start - now)}</span>` : '<span class="tc-badge">No time set</span>';
+      const round = TOC.round(match.round_name) || (match.round_number ? `Round ${match.round_number}` : '');
+      return `<a class="tc-row" href="/tournaments/${encodeURIComponent(CFG.tournamentSlug)}/matches/${match.id}/room/?admin=1">
+        <span class="tc-row__icon">${esc(match.code || `M${match.match_number || ''}`)}</span>
+        <span class="tc-row__main"><strong>${esc(TOC.versus(match.participant1_name, match.participant2_name))}</strong><small>${[round, start && when(start)].filter(Boolean).map(esc).join(', ')}</small></span>${badge}</a>`;
+    }).join('') || (finished ? empty('trophy', 'All matches are played') : empty('calendar', 'No matches yet', 'They appear here once the bracket is published.'));
   }
 
-  function updateSyncStatus(state, note) {
-    const el = $('#overview-sync-status');
-    if (!el) return;
-
-    if (state === 'loading') {
-      el.className = 'text-[10px] font-mono text-dc-warning';
-      el.textContent = 'Syncing overview...';
-      return;
-    }
-
-    if (state === 'error') {
-      el.className = 'toc-overview-error text-sm text-dc-danger';
-      el.textContent = `Sync failed${note ? `: ${note}` : ''}`;
-      return;
-    }
-
-    if (_lastSyncAt) {
-      el.className = 'text-[10px] font-mono text-dc-text';
-      el.textContent = `Last sync ${_lastSyncAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`;
-    }
+  function renderGroups(progress, finished) {
+    const panel = $('#group-progress-panel');
+    if (!panel) return;
+    panel.hidden = !progress || finished;
+    if (panel.hidden) return;
+    $('#group-progress').innerHTML = `<p class="tc-hint mb-2">${progress.completed_matches || 0} of ${progress.total_matches || 0} matches played</p>${bar(progress.completed_matches, progress.total_matches)}
+      <ul class="tc-groups">${(progress.groups || []).map((group) => `<li><span>${esc(group.name)}</span>${bar(group.matches_completed, group.matches_total)}<small>${group.matches_total ? `${group.matches_completed}/${group.matches_total}` : `${group.teams || 0} players`}</small></li>`).join('')}</ul>`;
   }
 
-  // ═══════════════════════════════════════════════════════════════
-  //  S1-F2: Lifecycle Pipeline
-  // ═══════════════════════════════════════════════════════════════
-
-  function renderLifecycle(lifecycle, transitions, lifecycleStepper) {
-    const container = $('#lifecycle-stages');
-    const recommended = $('#lifecycle-next-action');
-    const steps = lifecycleStepper?.steps || lifecycle.stages || [];
-    const names = { 'Generate Bracket': 'Competition setup', 'Scheduling': 'Schedule', 'Live': 'Live competition', 'Completed': 'Results and completion' };
-    const states = {
-      done: ['Completed', 'check'],
-      active: ['Current', 'circle-dot'],
-      pending: ['Upcoming', 'circle'],
-      skipped: ['Skipped', 'minus'],
-      blocked: ['Waiting', 'lock'],
-    };
-    const availableTabs = new Set(Array.from(document.querySelectorAll('[data-tab-content]'), node => node.dataset.tabContent));
-    const timeline = document.createElement('ol');
-    timeline.className = 'toc-milestones';
-    timeline.setAttribute('aria-label', 'Tournament lifecycle');
-    for (const step of steps) {
-      const [label, icon] = states[step.status] || states.pending;
-      const item = document.createElement('li');
-      item.dataset.stage = step.status;
-      if (step.status === 'active') item.setAttribute('aria-current', 'step');
-      const marker = document.createElement('span');
-      marker.className = 'toc-milestone-marker';
-      marker.innerHTML = '<i data-lucide="' + icon + '" aria-hidden="true"></i>';
-      const name = step.label || step.name || step.key;
-      const title = document.createElement(availableTabs.has(step.tab) ? 'button' : 'span');
-      title.textContent = names[name] || name;
-      if (title.tagName === 'BUTTON') {
-        title.type = 'button';
-        title.addEventListener('click', () => TOC.navigate(step.tab));
-      }
-      const status = document.createElement('small');
-      status.textContent = label;
-      item.append(marker, title, status);
-      if (step.detail) {
-        const detail = document.createElement('p');
-        detail.className = 'toc-milestone-detail';
-        detail.textContent = step.detail;
-        item.append(detail);
-      }
-      timeline.append(item);
-    }
-    container.replaceChildren(timeline);
-
-    const next = lifecycleStepper?.next_action;
-    recommended.classList.toggle('hidden', !next?.label);
-    recommended.replaceChildren();
-    if (next?.label) {
-      const heading = document.createElement('strong');
-      heading.textContent = 'Recommended next step';
-      const message = document.createElement('p');
-      message.textContent = next.label;
-      recommended.append(heading, message);
-      if (availableTabs.has(next.tab)) {
-        const action = document.createElement('button');
-        action.type = 'button';
-        action.className = 'toc-text-button';
-        action.textContent = 'Open ' + _tabLabel(next.tab);
-        action.addEventListener('click', () => TOC.navigate(next.tab));
-        recommended.append(action);
-      }
-    }
-
-    const goLive = transitions.find(transition => transition.to_status === 'live');
-    if (goLive) {
-      recommended.classList.remove('hidden');
-      const action = document.createElement('button');
-      action.type = 'button';
-      action.className = 'toc-text-button';
-      action.textContent = goLive.can_transition ? 'Go live' : 'Review start requirements';
-      action.addEventListener('click', () => openTransitionModal([goLive]));
-      recommended.append(action);
-    }
-
-    const advance = $('#btn-transition');
-    if (advance) {
-      advance.classList.toggle('hidden', !transitions.length);
-      advance.onclick = () => openTransitionModal(transitions);
-    }
-    _reinitIcons();
-  }
-
-  // ═══════════════════════════════════════════════════════════════
-  //  S1-F1 + S1-F6: Stat Cards
-  // ═══════════════════════════════════════════════════════════════
-
-  // ── Stat ID mapping (overview API key → HTML element ID prefix) ──
-  const STAT_MAP = {
-    registrations: { val: 'stat-participants', meta: 'stat-participants-meta' },
-    payments:      { val: 'stat-revenue',      meta: 'stat-revenue-meta' },
-    matches:       { val: 'stat-active-matches', meta: 'stat-active-meta' },
-    disputes:      { val: 'stat-open-disputes', meta: 'stat-disputes-meta' },
-  };
-
-  function renderStats(stats, isCompleted) {
-    if (!stats) return;
-    stats.forEach(function (s) {
-      const mapping = STAT_MAP[s.key];
-      if (!mapping) return;
-      const valEl = $('#' + mapping.val);
-      const metaEl = $('#' + mapping.meta);
-      if (valEl) {
-        valEl.textContent = typeof s.value === 'number' ? s.value.toLocaleString() : s.value;
-        // Danger pulse for disputes > 0
-        if (s.key === 'disputes') valEl.classList.toggle('toc-attention-number', s.value > 0);
-        if (s.key === 'matches') {
-          valEl.classList.toggle('text-dc-success', Number(s.value || 0) > 0 && !isCompleted);
-          valEl.classList.toggle('drop-shadow-[0_0_14px_rgba(16,185,129,0.6)]', Number(s.value || 0) > 0 && !isCompleted);
-        }
-      }
-      if (metaEl && s.detail) metaEl.textContent = s.detail;
-    });
-  }
-
-  // ═══════════════════════════════════════════════════════════════
-  //  S1-F4: Alerts Panel
-  // ═══════════════════════════════════════════════════════════════
-
-  function renderAlerts(alerts) {
-    const container = $('#overview-alerts');
-    const counter = $('#alerts-count');
-    if (!container) return;
-
-    const safeAlerts = Array.isArray(alerts) ? alerts : [];
-    const dismissed = getDismissed();
-    const visible = safeAlerts.filter(a => !dismissed.includes(a.title));
-
-    if (counter) {
-      counter.textContent = visible.length;
-      counter.classList.toggle('hidden', visible.length === 0);
-    }
-
-    if (visible.length === 0) {
-      container.innerHTML = `
-        <div class="flex flex-col items-center justify-center h-32 text-center">
-          <i data-lucide="check-circle-2" class="w-8 h-8 text-dc-success mb-3"></i>
-          <p class="text-sm font-bold text-white">All Clear</p>
-          <p class="text-xs text-dc-text mt-1">No active alerts for this tournament.</p>
-        </div>`;
-      _reinitIcons();
-      return;
-    }
-
-    container.innerHTML = visible.map(a => {
-      const sev = SEVERITY[a.severity] || SEVERITY.info;
-      return `
-        <div class="flex gap-3 group" data-alert-title="${_attr(a.title)}">
-          <div class="w-6 h-6 rounded-full ${sev.bg} border ${sev.border} ${sev.text} flex items-center justify-center shrink-0 mt-0.5">
-            <i data-lucide="${sev.icon}" class="w-3.5 h-3.5"></i>
-          </div>
-          <div class="flex-1 min-w-0">
-            <div class="flex items-start justify-between gap-2">
-              <p class="text-sm font-bold text-white">${_esc(a.title)}</p>
-              <button class="shrink-0 p-1 text-dc-text hover:text-white rounded opacity-0 group-hover:opacity-100 transition-opacity" data-click="TOC.overview.dismissAlert" data-click-args="[&quot;${_attr(a.title)}&quot;,&quot;${a.id}&quot;]" title="Dismiss">
-                <i data-lucide="x" class="w-3.5 h-3.5"></i>
-              </button>
-            </div>
-            <p class="text-[10px] text-dc-text mt-0.5 leading-relaxed">${_esc(a.description)}</p>
-            ${a.link_tab ? `<button class="mt-2 px-3 py-1.5 bg-white/5 border border-white/10 rounded text-[9px] font-bold uppercase tracking-widest ${sev.text} hover:bg-white/10 transition-colors" data-click="TOC.navigate" data-click-args="['${a.link_tab}']">${_esc(a.link_label || 'Go')} →</button>` : ''}
-          </div>
-        </div>`;
-    }).join('');
-
-    _reinitIcons();
-  }
-
-  // ═══════════════════════════════════════════════════════════════
-  //  S1-F7: Upcoming Events
-  // ═══════════════════════════════════════════════════════════════
-
-  function renderEvents(events) {
-    const container = $('#overview-events');
-    if (!container) return;
-    if (!events?.length) {
-      container.innerHTML = '<p class="toc-overview-empty">No upcoming dates.</p>';
-      return;
-    }
-    container.innerHTML = '<ol class="toc-workspace-list">' + events.map((event) => {
+  function renderDates(events) {
+    $('#overview-events').innerHTML = events.map((event) => {
       const date = new Date(event.datetime);
-      const day = date.toLocaleDateString(undefined, { day: 'numeric' });
-      const dateLabel = date.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-      return '<li class="toc-event-row"><span class="toc-row-icon" aria-hidden="true">' + _esc(day) + '</span><span><strong>' +
-        _esc(event.title || event.label || 'Tournament event') + '</strong><small>' + _esc(dateLabel) +
-        '</small></span><small>' + _esc(_relativeTime(date)) + '</small></li>';
-    }).join('') + '</ol>';
+      return `<div class="tc-row"><span class="tc-row__icon">${date.toLocaleDateString(undefined, { day: 'numeric' })}</span>
+        <span class="tc-row__main"><strong>${esc(event.title || event.label)}</strong><small>${esc(when(date))}</small></span>
+        <small class="tc-hint">${date > Date.now() ? until(date - Date.now()) : 'passed'}</small></div>`;
+    }).join('') || empty('calendar', 'No dates ahead');
   }
 
-  // ═══════════════════════════════════════════════════════════════
-  //  Sprint 25: Action Queue (derived from alerts)
-  // ═══════════════════════════════════════════════════════════════
-
-  function renderActionQueue(alerts) {
-    const container = $('#action-queue');
-    const counter = $('#action-queue-count');
-    if (!container) return;
-    const actionable = (alerts || []).filter((alert) => alert.link_tab && !getDismissed().includes(alert.title));
-    if (counter) {
-      counter.textContent = actionable.length || '';
-      counter.classList.toggle('hidden', !actionable.length);
-    }
-    if (!actionable.length) {
-      container.innerHTML = '<p class="toc-overview-empty"><i data-lucide="circle-check" aria-hidden="true"></i>No issues to review</p>';
-      return;
-    }
-    const list = document.createElement('ul');
-    list.className = 'toc-workspace-list';
-    actionable.forEach((alert) => {
-      const row = document.createElement('li');
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'toc-action-row';
-      const icon = SEVERITY[alert.severity]?.icon || 'circle-alert';
-      button.innerHTML = '<span class="toc-row-icon" aria-hidden="true"><i data-lucide="' + icon +
-        '"></i></span><span><strong>' + _esc(alert.title) + '</strong><small>' + _esc(alert.description || '') +
-        '</small></span><i data-lucide="chevron-right" aria-hidden="true" class="w-4 h-4"></i>';
-      button.addEventListener('click', () => TOC.navigate(alert.link_tab));
-      row.append(button);
-      list.append(row);
-    });
-    container.replaceChildren(list);
+  function renderActivity(entries) {
+    const box = $('#activity-log');
+    if (!box) return;
+    box.innerHTML = entries.map((entry) => `<div class="tc-row"><span class="tc-row__main"><strong>${esc(entry.summary)}</strong>
+      <small>${esc(entry.username)}, ${ago(entry.created_at)}</small></span></div>`).join('') || empty('activity', 'No changes yet');
   }
 
-  // ═══════════════════════════════════════════════════════════════
-  //  Sprint 25: Tournament Progress (derived from lifecycle)
-  // ═══════════════════════════════════════════════════════════════
-
-  function renderProgress(lifecycle) {
-    const container = $('#tournament-progress');
-    if (!container) return;
-
-    var stages = (lifecycle && lifecycle.stages) || [];
-    if (stages.length === 0) {
-      container.innerHTML = '<p class="text-xs text-dc-text text-center py-6">No lifecycle data.</p>';
-      return;
-    }
-
-    var progressPct = lifecycle.progress_pct || 0;
-
-    container.innerHTML = `
-      <div class="mb-4">
-        <div class="flex items-center justify-between mb-1.5">
-          <span class="text-[10px] font-bold text-dc-text uppercase tracking-widest">Overall Progress</span>
-          <span class="text-xs font-mono font-bold text-theme">${progressPct}%</span>
-        </div>
-        <div class="h-2 bg-dc-bg rounded-full overflow-hidden">
-          <div class="h-full bg-gradient-to-r from-theme to-dc-info rounded-full transition-all duration-700" style="width:${progressPct}%"></div>
-        </div>
-      </div>
-      <div class="space-y-2">
-        ${stages.map(function (s) {
-          var isDone = s.status === 'done';
-          var isActive = s.status === 'active';
-          var isCancelled = s.status === 'cancelled';
-          var iconName = isDone ? 'check-circle-2' : isActive ? 'circle-dot' : isCancelled ? 'x-circle' : 'circle';
-          var iconColor = isDone ? 'text-dc-success' : isActive ? 'text-theme' : isCancelled ? 'text-dc-danger' : 'text-dc-text/40';
-          var textColor = isDone ? 'text-dc-success' : isActive ? 'text-white font-bold' : isCancelled ? 'text-dc-danger line-through' : 'text-dc-text';
-          return `
-            <div class="flex items-center gap-2.5 ${isActive ? 'bg-theme-surface/30 -mx-2 px-2 py-1.5 rounded-lg border border-theme-border/30' : ''}">
-              <i data-lucide="${iconName}" class="w-4 h-4 ${iconColor} shrink-0 ${isActive ? 'animate-pulse' : ''}"></i>
-              <span class="text-xs ${textColor}">${_esc(s.name)}</span>
-            </div>`;
-        }).join('')}
-      </div>`;
-
-    _reinitIcons();
+  function renderStatus(data, status, finished) {
+    setText('#toc-status-label', sentence(data.status_display));
+    $('#toc-status-pill').dataset.status = data.status;
+    $('#toc-freeze-banner').classList.toggle('hidden', !data.is_frozen);
+    $('#toc-action-btn').hidden = !!data.is_frozen || finished;
+    const finish = $('#btn-finalize');
+    finish.classList.toggle('hidden', data.status !== 'live' || !!data.is_frozen || finished);
+    finish.onclick = openFinalizeModal;
   }
 
-  // ═══════════════════════════════════════════════════════════════
-  //  Sprint 25: Quick Stats (prefer overview payload, fallback /stats/)
-  // ═══════════════════════════════════════════════════════════════
-
-  function renderQuickStats(data) {
-    var m = (data && data.matches) || {};
-    var p = (data && data.participants) || {};
-
-    _setText('#stat-completion', m.completion_pct != null ? m.completion_pct + '%' : '—');
-    _setText('#stat-avg-duration', m.avg_duration_minutes != null ? m.avg_duration_minutes + 'm' : '—');
-    _setText('#stat-dq-rate', p.dq_rate_pct != null ? p.dq_rate_pct + '%' : '—');
-    _setText('#stat-checked-in', p.checked_in != null ? p.checked_in : '—');
-    _setText('#stat-in-progress', m.in_progress != null ? m.in_progress : '—');
-    _setText('#stat-forfeits', m.forfeits != null ? m.forfeits : 0);
-  }
-
-  async function loadQuickStats() {
-    try {
-      var data = await TOC.fetch(API + '/stats/');
-      renderQuickStats(data);
-    } catch (e) {
-      console.warn('[TOC:overview] Quick stats fetch failed:', e);
-    }
-  }
-
-  // ═══════════════════════════════════════════════════════════════
-  //  Sprint 25: Activity Log (from /audit-log/ endpoint)
-  // ═══════════════════════════════════════════════════════════════
-
-  async function loadActivityLog() {
-    try {
-      var entries = await TOC.fetch(API + '/audit-log/?limit=25');
-      renderActivityLog(entries);
-      auditLoaded = true;
-    } catch (e) {
-      console.warn('[TOC:overview] Activity log fetch failed:', e);
-    }
-  }
-
-  async function loadTournamentFeed() {
-    try {
-      var data = await TOC.fetch(API + '/announcements/?search=&pinned=false');
-      renderTournamentFeed(Array.isArray(data && data.announcements) ? data.announcements : []);
-    } catch (e) {
-      console.warn('[TOC:overview] Tournament feed fetch failed:', e);
-    }
-  }
-
-  function wireTournamentFeedControls() {
-    var search = $('#overview-feed-search');
-    if (search && search.dataset.bound !== '1') {
-      search.dataset.bound = '1';
-      search.addEventListener('input', function () {
-        clearTimeout(_overviewFeedDebounce);
-        _overviewFeedDebounce = setTimeout(function () {
-          _overviewFeedSearch = (search.value || '').trim().toLowerCase();
-          renderTournamentFeed(_overviewFeedItems);
-        }, 180);
-      });
-    }
-
-    var filterWrap = $('#overview-feed-filters');
-    if (filterWrap && filterWrap.dataset.bound !== '1') {
-      filterWrap.dataset.bound = '1';
-      filterWrap.querySelectorAll('[data-feed-filter]').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          _overviewFeedFilter = btn.getAttribute('data-feed-filter') || 'all';
-          renderTournamentFeed(_overviewFeedItems);
-        });
-      });
-    }
-  }
-
-  function renderTournamentFeed(feedItems) {
-    var container = $('#overview-tournament-feed');
-    var countBadge = $('#overview-feed-count');
-    if (!container) return;
-
-    var items = Array.isArray(feedItems) ? feedItems : [];
-    _overviewFeedItems = items;
-
-    var filtered = items.filter(function (item) {
-      if (_overviewFeedFilter === 'pinned' && !item.is_pinned) return false;
-      if (_overviewFeedFilter === 'important' && !item.is_important) return false;
-      if (_overviewFeedSearch) {
-        var title = String(item.title || '').toLowerCase();
-        var message = String(item.message || '').toLowerCase();
-        if (!title.includes(_overviewFeedSearch) && !message.includes(_overviewFeedSearch)) return false;
-      }
-      return true;
-    });
-
-    if (countBadge) {
-      countBadge.textContent = filtered.length;
-      countBadge.classList.toggle('hidden', filtered.length === 0);
-    }
-
-    var filterWrap = $('#overview-feed-filters');
-    if (filterWrap) {
-      filterWrap.querySelectorAll('[data-feed-filter]').forEach(function (btn) {
-        var isActive = btn.getAttribute('data-feed-filter') === _overviewFeedFilter;
-        btn.classList.toggle('bg-theme/15', isActive);
-        btn.classList.toggle('text-theme', isActive);
-        btn.classList.toggle('border-theme/30', isActive);
-        btn.classList.toggle('border-dc-border', !isActive);
-        btn.classList.toggle('text-dc-text', !isActive);
-      });
-    }
-
-    if (filtered.length === 0) {
-      container.innerHTML = '' +
-        '<div class="flex flex-col items-center justify-center h-32 text-center">' +
-          '<i data-lucide="radio" class="w-8 h-8 text-dc-text mb-3 opacity-40"></i>' +
-          '<p class="text-sm text-dc-text">No feed updates for this filter.</p>' +
-        '</div>';
-      _reinitIcons();
-      return;
-    }
-
-    container.innerHTML = filtered.map(function (entry) {
-      var created = entry.created_at ? new Date(entry.created_at) : null;
-      var rel = created ? _timeAgo(created) : '';
-      var visual = _feedVisual(entry);
-      return '' +
-        '<article class="px-4 py-3 hover:bg-white/[0.02] transition-colors">' +
-          '<div class="flex items-start justify-between gap-3">' +
-            '<div class="min-w-0">' +
-              '<div class="flex items-center gap-1.5 mb-1 flex-wrap">' +
-                '<span class="text-base leading-none">' + visual.symbol + '</span>' +
-                '<span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase ' + visual.tone + '">' + _esc(visual.label) + '</span>' +
-                (entry.is_pinned ? '<span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-dc-warning/15 border border-dc-warning/25 text-dc-warning">Pinned</span>' : '') +
-                (entry.is_important ? '<span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-dc-danger/15 border border-dc-danger/25 text-dc-danger">Important</span>' : '') +
-                (entry.author ? '<span class="text-[10px] font-mono text-dc-text">' + _esc(entry.author) + '</span>' : '') +
-              '</div>' +
-              '<h4 class="text-sm text-white font-bold truncate flex items-center gap-1.5"><i data-lucide="' + _esc(visual.icon) + '" class="w-3.5 h-3.5 text-theme"></i><span>' + _esc(entry.title || 'Update') + '</span></h4>' +
-              '<p class="text-xs text-dc-text mt-1 leading-relaxed">' + _esc(entry.message || '') + '</p>' +
-            '</div>' +
-            (rel ? '<span class="text-[10px] font-mono text-theme bg-theme/10 border border-theme/20 rounded px-2 py-0.5 shrink-0">' + rel + '</span>' : '') +
-          '</div>' +
-        '</article>';
-    }).join('');
-
-    _reinitIcons();
-  }
-
-  function renderActivityLog(entries) {
-    var container = $('#activity-log');
-    var countBadge = $('#activity-log-count');
-    if (!container) return;
-
-    var items = Array.isArray(entries) ? entries : [];
-
-    if (countBadge) {
-      countBadge.textContent = items.length;
-      countBadge.classList.toggle('hidden', items.length === 0);
-    }
-
-    if (items.length === 0) {
-      container.innerHTML = `
-        <div class="flex flex-col items-center justify-center h-32 text-center">
-          <i data-lucide="scroll-text" class="w-8 h-8 text-dc-text mb-3 opacity-40"></i>
-          <p class="text-sm text-dc-text">No activity recorded yet.</p>
-        </div>`;
-      _reinitIcons();
-      return;
-    }
-
-    container.innerHTML = items.map(function (e) {
-      var dt = new Date(e.created_at);
-      var timeStr = dt.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
-      var dateStr = dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-      var detail = e.detail || {};
-      var desc = detail.description || e.action || 'Action';
-      var tab = detail.tab || '';
-      var user = e.username || 'system';
-
-      return `
-        <div class="flex items-start gap-3 px-4 py-3 hover:bg-white/[0.02] transition-colors group">
-          <div class="w-7 h-7 rounded-full bg-dc-surface border border-dc-border flex items-center justify-center shrink-0 mt-0.5">
-            <i data-lucide="${_activityIcon(e.action)}" class="w-3.5 h-3.5 text-dc-text"></i>
-          </div>
-          <div class="flex-1 min-w-0">
-            <p class="text-xs text-white">${_esc(desc)}</p>
-            <div class="flex items-center gap-2 mt-1">
-              <span class="text-[10px] text-dc-text font-mono">${_esc(user)}</span>
-              ${tab ? `<span class="text-[9px] text-dc-text bg-dc-bg px-1.5 py-0.5 rounded">${_esc(tab)}</span>` : ''}
-            </div>
-          </div>
-          <span class="text-[10px] text-dc-text font-mono whitespace-nowrap shrink-0">${dateStr} ${timeStr}</span>
-        </div>`;
-    }).join('');
-
-    _reinitIcons();
-  }
-
-  function _activityIcon(action) {
-    if (!action) return 'activity';
-    var a = action.toLowerCase();
-    if (a.includes('score') || a.includes('result')) return 'target';
-    if (a.includes('dispute')) return 'shield-alert';
-    if (a.includes('transition') || a.includes('lifecycle')) return 'arrow-right-circle';
-    if (a.includes('freeze')) return 'snowflake';
-    if (a.includes('match')) return 'swords';
-    if (a.includes('approve') || a.includes('verify')) return 'check-circle-2';
-    if (a.includes('reject') || a.includes('disqualify')) return 'x-circle';
-    if (a.includes('payment')) return 'wallet';
-    return 'activity';
-  }
-
-  // ═══════════════════════════════════════════════════════════════
-  //  S1-F3: Transition Modal
-  // ═══════════════════════════════════════════════════════════════
-
-  // ═══════════════════════════════════════════════════════════════
-  //  Sprint 27: Health Score Ring
-  // ═══════════════════════════════════════════════════════════════
-
-  function renderHealthScore(hs) {
-    if (!hs) return;
-
-    const scoreEl = $('#health-score-value');
-    const gradeEl = $('#health-grade');
-    const labelEl = $('#health-label');
-    const ringEl = $('#health-ring-progress');
-    const bgGlow = $('#health-bg-glow');
-
-    if (scoreEl) scoreEl.textContent = hs.score;
-    if (gradeEl) gradeEl.textContent = hs.grade;
-    if (labelEl) labelEl.textContent = hs.label;
-
-    // Animate ring progress (circumference = 2 * π * 42 ≈ 264)
-    if (ringEl) {
-      const offset = 264 - (264 * hs.score / 100);
-      requestAnimationFrame(() => { ringEl.style.strokeDashoffset = offset; });
-
-      // Color based on score
-      ringEl.classList.remove('text-theme', 'text-dc-success', 'text-dc-warning', 'text-dc-danger');
-      if (hs.score >= 75) ringEl.classList.add('text-dc-success');
-      else if (hs.score >= 50) ringEl.classList.add('text-theme');
-      else if (hs.score >= 30) ringEl.classList.add('text-dc-warning');
-      else ringEl.classList.add('text-dc-danger');
-    }
-
-    // Background glow
-    if (bgGlow) {
-      if (hs.score >= 75) bgGlow.style.background = 'radial-gradient(circle at center, rgba(0,255,136,0.15) 0%, transparent 70%)';
-      else if (hs.score >= 50) bgGlow.style.background = 'radial-gradient(circle at center, rgba(var(--color-primary-rgb,255,85,0),0.15) 0%, transparent 70%)';
-      else bgGlow.style.background = 'radial-gradient(circle at center, rgba(255,42,85,0.15) 0%, transparent 70%)';
-    }
-
-    // Breakdown values
-    var bd = hs.breakdown || {};
-    _setText('#hb-reg', bd.registration != null ? bd.registration + '%' : '—');
-    _setText('#hb-pay', bd.payments != null ? bd.payments + '%' : '—');
-    _setText('#hb-match', bd.matches != null ? bd.matches + '%' : '—');
-    _setText('#hb-disp', bd.disputes != null ? bd.disputes + '%' : '—');
-    _setText('#hb-alert', bd.alerts != null ? bd.alerts + '%' : '—');
-  }
-
-  // ═══════════════════════════════════════════════════════════════
-  //  Sprint 27: Upcoming Matches Widget
-  // ═══════════════════════════════════════════════════════════════
-
-  function renderUpcomingMatches(matches, isCompleted) {
-    const container = $('#upcoming-matches');
-    if (!container) return;
-    if (!matches?.length || isCompleted) {
-      container.innerHTML = '<p class="toc-overview-empty">' +
-        (isCompleted ? 'The tournament is complete.' : 'No matches scheduled yet.') + '</p>';
-      return;
-    }
-    const list = document.createElement('ul');
-    list.className = 'toc-workspace-list';
-    matches.forEach((match) => {
-      const row = document.createElement('li');
-      const isLive = match.state === 'live';
-      const action = document.createElement(isLive ? 'a' : 'button');
-      action.className = 'toc-match-row';
-      if (isLive) {
-        action.href = '/tournaments/' + encodeURIComponent(CFG.tournamentSlug || '') + '/matches/' +
-          encodeURIComponent(match.id) + '/room/?admin=1';
-      } else {
-        action.type = 'button';
-        action.addEventListener('click', () => TOC.navigate('schedule'));
-      }
-      const date = match.scheduled_time ? new Date(match.scheduled_time) : null;
-      const time = date ? date.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'Time pending';
-      action.innerHTML = '<span class="toc-row-icon" aria-hidden="true">' + _esc(match.code || ('M' + (match.match_number || ''))) +
-        '</span><span><strong>' + _esc(match.participant1_name || 'Participant pending') + ' vs ' +
-        _esc(match.participant2_name || 'Participant pending') + '</strong><small>' + _esc(time) +
-        (match.round_name ? ' · ' + _esc(match.round_name) : match.round_number ? ' · Round ' + _esc(String(match.round_number)) : '') + '</small></span>' +
-        (isLive ? '<span class="toc-live-label">Open live match</span>' : '<i data-lucide="chevron-right" aria-hidden="true" class="w-4 h-4"></i>');
-      row.append(action);
-      list.append(row);
-    });
-    container.replaceChildren(list);
-  }
-
-  // ═══════════════════════════════════════════════════════════════
-  //  Sprint 27: Group Stage Progress
-  // ═══════════════════════════════════════════════════════════════
-
-  function renderGroupProgress(gp, isCompleted) {
-    var container = $('#group-progress');
-    var badge = $('#group-progress-badge');
-    if (!container) return;
-
-    if (!gp) {
-      container.innerHTML = `
-        <div class="flex flex-col items-center justify-center h-24 text-center">
-          <i data-lucide="layout-grid" class="w-6 h-6 text-dc-text/30 mb-2"></i>
-          <p class="text-[10px] text-dc-text font-mono">No group stage configured</p>
-        </div>`;
-      if (badge) badge.classList.add('hidden');
-      _reinitIcons();
-      return;
-    }
-
-    if (badge) {
-      badge.textContent = isCompleted ? 'Done' : gp.completion_pct + '%';
-      badge.classList.remove('hidden');
-    }
-
-    var stateLabel = (isCompleted ? 'completed' : (gp.state || 'unknown')).replace(/_/g, ' ');
-    var stateColor = isCompleted || gp.state === 'completed' ? 'text-dc-success' : gp.state === 'active' ? 'text-theme' : 'text-dc-text';
-
-    container.innerHTML = `
-      <div class="mb-3">
-        <div class="flex items-center justify-between mb-1.5">
-          <span class="text-[9px] font-bold text-dc-text uppercase tracking-widest">Group Stage</span>
-          <span class="text-[9px] font-bold ${stateColor} uppercase tracking-widest">${_esc(stateLabel)}</span>
-        </div>
-        <div class="h-2 bg-dc-bg rounded-full overflow-hidden">
-          <div class="h-full bg-gradient-to-r from-purple-500 to-theme rounded-full transition-all duration-700" style="width:${gp.completion_pct || 0}%"></div>
-        </div>
-        <div class="flex items-center justify-between mt-1">
-          <span class="text-[9px] font-mono text-dc-text">${gp.completed_matches || 0} / ${gp.total_matches || 0} matches</span>
-          <span class="text-[9px] font-mono text-theme font-bold">${gp.completion_pct || 0}%</span>
-        </div>
-      </div>
-      <div class="grid grid-cols-2 gap-2">
-        ${(gp.groups || []).map(function (g) {
-          var gPct = g.matches_total > 0 ? Math.round((g.matches_completed / g.matches_total) * 100) : 0;
-          var gLabel = g.matches_total > 0
-            ? g.matches_completed + '/' + g.matches_total
-            : (g.teams || 0) + ' teams';
-          return '<div class="bg-dc-bg border border-dc-border rounded-lg p-2">' +
-            '<div class="flex items-center justify-between mb-1">' +
-            '<p class="text-[9px] font-bold text-white truncate">' + _esc(g.name) + '</p>' +
-            '<span class="text-[8px] text-dc-text font-mono">' + gLabel + '</span></div>' +
-            (g.matches_total > 0
-              ? '<div class="h-1 bg-dc-panel rounded-full overflow-hidden"><div class="h-full bg-theme rounded-full transition-all" style="width:' + gPct + '%"></div></div>'
-              : '') +
-          '</div>';
-        }).join('')}
-      </div>
-      <div class="mt-2 text-center">
-        <button data-click="TOC.navigate" data-click-args="[&quot;brackets&quot;]" class="text-[9px] text-dc-text hover:text-theme transition-colors font-mono uppercase tracking-widest">
-          View Groups → 
-        </button>
-      </div>`;
-
-    _reinitIcons();
-  }
-
-  function openTransitionModal(transitions) {
-    const modal = $('#modal-transition');
-    const container = $('#transition-choices');
-    const btnConfirm = $('#btn-confirm-transition');
-    if (!modal || !container) return;
-
-    _selectedTransition = null;
+  /* Stage change */
+  function openStageDialog(transitions) {
+    const confirm = $('#btn-confirm-transition');
+    chosenStage = null;
+    confirm.disabled = true;
+    confirm.onclick = executeTransition;
     $('#transition-reason').value = '';
-    if (btnConfirm) btnConfirm.disabled = true;
-
-    container.innerHTML = transitions.map(t => {
-      const canTransition = t.can_transition;
-      return `
-        <label class="toc-stage-choice">
-          <input type="radio" name="transition_target" value="${_attr(t.to_status)}" ${canTransition ? '' : 'disabled'}>
-          <span><strong>${_esc(t.label)}</strong>
-            ${t.reason ? `<small>${_esc(t.reason)}</small>` : ''}
-          </span>
-        </label>`;
-    }).join('');
-
-    // Bind radio clicks
-    $$('input[name="transition_target"]', container).forEach(radio => {
-      radio.addEventListener('change', () => {
-        _selectedTransition = radio.value;
-        if (btnConfirm) btnConfirm.disabled = false;
-      });
-    });
-
-    if (btnConfirm) {
-      btnConfirm.onclick = () => executeTransition();
-    }
-
-    modal.showModal();
+    $('#transition-choices').innerHTML = transitions.map((item) => `<label class="toc-stage-choice">
+      <input type="radio" name="transition_target" value="${esc(item.to_status)}" ${item.can_transition ? '' : 'disabled'}>
+      <span><strong>${esc(item.label)}</strong>${item.reason ? `<small>${esc(item.reason)}</small>` : ''}</span></label>`).join('');
+    $('#transition-choices').onchange = (event) => { chosenStage = event.target.value; confirm.disabled = false; };
+    $('#modal-transition').showModal();
   }
 
   async function executeTransition() {
-    if (!_selectedTransition) return;
-
-    const reason = ($('#transition-reason') || {}).value || '';
-    const btnConfirm = $('#btn-confirm-transition');
-    if (btnConfirm) { btnConfirm.disabled = true; btnConfirm.textContent = 'Processing…'; }
-
+    if (!chosenStage) return;
+    const button = $('#btn-confirm-transition');
+    button.setAttribute('aria-busy', 'true');
     try {
-      await TOC.fetch(`${API}/lifecycle/transition/`, {
-        method: 'POST',
-        body: { to_status: _selectedTransition, reason },
-      });
-
-      $('#modal-transition').close();
-      // Refresh the stage and the actions rendered by the server for it.
-      window.location.reload();
+      await TOC.fetch(`${API}/lifecycle/transition/`, { method: 'POST', body: { to_status: chosenStage, reason: $('#transition-reason').value } });
+      window.location.reload(); // the server renders the actions for the new stage
     } catch (e) {
-      TOC.toast(e.message || 'Transition failed', 'error');
+      TOC.toast(e.message || 'The stage did not change.', 'error');
     } finally {
-      if (btnConfirm) { btnConfirm.disabled = false; btnConfirm.textContent = 'Change stage'; }
+      button.removeAttribute('aria-busy');
     }
   }
 
-  // ═══════════════════════════════════════════════════════════════
-  //  Finalize (organizer recovery path for LIVE-stuck tournaments)
-  // ═══════════════════════════════════════════════════════════════
-
   function openFinalizeModal() {
-    const modal = $('#modal-finalize');
-    if (!modal) return;
-    const forceCb = $('#finalize-force');
-    if (forceCb) forceCb.checked = false;
-    const btnConfirm = $('#btn-confirm-finalize');
-    if (btnConfirm) {
-      btnConfirm.disabled = false;
-      btnConfirm.textContent = 'Confirm Finalize';
-      btnConfirm.onclick = () => executeFinalize();
-    }
-    modal.classList.remove('hidden');
-    _reinitIcons();
+    const force = $('#finalize-force');
+    if (force) force.checked = false;
+    $('#btn-confirm-finalize').onclick = executeFinalize;
+    $('#modal-finalize').showModal();
   }
 
   async function executeFinalize() {
-    const forceCb = $('#finalize-force');
-    const force = !!(forceCb && forceCb.checked);
-    const btnConfirm = $('#btn-confirm-finalize');
-    if (btnConfirm) { btnConfirm.disabled = true; btnConfirm.textContent = 'Processing…'; }
-
+    const button = $('#btn-confirm-finalize');
+    button.setAttribute('aria-busy', 'true');
     try {
-      const result = await TOC.fetch(`${API}/lifecycle/finalize/`, {
-        method: 'POST',
-        body: { force },
-      });
-
-      const modal = $('#modal-finalize');
-      if (modal) modal.classList.add('hidden');
-      TOC.toast(result.message || 'Tournament finalized.', 'success');
-      load(); // Refresh overview + lifecycle
+      await TOC.fetch(`${API}/lifecycle/finalize/`, { method: 'POST', body: { force: !!$('#finalize-force')?.checked } });
+      $('#modal-finalize').close();
+      TOC.toast('The event is finished.', 'success');
+      load();
     } catch (e) {
-      // API returns {finalized: false, reason} on guard block (400), {error} on 403/validation.
-      // tocFetch picks up error/detail/message; reason lives on payload.
-      const msg =
-        (e && e.payload && e.payload.reason)
-        || (e && e.message)
-        || 'Finalize failed';
-      TOC.toast(msg, 'error');
+      TOC.toast(e.payload?.reason || e.message || 'The event could not be finished.', 'error');
     } finally {
-      if (btnConfirm) { btnConfirm.disabled = false; btnConfirm.textContent = 'Confirm Finalize'; }
+      button.removeAttribute('aria-busy');
     }
   }
 
-  // ═══════════════════════════════════════════════════════════════
-  //  S1-F5: Freeze / Unfreeze
-  // ═══════════════════════════════════════════════════════════════
-
+  /* Pause and resume */
   function openFreeze() {
     const dialog = $('#modal-freeze');
-    if (!dialog || dialog.open) return;
+    if (dialog.open) return;
     $('#freeze-error').hidden = true;
     $('#freeze-reason').removeAttribute('aria-invalid');
     dialog.showModal();
   }
 
   async function executeFreeze() {
-    const dialog = $('#modal-freeze');
     const input = $('#freeze-reason');
     const error = $('#freeze-error');
     const button = $('#modal-freeze-confirm');
-    if (!dialog.open || button.disabled) return;
     const reason = input.value.trim();
     error.hidden = true;
     input.removeAttribute('aria-invalid');
     if (reason.length < 3) {
-      error.textContent = 'Enter a reason of at least 3 characters.';
+      error.textContent = 'Write a reason of at least 3 characters.';
       error.hidden = false;
       input.setAttribute('aria-invalid', 'true');
       input.focus();
       return;
     }
-
     button.disabled = true;
     try {
-      const result = await TOC.fetch(`${API}/lifecycle/freeze/`, {
-        method: 'POST',
-        body: { reason },
-      });
-
-      dialog.close();
+      const result = await TOC.fetch(`${API}/lifecycle/freeze/`, { method: 'POST', body: { reason } });
+      $('#modal-freeze').close();
       input.value = '';
       $('#toc-freeze-banner').classList.remove('hidden');
-      TOC.toast(result.message || 'Tournament frozen', 'warning');
-      load(); // Refresh
+      TOC.toast(result.message || 'The event is paused.', 'warning');
+      load();
     } catch (e) {
-      error.textContent = e.message || 'Freeze failed. Try again.';
+      error.textContent = e.message || 'The event was not paused. Try again.';
       error.hidden = false;
     } finally {
       button.disabled = false;
@@ -1000,348 +257,31 @@
 
   async function executeUnfreeze() {
     try {
-      const result = await TOC.fetch(`${API}/lifecycle/unfreeze/`, {
-        method: 'POST',
-        body: { reason: 'Manual unfreeze from TOC' },
-      });
-
+      const result = await TOC.fetch(`${API}/lifecycle/unfreeze/`, { method: 'POST', body: { reason: 'Resumed from the workspace' } });
       $('#toc-freeze-banner').classList.add('hidden');
-      TOC.toast(result.message || 'Tournament unfrozen', 'success');
-      load(); // Refresh
-    } catch (e) {
-      TOC.toast(e.message || 'Unfreeze failed', 'error');
-    }
-  }
-
-  // ═══════════════════════════════════════════════════════════════
-  //  Global status sync
-  // ═══════════════════════════════════════════════════════════════
-
-  function updateGlobalStatus(data) {
-    const label = $('#toc-status-label');
-    if (label) label.textContent = data.status_display;
-
-    const banner = $('#toc-freeze-banner');
-    if (banner) banner.classList.toggle('hidden', !data.is_frozen);
-
-    // Finalize button — only visible when tournament is LIVE and not frozen.
-    // Non-superusers still see it; API enforces the guard. Force checkbox is
-    // only rendered in the modal when request.user.is_superuser.
-    const btnFinalize = $('#btn-finalize');
-    if (btnFinalize) {
-      const showFinalize = data.status === 'live' && !data.is_frozen;
-      btnFinalize.classList.toggle('hidden', !showFinalize);
-      btnFinalize.onclick = () => openFinalizeModal();
-    }
-
-    // ── Dynamic status pill styling ──
-    const pill = $('#toc-status-pill');
-    if (pill) {
-      pill.dataset.status = data.status;
-    }
-
-    // ── Dynamic action button (Freeze/Resume) ──
-    const actionBtn = $('#toc-action-btn');
-    if (actionBtn) {
-      if (data.is_frozen) {
-        actionBtn.innerHTML = '<i data-lucide="play" class="w-4 h-4" aria-hidden="true"></i><span>Resume</span>';
-        actionBtn.className = 'flex items-center gap-2 px-4 py-2 rounded-xl bg-dc-success/20 text-dc-success border border-dc-success/30 text-sm font-bold hover:bg-dc-success/30 transition-colors';
-        actionBtn.removeAttribute('aria-haspopup');
-        actionBtn.setAttribute('data-click', 'TOC.overview.executeUnfreeze');
-      } else {
-        actionBtn.innerHTML = '<i data-lucide="shield-alert" class="w-4 h-4" aria-hidden="true"></i><span>Freeze</span>';
-        actionBtn.className = 'flex items-center gap-2 px-4 py-2 rounded-xl bg-dc-danger/20 text-dc-danger border border-dc-danger/30 text-sm font-bold hover:bg-dc-danger/30 transition-colors';
-        actionBtn.removeAttribute('data-click-args');
-        actionBtn.setAttribute('data-click', 'TOC.overview.openFreeze');
-        actionBtn.setAttribute('aria-haspopup', 'dialog');
-      }
-      if (typeof lucide !== 'undefined') lucide.createIcons();
-    }
-
-    // Update badge for alerts
-    const alertCount = (data.alerts || []).length;
-    if (typeof TOC.badge === 'function') {
-      TOC.badge('overview', alertCount > 0 ? alertCount : 0);
-    }
-  }
-
-  // ═══════════════════════════════════════════════════════════════
-  //  S1-F9: Auto-refresh (30s poll)
-  // ═══════════════════════════════════════════════════════════════
-
-  function applyCompletedState(data, isCompleted) {
-    const view = $('#view-overview');
-    if (view) view.classList.toggle('toc-overview-completed', !!isCompleted);
-    if (!isCompleted) return;
-
-    const actionBtn = $('#toc-action-btn');
-    if (actionBtn) {
-      actionBtn.innerHTML = '<i data-lucide="trophy" class="w-4 h-4" aria-hidden="true"></i><span>Results</span>';
-      actionBtn.className = 'flex items-center gap-2 px-4 py-2 rounded-xl bg-theme/15 text-theme border border-theme/30 text-sm font-bold hover:bg-theme/25 transition-colors';
-      actionBtn.removeAttribute('aria-haspopup');
-      actionBtn.setAttribute('data-click', 'TOC.navigate');
-      actionBtn.setAttribute('data-click-args', '["results-achievements"]');
-    }
-
-    const btnFinalize = $('#btn-finalize');
-    if (btnFinalize) btnFinalize.classList.add('hidden');
-    _setText('#stat-in-progress', 0);
-
-    const nextAction = $('#lifecycle-next-action');
-    if (nextAction && !nextAction.innerHTML.trim()) {
-      nextAction.classList.remove('hidden');
-      nextAction.innerHTML = '<div class="mt-4 rounded-xl border border-amber-300/25 bg-amber-300/5 px-4 py-3"><div class="flex items-start gap-3"><div class="w-7 h-7 rounded-lg bg-amber-300/15 border border-amber-300/30 text-amber-300 flex items-center justify-center shrink-0"><i data-lucide="trophy" class="w-4 h-4"></i></div><div class="min-w-0 flex-1"><p class="text-[9px] uppercase tracking-[0.2em] text-amber-300 font-black">Next Action</p><p class="text-xs text-white mt-1 leading-relaxed">Review results, payouts, archive.</p></div><button class="shrink-0 px-3 py-1.5 rounded-lg bg-amber-300/10 border border-amber-300/30 text-[10px] font-black uppercase tracking-widest text-amber-200 hover:bg-amber-300/20 transition-colors" data-click="TOC.navigate" data-click-args="[&quot;results-achievements&quot;]">Open Results</button></div></div>';
-    }
-    if (typeof lucide !== 'undefined') lucide.createIcons();
-  }
-
-  function startAutoRefresh() {
-    stopAutoRefresh();
-    if (window.TOC && TOC.isTerminalStatus && TOC.isTerminalStatus()) return;
-    _refreshTimer = setInterval(() => {
-      // Only refresh if overview tab is visible
-      const panel = $('[data-tab-content="overview"]');
-      if (!document.hidden && panel && !panel.classList.contains('hidden-view')) {
-        load({ background: true });
-      }
-    }, OVERVIEW_REFRESH_MS);
-  }
-
-  function stopAutoRefresh() {
-    if (_refreshTimer) { clearInterval(_refreshTimer); _refreshTimer = null; }
-  }
-
-  // ═══════════════════════════════════════════════════════════════
-  //  Alert dismiss
-  // ═══════════════════════════════════════════════════════════════
-
-  async function dismissAlert(title, alertId) {
-    addDismissed(title);
-    // Fire-and-forget server dismiss
-    TOC.fetch(`${API}/alerts/${alertId}/dismiss/`, { method: 'POST' }).catch(() => {});
-    // Re-render alerts from last data
-    const el = $(`[data-alert-title="${CSS.escape(title)}"]`);
-    if (el) { el.style.opacity = '0'; el.style.transform = 'translateX(20px)'; setTimeout(() => el.remove(), 200); }
-    // Update counter
-    const counter = $('#alerts-count');
-    if (counter) {
-      const current = parseInt(counter.textContent) || 0;
-      const next = Math.max(0, current - 1);
-      counter.textContent = next;
-      if (next === 0) counter.classList.add('hidden');
-    }
-  }
-
-  // ═══════════════════════════════════════════════════════════════
-  //  Helpers
-  // ═══════════════════════════════════════════════════════════════
-
-  function _esc(s) { const d = document.createElement('div'); d.textContent = s || ''; return d.innerHTML; }
-  function _attr(s) { return (s || '').replace(/'/g, "\\'").replace(/"/g, '&quot;'); }
-  function _setText(sel, val) { var el = $(sel); if (el) el.textContent = val; }
-
-  function setOverviewLoading(isLoading) {
-    LOADING_IDS.forEach(function (sel) {
-      var el = $(sel);
-      if (!el) return;
-      el.classList.toggle('toc-loading-value', !!isLoading);
-    });
-  }
-
-  function _relativeTime(date) {
-    const now = new Date();
-    const diff = date - now;
-    if (diff < 0) return 'Passed';
-    const hours = Math.floor(diff / 3600000);
-    const mins = Math.floor((diff % 3600000) / 60000);
-    if (hours > 24) return `${Math.floor(hours / 24)}d`;
-    if (hours > 0) return `${hours}h ${mins}m`;
-    return `${mins}m`;
-  }
-
-  function _timeAgo(date) {
-    const diffMs = Date.now() - date.getTime();
-    if (diffMs < 0) return _relativeTime(date);
-    const sec = Math.floor(diffMs / 1000);
-    if (sec < 60) return 'just now';
-    if (sec < 3600) return `${Math.floor(sec / 60)}m ago`;
-    if (sec < 86400) return `${Math.floor(sec / 3600)}h ago`;
-    return `${Math.floor(sec / 86400)}d ago`;
-  }
-
-  function _feedVisual(entry) {
-    const text = String((entry && entry.title) || '') + ' ' + String((entry && entry.message) || '');
-    const t = text.toLowerCase();
-    if ((entry && entry.is_important) || t.includes('urgent') || t.includes('critical')) {
-      return { symbol: '🚨', icon: 'siren', label: 'Urgent', tone: 'bg-dc-danger/10 text-dc-danger border border-dc-danger/20' };
-    }
-    if (t.includes('draw') || t.includes('schedule') || t.includes('time')) {
-      return { symbol: '🗓️', icon: 'calendar-clock', label: 'Schedule', tone: 'bg-dc-warning/10 text-dc-warning border border-dc-warning/20' };
-    }
-    if (t.includes('stream') || t.includes('live')) {
-      return { symbol: '📡', icon: 'radio', label: 'Live', tone: 'bg-dc-info/10 text-dc-info border border-dc-info/20' };
-    }
-    if (t.includes('result') || t.includes('winner') || t.includes('qualified')) {
-      return { symbol: '🏆', icon: 'trophy', label: 'Result', tone: 'bg-dc-success/10 text-dc-success border border-dc-success/20' };
-    }
-    return { symbol: '📣', icon: 'megaphone', label: 'Update', tone: 'bg-theme/10 text-theme border border-theme/20' };
-  }
-
-  function _tabLabel(tab) {
-    if (!tab) return 'Tab';
-    return String(tab)
-      .replace(/_/g, ' ')
-      .replace(/\b\w/g, function (c) { return c.toUpperCase(); });
-  }
-
-  // ═══════════════════════════════════════════════════════════════
-  //  Countdown Timers
-  // ═══════════════════════════════════════════════════════════════
-
-  let _countdownTimers = [];
-
-  function renderCountdowns(countdowns) {
-    const container = $('#overview-countdowns');
-    if (!container) return;
-
-    // Stop any existing tickers
-    _countdownTimers.forEach(id => clearInterval(id));
-    _countdownTimers = [];
-
-    if (!countdowns || !countdowns.length) {
-      container.classList.add('hidden');
-      return;
-    }
-
-    container.classList.remove('hidden');
-    container.innerHTML = '';
-
-    // Map countdown types to colors
-    const typeColor = {
-      registration: 'text-dc-info border-dc-info/30 bg-dc-info/5',
-      start: 'text-dc-success border-dc-success/30 bg-dc-success/5',
-      match: 'text-theme border-theme/30 bg-theme/5',
-      checkin: 'text-dc-warning border-dc-warning/30 bg-dc-warning/5',
-    };
-    const typeIcon = {
-      registration: 'user-plus',
-      start: 'play-circle',
-      match: 'swords',
-      checkin: 'user-check',
-    };
-
-    // Create card for each countdown
-    countdowns.forEach((cd, idx) => {
-      const cardId = `cd-card-${idx}`;
-      const colorClass = typeColor[cd.type] || 'text-dc-text border-dc-border/30 bg-dc-surface/50';
-      const icon = typeIcon[cd.type] || 'clock';
-
-      const card = document.createElement('div');
-      card.id = cardId;
-      card.className = `flex items-center gap-3 px-4 py-3 rounded-xl border ${colorClass} min-w-[200px]`;
-      card.innerHTML = `
-        <i data-lucide="${icon}" class="w-4 h-4 shrink-0"></i>
-        <div>
-          <div class="text-[10px] uppercase tracking-widest opacity-70">${cd.label}</div>
-          <div class="text-sm font-bold font-mono" id="cd-time-${idx}">--:--:--</div>
-        </div>`;
-      container.appendChild(card);
-
-      // Live tick
-      let seconds = cd.seconds_remaining;
-      let timerId;
-      function tick() {
-        if (seconds <= 0) {
-          const el = $(`#cd-time-${idx}`);
-          if (el) el.textContent = 'Now!';
-          if (timerId) clearInterval(timerId);
-          return;
-        }
-        const d = Math.floor(seconds / 86400);
-        const h = Math.floor((seconds % 86400) / 3600);
-        const m = Math.floor((seconds % 3600) / 60);
-        const s = seconds % 60;
-        const el = $(`#cd-time-${idx}`);
-        if (el) {
-          if (d > 0) {
-            el.textContent = `${d}d ${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
-          } else {
-            el.textContent = `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
-          }
-        }
-        seconds--;
-      }
-      tick();
-      timerId = setInterval(tick, 1000);
-      _countdownTimers.push(timerId);
-    });
-
-    _reinitIcons();
-  }
-
-  function _reinitIcons() {
-    if (typeof lucide !== 'undefined') {
-      try { lucide.createIcons(); } catch (e) { /* ignore */ }
-    }
-  }
-
-  // ═══════════════════════════════════════════════════════════════
-  //  Public API — attach to window.TOC.overview
-  // ═══════════════════════════════════════════════════════════════
-
-  window.TOC = window.TOC || {};
-  window.TOC.overview = {
-    load,
-    startAutoRefresh,
-    stopAutoRefresh,
-    openFreeze,
-    executeFreeze,
-    executeUnfreeze,
-    executeFinalize,
-    openFinalizeModal,
-    dismissAlert,
-    refreshActionQueue: function () { load(); },
-    refreshActivityLog: loadActivityLog,
-    refreshQuickStats: loadQuickStats,
-    refreshTournamentFeed: loadTournamentFeed,
-  };
-
-  // Auto-init when DOM ready
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', _boot);
-  } else {
-    _boot();
-  }
-
-  function _init() {
-    wireTournamentFeedControls();
-    if (overviewSnapshot) {
-      load({ background: true });
-    } else {
+      TOC.toast(result.message || 'The event is running again.', 'success');
       load();
+    } catch (e) {
+      TOC.toast(e.message || 'The event did not resume.', 'error');
     }
-    startAutoRefresh();
   }
 
-  function _boot() {
-    const audit = $('#overview-audit-details');
-    audit?.addEventListener('toggle', () => {
-      if (audit.open && !auditLoaded) loadActivityLog();
-    });
-    const activeTab = (window.location.hash || '#overview').replace('#', '') || 'overview';
-    if (activeTab === 'overview' && !_refreshTimer) {
-      _init();
-    }
+  function start() {
+    load({ background: true });
+    if (timer || TOC.isTerminalStatus()) return;
+    timer = setInterval(() => { if (!document.hidden) load({ background: true }); }, REFRESH_MS);
+  }
+  function stop() { clearInterval(timer); timer = null; }
 
-    document.addEventListener('toc:tab-changed', function (e) {
-      if (e.detail && e.detail.tab === 'overview') {
-        if (!_refreshTimer) {
-          _init();
-        }
-      } else {
-        stopAutoRefresh();
-      }
-    });
+  /* The guide opens by itself once, on the visit right after the event was made. */
+  function openGuide() { TOC.drawer.open('From draft to results', $('#toc-guide').innerHTML); }
+  document.querySelectorAll('[data-open-onboarding]').forEach((button) => button.addEventListener('click', openGuide));
+  $('#toc-drawer-body').addEventListener('click', ({ target }) => { if (target.closest('.tc-guide a')) TOC.drawer.close(); });
+  if ($('#toc-onboarding-banner')) {
+    history.replaceState(history.state, '', location.pathname + location.hash);
+    openGuide();
   }
 
+  document.addEventListener('toc:tab-changed', (event) => (event.detail.tab === 'overview' ? start() : stop()));
+  window.TOC.overview = { load, openFreeze, executeFreeze, executeUnfreeze };
 })();

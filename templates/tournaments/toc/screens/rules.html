@@ -1,0 +1,34 @@
+<div id="view-rules" data-tab-content="rules" class="hidden-view">
+    <header class="tc-head">
+        <div><h1>{{ tab.label }}</h1><p>{{ tab.hint }}</p></div>
+        <div class="tc-head__actions"><a class="tc-btn" href="{{ toc_detail_page_url }}?view_as=spectator#rules" target="_blank" rel="noopener"><i data-lucide="eye" aria-hidden="true"></i>See it as a player</a></div>
+    </header>
+    <div id="rules-old" class="tc-notice" hidden></div>
+    <div class="tc-split">
+        <form id="rules-form" class="tc-stack" data-submit-action="TOC.rules.save">
+            <section class="tc-card tc-form">
+                <div class="tc-form-head"><div><h2>Event rules</h2><p class="tc-hint">Shown on the event page, in the player hub and before players sign up.</p></div>
+                    <button type="button" id="rules-starter" class="tc-btn is-sm" data-click="TOC.rules.useStarter" hidden><i data-lucide="file-plus-2" aria-hidden="true"></i>Start from an example</button></div>
+                <textarea id="rules-text" name="rules_text" hidden></textarea>
+                <div class="tournament-editor"><div id="rules-toolbar"></div><div id="rules-editor" class="tournament-editor-body" contenteditable="true" data-placeholder="Write your rules, or start from an example."></div></div>
+            </section>
+            <section class="tc-card tc-form">
+                <div><h2>Terms</h2><p class="tc-hint">Legal or payment terms that are not about how matches are played.</p></div>
+                <textarea id="rules-terms" name="terms_and_conditions" class="tc-input" rows="5" aria-label="Terms"></textarea>
+                <label class="tc-option"><span><strong>Players must accept before they sign up</strong><small>They tick a box for the rules and terms</small></span><input type="checkbox" name="require_terms_acceptance" class="toc-switch" role="switch"></label>
+            </section>
+            <div class="tc-savebar"><span id="rules-state" class="tc-hint" aria-live="polite"></span><button type="submit" class="tc-btn tc-btn-primary">Save rules</button></div>
+        </form>
+        <aside class="tc-stack">
+            <section class="tc-card tc-form">
+                <div><h2>PDF files</h2><p class="tc-hint">Optional. The player hub shows the rules PDF instead of your text when there is one.</p></div>
+                <div id="rules-files" class="tc-stack"></div>
+            </section>
+            <form id="rules-match" class="tc-card tc-form" data-submit-action="TOC.rules.saveMatch" hidden>
+                <div><h2>Settings inside the game</h2><p class="tc-hint">What to choose when players open the match. They see this in their match room. Leave a field empty to hide it.</p></div>
+                <div id="rules-match-fields" class="tc-form"></div>
+                <div><button type="submit" class="tc-btn">Save game settings</button></div>
+            </form>
+        </aside>
+    </div>
+</div>

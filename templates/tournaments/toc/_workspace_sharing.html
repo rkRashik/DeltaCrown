@@ -1,34 +1,33 @@
-<div class="toc-sharing" data-workspace-sharing>
-    {% if workspace_quick_url %}
-    <a class="toc-workspace-button toc-copy-quick" href="{{ workspace_quick_url }}" data-workspace-copy><i data-lucide="link" aria-hidden="true"></i> <span>Copy Quick Join link</span></a>
-    {% endif %}
-    <details class="toc-sharing-menu" data-workspace-links>
-        <summary class="toc-workspace-button" aria-label="Share and invite"><i data-lucide="share-2" aria-hidden="true"></i> <span>Share<span class="toc-share-long"> &amp; invite</span></span></summary>
-        <div class="toc-sharing-popover">
-            <h2>Share tournament</h2>
+<div data-workspace-sharing>
+    <details class="tc-pop" data-pop data-workspace-links>
+        <summary class="tc-btn" aria-label="Share event" title="Share event"><i data-lucide="share-2" aria-hidden="true"></i><span>Share</span></summary>
+        <div class="tc-pop__panel toc-sharing-popover">
+            <h2>Share this event</h2>
             {% if workspace_public_url %}
             <div class="toc-share-row">
-                <label for="workspace-event-link">Public event</label>
-                <input id="workspace-event-link" type="url" readonly value="{{ workspace_public_url }}">
-                <a class="toc-workspace-button" href="{{ workspace_public_url }}" data-workspace-copy>Copy event link</a>
+                <label for="workspace-event-link">Event page</label>
+                <input id="workspace-event-link" class="tc-input" type="url" readonly value="{{ workspace_public_url }}">
+                <a class="tc-btn" href="{{ workspace_public_url }}" data-workspace-copy aria-label="Copy event page link">Copy</a>
             </div>
             {% for method in workspace_registration_links %}
             <div class="toc-share-row">
                 <label for="workspace-link-{{ forloop.counter }}">{{ method.label }}</label>
-                <input id="workspace-link-{{ forloop.counter }}" type="url" readonly value="{{ method.url }}">
-                <a class="toc-workspace-button" href="{{ method.url }}" data-workspace-copy aria-label="Copy {{ method.label }} link">Copy</a>
+                <input id="workspace-link-{{ forloop.counter }}" class="tc-input" type="url" readonly value="{{ method.url }}">
+                <a class="tc-btn" href="{{ method.url }}" data-workspace-copy aria-label="Copy {{ method.label }} link">Copy</a>
             </div>
             {% endfor %}
             {% if workspace_invitation %}
-            <label for="workspace-invitation">Invitation text</label>
-            <textarea id="workspace-invitation" rows="3" readonly data-workspace-invitation>{{ workspace_invitation }}</textarea>
-            <button type="button" class="toc-workspace-button" data-workspace-copy-invitation>Copy invitation</button>
+            <div class="tc-field">
+                <label for="workspace-invitation">Invitation message</label>
+                <textarea id="workspace-invitation" class="tc-input" rows="3" readonly data-workspace-invitation>{{ workspace_invitation }}</textarea>
+                <button type="button" class="tc-btn" data-workspace-copy-invitation>Copy message</button>
+            </div>
             {% endif %}
-            <button type="button" class="toc-workspace-button" data-workspace-share hidden>Share event</button>
+            <button type="button" class="tc-btn tc-btn-primary" data-workspace-share hidden>Share event</button>
             {% else %}
-            <p>Share links are available after publication.</p>
+            <p class="tc-hint">You can share links once the event is published.</p>
             {% endif %}
-            {% if workspace_registration_url %}<a class="toc-text-button" href="{{ workspace_registration_url }}">Manage registration channels <i data-lucide="arrow-right" aria-hidden="true"></i></a>{% endif %}
+            {% if workspace_registration_url %}<a class="tc-link" href="{{ workspace_registration_url }}">Choose how players join</a>{% endif %}
         </div>
     </details>
     <span class="toc-copy-status" role="status" data-workspace-feedback></span>

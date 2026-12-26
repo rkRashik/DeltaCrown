@@ -1322,8 +1322,8 @@ class MatchService:
             return False
 
         format_token = str(getattr(tournament, 'format', '') or '').strip().lower()
-        if match.bracket_id and format_token == str(Tournament.GROUP_PLAYOFF).lower():
-            return False  # a playoff tie needs a winner; only the group matches can be drawn
+        if match.bracket_id and format_token in (Tournament.GROUP_PLAYOFF, Tournament.SINGLE_ELIM, Tournament.DOUBLE_ELIM, Tournament.SWISS):
+            return False  # the next round needs a winner; only group and league matches can be drawn
         format_default = format_token in {
             str(Tournament.ROUND_ROBIN).lower(),
             str(Tournament.GROUP_PLAYOFF).lower(),
@@ -1408,12 +1408,15 @@ class MatchService:
         if match.tournament.status in (Tournament.COMPLETED, Tournament.ARCHIVED):
             return 'The tournament is already completed; this result can no longer change the winner.'
         from apps.brackets.models import BracketNode
-        node = BracketNode.objects.select_related('parent_node').filter(match=match).first()
-        parent_match_id = node.parent_node.match_id if node and node.parent_node_id else None
-        if parent_match_id:
+        node = BracketNode.objects.select_related('parent_node', 'bracket').filter(match=match).first()
+        next_match_ids = [node.parent_node.match_id] if node and node.parent_node_id else []
+        if node:
+            from apps.tournaments.services.bracket_service import BracketService
+            next_match_ids += [place.match_id for place, _slot in BracketService.loser_path(node)]
+        for next_match_id in filter(None, next_match_ids):
             # Only an untouched SCHEDULED downstream match may be re-seeded; check-in, ready, live,
             # result, dispute, forfeit or cancelled states (or any recorded check-in) are commitments.
-            downstream = Match.objects.select_for_update().filter(pk=parent_match_id).first()
+            downstream = Match.objects.select_for_update().filter(pk=next_match_id).first()
             if downstream and (
                 downstream.state != Match.SCHEDULED
                 or downstream.participant1_checked_in

@@ -13,6 +13,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
+from apps.tournaments.services.participant_identity import ParticipantIdentityService
 from apps.tournaments.models import (
     Bracket,
     BracketNode,
@@ -23,11 +24,6 @@ from apps.tournaments.models import (
     Registration,
     Tournament,
     TournamentStage,
-)
-from apps.tournaments.models.qualifier_pipeline import (
-    PipelineStage,
-    PromotionRule,
-    QualifierPipeline,
 )
 from apps.tournaments.services.bracket_service import BracketService
 from apps.tournaments.services.group_stage_service import GroupStageService
@@ -629,10 +625,10 @@ class TOCBracketsService:
         into structured 409/403 responses with ``code`` and ``details`` so
         the frontend can show the right confirmation flow.
         """
-        if tournament.format == Tournament.ROUND_ROBIN:
-            # Round Robin uses Group/GroupStage data, not Bracket rows.
+        if tournament.format in (Tournament.ROUND_ROBIN, Tournament.BATTLE_ROYALE):
+            # Leagues and lobbies use Group/GroupStage data, not Bracket rows.
             from apps.tournaments.services.format_strategy import get_strategy
-            get_strategy(Tournament.ROUND_ROBIN).reset_fixtures(
+            get_strategy(tournament.format).reset_fixtures(
                 tournament, force=force, actor=user
             )
             return {"status": "reset", "message": "Fixtures reset. Generate new ones."}
@@ -766,7 +762,6 @@ class TOCBracketsService:
             ):
                 if raw_id:
                     participant_ids.add(raw_id)
-        from apps.tournaments.services.participant_identity import ParticipantIdentityService
         identity_map = ParticipantIdentityService.for_match_participants(
             tournament,
             participant_ids,
@@ -882,19 +877,22 @@ class TOCBracketsService:
 
     @staticmethod
     def reorder_seeds(tournament, seeds: List[Dict], user) -> Dict[str, Any]:
-        """Reorder seeding — expects [{registration_id, seed}] list."""
-        bracket = Bracket.objects.filter(tournament=tournament).first()
-        if not bracket:
-            raise ValueError("No bracket exists. Generate first.")
-        if bracket.is_finalized:
-            raise ValueError("Cannot reorder seeds on a published bracket.")
-
-        seed_map = {s["registration_id"]: s["seed"] for s in seeds}
-        BracketService.apply_seeding(
-            tournament_id=tournament.id,
-            seeding_map=seed_map,
-        )
-        return {"status": "reordered", "count": len(seeds)}
+        """Save seed numbers on the sign-ups; the bracket reads them with the "manual" order. Input: [{registration_id, seed}]."""
+        if Bracket.objects.filter(tournament=tournament).exists():
+            raise ValueError("The bracket is already made. Start it over to change the seeds.")
+        try:
+            wanted = {int(row["registration_id"]): int(row["seed"]) for row in seeds}
+        except (KeyError, TypeError, ValueError):
+            raise ValueError("Every seed needs a player and a number.")
+        if len(set(wanted.values())) != len(wanted) or min(wanted.values(), default=1) < 1:
+            raise ValueError("Give every player a different seed number, starting at 1.")
+        rows = list(Registration.objects.filter(
+            tournament=tournament, id__in=wanted, status=Registration.CONFIRMED, is_deleted=False,
+        ))
+        for row in rows:
+            row.seed = wanted[row.id]
+        Registration.objects.bulk_update(rows, ["seed"])
+        return {"status": "saved", "count": len(rows)}
 
     # ── Group Stage ────────────────────────────────────────────
 
@@ -924,19 +922,9 @@ class TOCBracketsService:
         standings = list(standings_qs)
 
         team_ids = {s.team_id for s in standings if s.team_id}
-        team_name_map: Dict[int, str] = {}
-        if team_ids:
-            try:
-                from apps.organizations.models.team import Team as OrgTeam
-
-                teams = OrgTeam.objects.filter(id__in=team_ids).only('id', 'name')
-                for team in teams:
-                    team_name_map[team.id] = team.name
-            except Exception:
-                pass
-
+        names = ParticipantIdentityService.names(tournament, {s.team_id or s.user_id for s in standings if s.team_id or s.user_id})
         registration_name_map: Dict[int, str] = {}
-        missing_team_ids = team_ids - set(team_name_map.keys())
+        missing_team_ids = team_ids - set(names)
         if missing_team_ids:
             try:
                 name_rows = (
@@ -962,13 +950,12 @@ class TOCBracketsService:
             display_name = '—'
             if standing.team_id:
                 display_name = (
-                    team_name_map.get(standing.team_id)
+                    names.get(standing.team_id)
                     or registration_name_map.get(standing.team_id)
                     or f'Team {standing.team_id}'
                 )
             elif getattr(standing, 'user', None):
-                user = standing.user
-                display_name = getattr(user, 'username', '') or str(standing.user_id)
+                display_name = names.get(standing.user_id) or standing.user.username
             elif standing.user_id:
                 display_name = str(standing.user_id)
 
@@ -1460,6 +1447,8 @@ class TOCBracketsService:
         schedule_read_model = MatchReadModel.for_tournament(tournament)
         schedule_view_by_id = {v['match_id']: v for v in schedule_read_model.list()}
 
+        names = ParticipantIdentityService.names(tournament, participant_ids | {
+            view.get(key) for view in schedule_view_by_id.values() for key in ('participant1_id', 'participant2_id') if view.get(key)})
         rounds = {}
         all_serialized = []
         for m in matches:
@@ -1531,6 +1520,8 @@ class TOCBracketsService:
                     serialized["participant2_logo_url"] = c_p2_logo
                 if canonical_view.get('winner_id'):
                     serialized["winner_id"] = canonical_view['winner_id']
+            for side in ("participant1", "participant2"):
+                serialized[f"{side}_name"] = names.get(serialized.get(f"{side}_id")) or serialized.get(f"{side}_name")
             lobby_gname = (getattr(m, 'lobby_info', None) or {}).get('group_name') or ''
             gname = lobby_gname or group_lookup.get(serialized.get('participant1_id')) or group_lookup.get(serialized.get('participant2_id')) or ""
             serialized["group_name"] = gname
@@ -1706,6 +1697,8 @@ class TOCBracketsService:
                 key = f"grp:{rn}"
                 order.setdefault(key, (0, 0, rn, 0, ''))
                 row.update(phase_key=key, phase_label=f"{group_word} · Round {rn}" if rn else group_word, code='')
+                if row['lobby']:
+                    row.update(phase_label=group_word, side_a=row['lobby'])
 
         done_states = {'completed', 'forfeit', 'cancelled'}
         phases, current_found = [], False
@@ -2587,45 +2580,6 @@ class TOCBracketsService:
 
         return conflicts
 
-    # ── Qualifier Pipelines ────────────────────────────────────
-
-    @staticmethod
-    def list_pipelines(tournament) -> List[Dict]:
-        """List qualifier pipelines for a tournament."""
-        pipelines = QualifierPipeline.objects.filter(
-            tournament=tournament
-        ).prefetch_related("stages", "stages__promotion_rules_out")
-
-        return [TOCBracketsService._serialize_pipeline(p) for p in pipelines]
-
-    @staticmethod
-    def create_pipeline(tournament, data: Dict, user) -> Dict:
-        pipeline = QualifierPipeline.objects.create(
-            tournament=tournament,
-            name=data["name"],
-            description=data.get("description", ""),
-        )
-        return TOCBracketsService._serialize_pipeline(pipeline)
-
-    @staticmethod
-    def update_pipeline(tournament, pipeline_id: str, data: Dict) -> Dict:
-        pipeline = QualifierPipeline.objects.get(
-            id=pipeline_id, tournament=tournament
-        )
-        for field in ("name", "description", "status"):
-            if field in data:
-                setattr(pipeline, field, data[field])
-        pipeline.save()
-        return TOCBracketsService._serialize_pipeline(pipeline)
-
-    @staticmethod
-    def delete_pipeline(tournament, pipeline_id: str):
-        QualifierPipeline.objects.filter(
-            id=pipeline_id, tournament=tournament
-        ).delete()
-
-    # ── Serializers ───────────────────────────────────────────
-
     @staticmethod
     def _serialize_bracket(bracket) -> Dict:
         return {
@@ -2684,9 +2638,9 @@ class TOCBracketsService:
         p2_logo = ''
         p1_identity = (identity_map or {}).get(int(p1_id)) if p1_id else None
         p2_identity = (identity_map or {}).get(int(p2_id)) if p2_id else None
-        if p1_identity and TOCBracketsService._is_placeholder_name(p1_name):
+        if p1_identity:
             p1_name = p1_identity.get('name') or p1_name
-        if p2_identity and TOCBracketsService._is_placeholder_name(p2_name):
+        if p2_identity:
             p2_name = p2_identity.get('name') or p2_name
         if p1_identity:
             p1_logo = (
@@ -2830,6 +2784,7 @@ class TOCBracketsService:
         p2_name = m.participant2_name
         p1_logo = ''
         p2_logo = ''
+        first, second = ParticipantIdentityService.sides(m, {})
         if is_team and team_map:
             if m.participant1_id and m.participant1_id in team_map:
                 p1_name = team_map[m.participant1_id]['name']
@@ -2839,6 +2794,7 @@ class TOCBracketsService:
                 p2_logo = team_map[m.participant2_id]['logo_url']
         return {
             "id": m.id,
+            "lobby": '' if second else first,  # battle royale: a name instead of two sides
             "round_number": m.round_number,
             "match_number": m.match_number,
             "participant1_id": m.participant1_id,
@@ -2863,38 +2819,4 @@ class TOCBracketsService:
             "stream_url": m.stream_url or "",
             "best_of": getattr(m, 'best_of', 1) or 1,
             "game_scores": TOCBracketsService._safe_game_scores(m),
-        }
-
-    @staticmethod
-    def _serialize_pipeline(pipeline) -> Dict:
-        stages = []
-        for s in pipeline.stages.all().order_by("order"):
-            rules_out = []
-            for r in s.promotion_rules_out.all():
-                rules_out.append({
-                    "id": str(r.id),
-                    "to_stage_id": str(r.to_stage_id),
-                    "criteria": r.criteria,
-                    "value": r.value,
-                    "auto_promote": r.auto_promote,
-                })
-            stages.append({
-                "id": str(s.id),
-                "name": s.name,
-                "format": s.format,
-                "max_teams": s.max_teams,
-                "order": s.order,
-                "tournament_stage_id": (
-                    str(s.tournament_stage_id) if s.tournament_stage_id else None
-                ),
-                "promotion_rules": rules_out,
-            })
-
-        return {
-            "id": str(pipeline.id),
-            "name": pipeline.name,
-            "description": pipeline.description,
-            "status": pipeline.status,
-            "stages": stages,
-            "created_at": pipeline.created_at.isoformat(),
         }

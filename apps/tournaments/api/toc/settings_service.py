@@ -33,7 +33,7 @@ from django.db import transaction
 from django.utils.dateparse import parse_datetime
 from django.utils import timezone
 
-from apps.tournaments.models import Tournament
+from apps.tournaments.models import Bracket, GroupStage, Match, Registration, Tournament
 from apps.tournaments.models.form_configuration import TournamentFormConfiguration
 from apps.tournaments.models.game_config import (
     BRScoringMatrix,
@@ -46,7 +46,9 @@ from apps.tournaments.models.game_config import (
 )
 from apps.tournaments.models.payment_config import TournamentPaymentMethod
 from apps.tournaments.services import passport_policy, quick_join_service
+from apps.tournaments.services.group_stage_service import GroupStageService
 from apps.tournaments.services.public_presentation import public_description
+from apps.tournaments.services.match_settings import fields_for
 from apps.tournaments.services.rich_text import RICH_TEXT_FIELDS, clean_rich_text_source, render_rich_text
 from apps.tournaments.services.lobby_policy_profile import (
     apply_lobby_policy_capabilities,
@@ -626,6 +628,29 @@ class TOCSettingsService:
         return merged
 
     @staticmethod
+    def _matches_exist(tournament: Tournament) -> bool:
+        return (
+            Match.objects.filter(tournament=tournament, is_deleted=False).exists()
+            or Bracket.objects.filter(tournament=tournament).exists()
+        )
+
+    @staticmethod
+    def _sign_ups_exist(tournament: Tournament) -> bool:
+        return Registration.objects.filter(tournament=tournament, is_deleted=False).exclude(
+            status__in=[Registration.REJECTED, Registration.CANCELLED, Registration.DRAFT],
+        ).exists()
+
+    @staticmethod
+    def _get_play_settings(tournament: Tournament) -> dict:
+        stage = GroupStage.objects.filter(tournament=tournament).order_by("-created_at").first()
+        points = GroupStageService.points_system(tournament, stage.config if stage else None)
+        config = GameMatchConfig.objects.filter(tournament=tournament).first()
+        return {
+            "default_match_format": config.default_match_format if config else "bo1",
+            **{f"points_{outcome}": points[outcome] for outcome in ("win", "draw", "loss")},
+        }
+
+    @staticmethod
     def get_settings(tournament: Tournament) -> dict:
         """Return editable tournament fields grouped by section (1:1 model parity)."""
         t = tournament
@@ -684,7 +709,10 @@ class TOCSettingsService:
                 "require_game_passport": passport_policy.passport_required(t),
                 "passport_optional_supported": passport_policy.optional_supported(t),
                 "passport_policy_locked": passport_policy.policy_locked(t),
+                "format_locked": TOCSettingsService._matches_exist(t),
+                "participation_locked": TOCSettingsService._sign_ups_exist(t),
             },
+            "play": TOCSettingsService._get_play_settings(t),
             "dates": {
                 "registration_start": (
                     t.registration_start.astimezone(event_zone).isoformat() if t.registration_start else None
@@ -760,6 +788,18 @@ class TOCSettingsService:
                 "meta_description": getattr(t, "meta_description", "") or "",
                 "meta_keywords": getattr(t, "meta_keywords", []) or [],
             },
+        }
+
+    @staticmethod
+    def _settings_error(fields: dict, sections: dict) -> dict:
+        return {
+            "error": {
+                "type": "validation",
+                "code": "settings_validation_failed",
+                "message": "Please fix the highlighted settings fields and try again.",
+                "fields": fields,
+                "sections": sections,
+            }
         }
 
     @staticmethod
@@ -864,6 +904,8 @@ class TOCSettingsService:
         event_zone = _event_timezone(data.get("timezone_name") or tournament.timezone_name)
         date_fields = ("registration_start", "registration_end", "tournament_start", "tournament_end")
         for field in date_fields:
+            if data.get(field) == "":
+                data[field] = None
             parsed = _parse_settings_datetime(data.get(field))
             if parsed is not None:
                 data[field] = timezone.make_aware(parsed, event_zone) if timezone.is_naive(parsed) else parsed
@@ -876,16 +918,29 @@ class TOCSettingsService:
             existing_dates={field: getattr(tournament, field) for field in date_fields},
             existing={field: getattr(tournament, field, None) for field in ("entry_fee_amount", "no_show_timeout_minutes")},
         )
+        if data.get("format", tournament.format) != tournament.format and TOCSettingsService._matches_exist(tournament):
+            field_errors["format"] = ["The matches are already made. Start the bracket again to change the format."]
+        if (
+            data.get("participation_type", tournament.participation_type) != tournament.participation_type
+            and TOCSettingsService._sign_ups_exist(tournament)
+        ):
+            field_errors["participation_type"] = ["Sign-ups already came in, so this cannot change."]
+        points = {}
+        for outcome in ("win", "draw", "loss"):
+            if (key := f"points_{outcome}") in data:
+                try:
+                    points[outcome] = int(data[key])
+                except (TypeError, ValueError):
+                    field_errors[key] = ["Enter a whole number."]
+        if points and not any(key.startswith("points_") for key in field_errors):
+            points = {**GroupStageService.points_system(tournament), **points}
+            if not 100 >= points["win"] > points["loss"] >= -100 or not points["win"] >= points["draw"] >= points["loss"]:
+                field_errors[f"points_{next(key for key in ('win', 'draw', 'loss') if f'points_{key}' in data)}"] = [
+                    "A win must give the most points and a loss the fewest."]
+        if data.get("default_match_format", "bo1") not in ("bo1", "bo3", "bo5", "bo7"):
+            field_errors["default_match_format"] = ["Choose one of the lengths in the list."]
         if field_errors or section_errors:
-            return {
-                "error": {
-                    "type": "validation",
-                    "code": "settings_validation_failed",
-                    "message": "Please fix the highlighted settings fields and try again.",
-                    "fields": field_errors,
-                    "sections": section_errors,
-                }
-            }
+            return TOCSettingsService._settings_error(field_errors, section_errors)
 
         config = tournament.config if isinstance(tournament.config, dict) else {}
         config = dict(config)
@@ -902,6 +957,11 @@ class TOCSettingsService:
             data["enable_check_in"] = TOCSettingsService._coerce_bool(data.get("require_check_in"), default=False)
         elif "enable_check_in" in data and "require_check_in" not in data:
             data["require_check_in"] = TOCSettingsService._coerce_bool(data.get("enable_check_in"), default=False)
+
+        if points:
+            config["points_system"] = points
+            tournament.config = config
+            config_changed = True
 
         if "require_game_passport" in data:
             required = TOCSettingsService._coerce_bool(data.get("require_game_passport"), default=True)
@@ -1092,6 +1152,13 @@ class TOCSettingsService:
                 setattr(tournament, key, value)
                 changed.append(key)
 
+        # The model's own rules catch what the checks above do not: choices, lengths and number types.
+        try:
+            tournament.clean_fields(exclude={field.name for field in tournament._meta.fields} - set(changed))
+        except DjangoValidationError as exc:
+            tournament.refresh_from_db()
+            return TOCSettingsService._settings_error(exc.message_dict, {})
+
         if config_changed or entry_policy_changed:
             changed.append("config")
 
@@ -1111,6 +1178,14 @@ class TOCSettingsService:
             tournament.save(
                 update_fields=unique_fields + ["updated_at"] if hasattr(tournament, "updated_at") else unique_fields
             )
+
+        if "default_match_format" in data:
+            GameMatchConfig.objects.update_or_create(
+                tournament=tournament, defaults={"default_match_format": data["default_match_format"]},
+            )
+        if points:
+            for stage_id in GroupStage.objects.filter(tournament=tournament).values_list("id", flat=True):
+                GroupStageService.calculate_group_standings(stage_id, include_scored_data=False)
 
         # If a date that affects the lifecycle pipeline changed, clear any stuck
         # cooldown cache keys so the next cron cycle re-evaluates immediately.
@@ -1450,7 +1525,7 @@ class TOCSettingsService:
     # ------------------------------------------------------------------
 
     @staticmethod
-    def get_game_config(tournament: Tournament) -> dict | None:
+    def get_game_config(tournament: Tournament) -> dict:
         try:
             cfg = tournament.game_match_config
         except GameMatchConfig.DoesNotExist:
@@ -1460,8 +1535,6 @@ class TOCSettingsService:
         tournament_match_settings = TOCSettingsService._safe_json_dict(getattr(tournament, "match_settings", {}))
 
         source_match_settings = cfg_match_settings or tournament_match_settings
-        if cfg is None and not source_match_settings:
-            return None
 
         ms = TOCSettingsService._normalize_match_settings_payload(tournament, source_match_settings)
 
@@ -1474,6 +1547,10 @@ class TOCSettingsService:
             "enable_veto": bool(getattr(cfg, "enable_veto", False)) if cfg else False,
             "veto_type": getattr(cfg, "veto_type", "standard") if cfg else "standard",
             "veto_sequence": ms.get("veto_sequence", []),
+            "match_fields": [
+                {"key": key, "label": label, "type": kind, "example": example}
+                for key, label, kind, example in fields_for(ms["game_key"])
+            ],
         }
 
     @staticmethod
@@ -2152,6 +2229,10 @@ class TOCSettingsService:
                 validate_image_upload(uploaded_file)
             except DjangoValidationError as exc:
                 return {"error": "Use a JPG, PNG, GIF or WebP image." if exc.code == "invalid_file_type" else " ".join(exc.messages)}
+
+        elif uploaded_file.size > 10 * 1024 * 1024 or uploaded_file.read(5) != b"%PDF-":
+            return {"error": "Use a PDF file up to 10 MB."}
+        uploaded_file.seek(0)
 
         file_field = getattr(tournament, field_name)
         file_field.save(uploaded_file.name, uploaded_file, save=False)

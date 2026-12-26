@@ -1,0 +1,51 @@
+{% load static %}
+<aside id="toc-sidebar" class="tc-side" aria-label="Event workspace">
+    <div class="tc-brand">
+        <a href="/" class="flex items-center gap-2"><img class="tc-logo-light" src="{% static brand.symbol_light %}" alt="" width="24" height="24"><img class="tc-logo-dark" src="{% static brand.symbol_dark %}" alt="" width="24" height="24">{{ brand.name }}</a>
+        <button type="button" class="tc-icon-btn tc-side__close" data-close-navigation aria-label="Close menu"><i data-lucide="x" aria-hidden="true"></i></button>
+    </div>
+    <details id="toc-context-card" class="toc-switcher">
+        <summary title="Switch event">
+            {% include "tournaments/toc/_event_icon.html" with event=tournament only %}
+            <span class="toc-switcher-title"><strong>{{ tournament.name }}</strong><small>{{ tournament.game.display_name|default:tournament.game.name }}</small></span>
+            <i data-lucide="chevrons-up-down" aria-hidden="true"></i>
+        </summary>
+        <div class="toc-switcher-menu">
+            <label class="toc-switcher-search"><i data-lucide="search" aria-hidden="true"></i><input type="search" data-tournament-search placeholder="Find an event" aria-label="Find an event"></label>
+            <div class="toc-switcher-events">
+                {% for event in workspace_other_events %}
+                <a class="toc-switcher-event" data-tournament-option href="{% url 'toc:hub' event.slug %}">
+                    {% include "tournaments/toc/_event_icon.html" with event=event only %}
+                    <span><strong>{{ event.name }}</strong><small>{{ event.game.display_name|default:event.game.name }}, {{ event.get_status_display|lower }}</small></span>
+                </a>
+                {% empty %}<p class="toc-switcher-empty">You run one event right now.</p>{% endfor %}
+                <p class="toc-switcher-empty" data-tournament-no-results hidden>No event with that name.</p>
+            </div>
+            <div class="toc-switcher-actions">
+                <a class="tc-btn is-sm is-quiet" href="{% url 'tournaments:list' %}">All tournaments</a>
+                <a class="tc-btn is-sm" href="{% url 'tournaments:create' %}"><i data-lucide="plus" aria-hidden="true"></i>New event</a>
+            </div>
+        </div>
+    </details>
+    <nav id="toc-nav" class="tc-nav" aria-label="Event sections">
+        {% for group in workspace_groups %}
+        <div class="tc-nav__group" data-workspace-section="{{ group.id }}" {% if group.active %}data-open{% endif %}>
+            {% if group.tabs|length == 1 %}{% with tab=group.tabs.0 %}
+            <a class="tc-nav__item toc-nav-btn" href="{{ tab.url }}" title="{{ tab.hint }}" {% if tab.page %}data-page="{{ tab.id }}"{% else %}data-tab="{{ tab.id }}"{% endif %} {% if tab.id == workspace_active %}aria-current="page"{% endif %}><i data-lucide="{{ group.icon }}" aria-hidden="true"></i>{{ group.label }}<span class="tc-count hidden" data-badge="{{ tab.id }}"></span></a>
+            {% endwith %}{% else %}
+            <a class="tc-nav__item" href="{{ group.tabs.0.url }}"><i data-lucide="{{ group.icon }}" aria-hidden="true"></i>{{ group.label }}<span class="tc-count hidden" data-group-badge="{{ group.id }}"></span></a>
+            <div class="tc-nav__sub">
+                {% for tab in group.tabs %}
+                <a class="tc-nav__item toc-nav-btn" href="{{ tab.url }}" title="{{ tab.hint }}" {% if tab.page %}data-page="{{ tab.id }}"{% else %}data-tab="{{ tab.id }}"{% endif %} {% if tab.id == workspace_active %}aria-current="page"{% endif %}>{{ tab.label }}<span class="tc-count hidden" data-badge="{{ tab.id }}"></span></a>
+                {% endfor %}
+            </div>
+            {% endif %}
+        </div>
+        {% endfor %}
+    </nav>
+    <div class="tc-side__foot">
+        <span class="tc-side__user">{{ request.user.username }}</span>
+        {% if toc_is_hub %}<button type="button" class="tc-icon-btn" data-open-onboarding aria-label="Organizer guide" title="Organizer guide"><i data-lucide="circle-help" aria-hidden="true"></i></button>{% endif %}
+        <button type="button" class="tc-icon-btn" data-theme-toggle aria-label="Light or dark" title="Light or dark"><i data-lucide="sun-moon" aria-hidden="true"></i></button>
+    </div>
+</aside>
