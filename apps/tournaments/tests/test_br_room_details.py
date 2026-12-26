@@ -36,8 +36,12 @@ def test_room_details_reach_confirmed_players_only(client, django_user_model):
     client.force_login(player)
     seen = client.get(hub).json()['br_lobbies'][0]
     assert (seen['room_code'], seen['room_password'], seen['map_name']) == ('774421', 'gg12', 'Purgatory')
+    home, page = reverse('tournaments:tournament_hub', args=[event.slug]), reverse('tournaments:detail', args=[event.slug])
+    assert 'Room ID 774421, password gg12' in client.get(home).content.decode()
+    assert 'Your next lobby' in client.get(page).content.decode()
     client.force_login(waiting)
-    assert '774421' not in client.get(hub).content.decode()
+    for url in (hub, home, page):
+        assert '774421' not in client.get(url).content.decode()
 
 
 def test_scored_lobbies_give_one_table_everywhere_and_greet_the_winner(client, django_user_model):

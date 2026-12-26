@@ -1,6 +1,6 @@
 {% load tournament_filters %}
 <section class="dx-tbl dx-card{% if cls %} {{ cls }}{% endif %}" aria-label="{{ g.name }}">
-  <header class="dx-tbl__top"><b>{% if dx.has_groups %}{{ g.name }}{% endif %}</b><span>{% if g.mine %}Your group{% if g.note %} · {% endif %}{% endif %}{{ g.note }}</span></header>
+  <header class="dx-tbl__top"><b>{% if dx.has_groups %}{{ g.name }}{% endif %}</b><span>{% if g.mine and dx.has_groups %}Your group{% if g.note %} · {% endif %}{% endif %}{{ g.note }}</span></header>
   <div class="dx-tr dx-tr--h" aria-hidden="true"><span>#</span><span>{{ dx.terms.unit }}</span><span>P</span><span class="c-wdl">{% if dx.kind == 'sport' %}W-D-L{% elif dx.kind == 'br' %}Wins{% else %}W-L{% endif %}</span><span>{{ dx.terms.diff }}</span><span class="c-form">Form</span><span>Pts</span></div>
   {% for r in g.rows %}{% if not limit or forloop.counter <= limit or r.is_me %}
   <div class="dx-tr{% if r.zone %} z-{{ r.zone }}{% endif %}{% if r.is_me %} is-me{% endif %}">

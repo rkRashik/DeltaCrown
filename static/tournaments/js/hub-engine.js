@@ -724,6 +724,8 @@ const HubEngine = (() => {
 
   function _normalizeTab(rawTab) {
     if (!rawTab) return null;
+    // Every squad plays every lobby, so the schedule and "my matches" are one list.
+    if (rawTab === 'schedule' && _shell?.dataset.tournamentFormat === 'battle_royale') return 'matches';
     if (HUB_TABS.has(rawTab)) return rawTab;
     return TAB_ALIASES[rawTab] || null;
   }

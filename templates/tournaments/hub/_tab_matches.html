@@ -7,7 +7,7 @@
 
   <header class="hx-head">
     <div>
-      <h2>{% if tournament.format == 'battle_royale' %}My lobbies{% else %}My matches{% endif %}</h2>
+      <h2>{% if tournament.format == 'battle_royale' %}Lobbies{% else %}My matches{% endif %}</h2>
       <p data-hub-timezone></p>
     </div>
   </header>
@@ -29,7 +29,6 @@
 
   {% comment %}── Active ─{% endcomment %}
   <section class="hx-mmwrap">
-    {% if tournament.format == 'battle_royale' %}<div class="hx-card__h"><h2>Lobbies</h2></div>{% endif %}
     <div id="matches-skeleton" class="hx-skel" aria-hidden="true"><span></span><span></span></div>
     <div id="hub-match-cards" class="hx-stack hidden"></div>
     <div id="matches-empty" class="hx-empty hidden">
@@ -37,7 +36,7 @@
       <p><b>Waiting for a match</b>Your matchup appears here once it's confirmed.</p>
       <div class="hx-empty__a">
         <button type="button" class="hx-btn hx-btn--quiet" data-click="HubEngine.switchTab" data-click-args='["rulebook"]'>Rulebook</button>
-        <button type="button" class="hx-btn hx-btn--quiet" data-click="HubEngine.switchTab" data-click-args='["schedule"]'>Fixtures</button>
+        {% if tournament.format != 'battle_royale' %}<button type="button" class="hx-btn hx-btn--quiet" data-click="HubEngine.switchTab" data-click-args='["schedule"]'>Fixtures</button>{% endif %}
       </div>
     </div>
   </section>

@@ -35,12 +35,14 @@
   <button type="button" class="hub-nav-btn" data-hub-tab="overview" data-click="HubEngine.switchTab" data-click-args='["overview"]'>
     <span class="hx-nav__g" data-g="accent"><i data-lucide="house" aria-hidden="true"></i></span><span class="hub-nav-label">Overview</span>
   </button>
+  {% if tournament.format != 'battle_royale' %}
   <button type="button" class="hub-nav-btn" data-hub-tab="schedule" data-click="HubEngine.switchTab" data-click-args='["schedule"]'>
-    <span class="hx-nav__g" data-g="info"><i data-lucide="calendar-days" aria-hidden="true"></i></span><span class="hub-nav-label">{% if tournament.format == 'battle_royale' %}Lobbies{% else %}{{ hub_terms.fixtures|default:"Fixtures" }}{% endif %}</span>
+    <span class="hx-nav__g" data-g="info"><i data-lucide="calendar-days" aria-hidden="true"></i></span><span class="hub-nav-label">{{ hub_terms.fixtures|default:"Fixtures" }}</span>
   </button>
   {% endif %}
+  {% endif %}
   <button type="button" class="hub-nav-btn" data-hub-tab="matches" data-click="HubEngine.switchTab" data-click-args='["matches"]'>
-    <span class="hx-nav__g" data-g="live"><i data-lucide="swords" aria-hidden="true"></i></span><span class="hub-nav-label">{% if tournament.format == 'battle_royale' %}My lobbies{% else %}My matches{% endif %}</span>
+    <span class="hx-nav__g" data-g="live"><i data-lucide="swords" aria-hidden="true"></i></span><span class="hub-nav-label">{% if tournament.format == 'battle_royale' %}Lobbies{% else %}My matches{% endif %}</span>
   </button>
   {% if is_team %}
   <button type="button" class="hub-nav-btn" data-hub-tab="squad" data-click="HubEngine.switchTab" data-click-args='["squad"]'>

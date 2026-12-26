@@ -629,7 +629,7 @@ def _rule_keys(tournament, matches, kind):
               'at': 'Start time' if off == 0 else 'Before the start' if off == -1 else f'{abs(off)} min {"before" if off < 0 else "after"}'} for off, i, t, ti, tx in steps])
 
 
-def _step(context, matches, groups, viewer_ids, terms, slug, page_phase):
+def _step(context, matches, groups, viewer_ids, terms, slug, page_phase, kind):
     """The viewer's one next move: organizer tools, or the participant's match-day step."""
     if context.get('viewer_can_manage') and not context.get('view_as_spectator'):
         return {'tone': 'accent', 'icon': 'settings-2', 'kicker': 'You run this event', 'title': 'Organizer tools',
@@ -638,6 +638,17 @@ def _step(context, matches, groups, viewer_ids, terms, slug, page_phase):
     if not viewer_ids:
         return None
     hub = reverse('tournaments:tournament_hub', kwargs={'slug': slug})
+    if kind == 'br':  # every squad plays every lobby
+        lobby = min((m for m in matches if m['dx']['section'] in ('live', 'next')),
+                    key=lambda m: (m['dx']['section'] != 'live', not m['dx']['ts'], m['dx']['ts']), default=None)
+        if lobby:
+            d, at = lobby['dx'], lobby['dx']['at']
+            live = d['section'] == 'live'
+            return {'tone': 'live' if live else 'accent', 'icon': 'swords' if live else 'calendar-clock',
+                    'kicker': 'Your lobby is live' if live else 'Your next lobby',
+                    'title': d['stage'] if live else f"{at:%a} {at.day} {at:%b} · {d['time']}" if at else 'Time to be set',
+                    'text': f"{' · '.join(x for x in (d['stage'], d['map']) if x)}. The room ID and password are in your Hub.",
+                    'url': f'{hub}#matches', 'label': 'Open my Hub'}
     mine = [m for m in matches if m['dx']['mine']]
 
     def vs(m):
@@ -926,7 +937,7 @@ def build(tournament, context, user):
     thumb = getattr(tournament, 'thumbnail_image', None) or None
 
     bracket_vm = tree_vm if bracket and fmt in ('single_elimination', 'group_playoff') else None
-    step = _step(context, matches, groups, viewer_ids, terms, tournament.slug, page_phase)
+    step = _step(context, matches, groups, viewer_ids, terms, tournament.slug, page_phase, kind)
     stream = context.get('featured_stream') or {}
     layout = _layout(
         page_phase, step=step, feature=feature, feed=feed, snap=snap_group or snap_round, champ=bool(podium or champion),

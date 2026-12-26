@@ -1112,6 +1112,42 @@ def _build_hub_operations_command_center(tournament, payload):
     return payload
 
 
+def _build_hub_lobby_command_center(tournament, payload, now):
+    """Every squad plays every lobby, so the next step is the next lobby and its room details."""
+    from apps.tournaments.services.match_lobby_service import public_lobby_info
+
+    lobbies = list(Match.objects.filter(tournament=tournament, is_deleted=False).exclude(state=Match.CANCELLED)
+                   .order_by(models.F('scheduled_time').asc(nulls_last=True), 'match_number', 'id'))
+    todo = [m for m in lobbies if m.state not in (Match.COMPLETED, Match.FORFEIT)]
+    if not lobbies:
+        return payload
+    if not todo:
+        payload.update(
+            show=True, state_key='result_pending', badge_label='All played', badge_tone='success', title='Every lobby is played',
+            subtitle='The organizer publishes the final places next.', hint='Your points are in the table.',
+            countdown_label='Status', countdown_text='Done', cta_label='See the table', cta_action='open_standings')
+        return payload
+    lobby = next((m for m in todo if m.state == Match.LIVE), todo[0])
+    room = public_lobby_info(lobby.lobby_info)
+    code, password, live = room.get('lobby_code'), room.get('password'), lobby.state == Match.LIVE
+    ahead = bool(lobby.scheduled_time and lobby.scheduled_time > now)
+    payload.update(
+        show=True,
+        state_key='live' if live else 'ready' if code else 'scheduled' if lobby.scheduled_time else 'awaiting_schedule',
+        badge_label='Live' if live else 'Room open' if code else 'Next lobby',
+        badge_tone='danger' if live else 'success' if code else 'info',
+        title=' · '.join(x for x in (f"Lobby {room.get('session_number') or lobby.match_number}", room.get('map_name')) if x),
+        subtitle=(f"Room ID {code}{f', password {password}' if password else ''}. Open the game and join." if code
+                  else 'The room ID and password appear here when the organizer opens the lobby.'),
+        hint=f'{len(lobbies) - len(todo)} of {len(lobbies)} lobbies played.',
+        countdown_label='Starts in' if ahead else 'Status', countdown_target=lobby.scheduled_time.isoformat() if ahead else '',
+        countdown_mode='live' if live else 'countdown' if ahead else 'static',
+        countdown_text='' if ahead else 'Now' if lobby.scheduled_time else 'Time not set',
+        scheduled_at=lobby.scheduled_time.isoformat() if lobby.scheduled_time else None,
+        cta_label='Open lobbies', cta_action='open_matches')
+    return payload
+
+
 def _resolve_hub_command_center_core(
     tournament,
     registration,
@@ -1172,6 +1208,8 @@ def _resolve_hub_command_center_core(
     if (tournament.status == Tournament.CANCELLED or not participant_ids
             or getattr(registration, 'status', None) not in (Registration.CONFIRMED, Registration.AUTO_APPROVED)):
         return payload
+    if tournament.format == Tournament.BATTLE_ROYALE:
+        return _build_hub_lobby_command_center(tournament, payload, now)
 
     terminal_states = {
         Match.COMPLETED,
@@ -1741,12 +1779,14 @@ def _resolve_hub_command_center(*args, **kwargs):
         else:
             payload['state_key'] = 'no_match'
     payload.setdefault('opponent_known', False)
-    payload['steps'] = _match_day_steps(payload['state_key']) if payload.get('show') else []
+    lobbies = args[0].format == Tournament.BATTLE_ROYALE  # no per-match check-in or result to send
+    payload['steps'] = _match_day_steps(payload['state_key']) if payload.get('show') and not lobbies else []
 
     # Attendance check-in usually opens before any match exists; it is then the player's next step.
     registration = args[1] if len(args) > 1 else kwargs.get('registration')
     record = kwargs.get('check_in')
-    if (payload['state_key'] == 'no_match' and kwargs.get('check_in_status') == 'open'
+    if ((payload['state_key'] == 'no_match' or lobbies and payload['state_key'] in ('scheduled', 'awaiting_schedule'))
+            and kwargs.get('check_in_status') == 'open'
             and not kwargs.get('is_staff_view')
             and getattr(registration, 'status', '') in (Registration.CONFIRMED, Registration.AUTO_APPROVED)
             and not (record and record.is_checked_in)):
@@ -1813,7 +1853,8 @@ def _build_hub_lifecycle_pipeline(tournament, *, command_center=None, completion
             active_key = 'registered'
 
     # A registrant who is in no drawn match has not been drawn yet, whatever the field looks like.
-    if participant_ids and has_matches and not is_completed and active_key in {'drawn', 'scheduled'}:
+    if (participant_ids and has_matches and not is_completed and active_key in {'drawn', 'scheduled'}
+            and tournament.format != Tournament.BATTLE_ROYALE):
         in_draw = Match.objects.filter(tournament=tournament, is_deleted=False).filter(
             Q(participant1_id__in=participant_ids) | Q(participant2_id__in=participant_ids)
         ).exists()

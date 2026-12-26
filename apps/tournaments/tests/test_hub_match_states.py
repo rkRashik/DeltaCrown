@@ -236,9 +236,9 @@ def test_solo_matches_api_finds_matches_stored_by_registration_id(arena, client)
 
 
 @pytest.mark.parametrize('fmt, shown, hidden', [
-    (Tournament.BATTLE_ROYALE, ['My lobbies', 'Table'], ['Bracket']),
-    (Tournament.SINGLE_ELIM, ['My matches', 'Bracket'], ['Standings', 'My lobbies']),
-    (Tournament.ROUND_ROBIN, ['Fixtures', 'Standings'], ['Bracket', 'My lobbies']),
+    (Tournament.BATTLE_ROYALE, ['Lobbies', 'Table'], ['Bracket', 'Fixtures', 'My matches']),
+    (Tournament.SINGLE_ELIM, ['My matches', 'Bracket'], ['Standings', 'Lobbies']),
+    (Tournament.ROUND_ROBIN, ['Fixtures', 'Standings'], ['Bracket', 'Lobbies']),
 ])
 def test_hub_navigation_uses_the_competition_format_vocabulary(arena, fmt, shown, hidden):
     from django.template.loader import render_to_string
