@@ -211,10 +211,10 @@
   function sentPanel(match) {
     const { submissions, archived_submissions: before = [], media = [], verification_status: check } = current;
     if (!submissions.length && !media.length && !before.length) return '';
-    const verdict = { match: ['is-good', 'Both sent the same score.'], mismatch: ['is-warn', 'The two scores are different. Look at the screenshots and save the right one.'] }[check.code];
+    const verdict = { match: 'Both sent the same score.', mismatch: 'The two scores are different. Look at the screenshots and save the right one.' }[check.code];
     const files = media.map((file) => [TOC.safeUrl(file.file_url || file.url), file]).filter(([link]) => link);
     return `<section class="tc-panel"><div class="tc-panel__head"><h2>What the players sent</h2>${canScore() && submissions.some((sent) => sent.screenshot_url && sent.ocr_status !== 'completed') && READS_SCREENSHOTS ? '<button type="button" class="tc-btn is-sm" data-click="TOC.matches.readSent"><i data-lucide="scan-line" aria-hidden="true"></i>Read the screenshots</button>' : ''}
-      ${verdict ? `<p><span class="tc-badge ${verdict[0]}">${verdict[1]}</span></p>` : ''}</div>
+      </div>${verdict ? `<div class="tc-notice is-flush"><i data-lucide="${check.code === 'match' ? 'check' : 'circle-alert'}" aria-hidden="true"></i><p>${verdict}</p></div>` : ''}
       <div class="tc-rows tc-panel__list">${submissions.map((sent) => sentRow(sent, match)).join('')}
       ${files.map(([link, file]) => `<a class="tc-row" href="${esc(link)}" target="_blank" rel="noopener"><span class="tc-row__icon"><i data-lucide="image" aria-hidden="true"></i></span><span class="tc-row__main"><strong>${esc(file.description || 'Added file')}</strong><small>${TOC.when(file.created_at)}</small></span></a>`).join('')}
       ${before.length ? `<h3 class="tc-rows__title">From before the match was started again</h3>${before.map((sent) => sentRow(sent, match)).join('')}` : ''}</div></section>`;

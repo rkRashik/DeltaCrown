@@ -256,6 +256,7 @@ fieldset.tc-field { display: grid; gap: 8px; }
 .tc-panel__tools { margin: 0; padding: 12px 18px; border-bottom: 1px solid var(--ws-border); }
 @media (max-width: 860px) { .tc-panel__tools { padding-inline: 14px; } .tc-panel__tools .tc-seg { width: 100%; } .tc-panel__tools .tc-seg > button { flex: 1; justify-content: center; } }
 .tc-notice.is-flush { margin: 0 0 16px; }
+.tc-panel > .tc-notice.is-flush { margin: 12px 14px 4px; }
 .tc-facts-list.is-flush { padding: 0; }
 .tc-quote { padding: 13px 15px; border-radius: 11px; background: var(--ws-raised); white-space: pre-line; overflow-wrap: anywhere; }
 button.tc-row__main { text-align: left; }
