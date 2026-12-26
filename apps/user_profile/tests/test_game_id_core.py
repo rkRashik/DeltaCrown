@@ -76,3 +76,11 @@ def test_efootball_shows_the_username_and_never_the_konami_id(player):
     assert done.status_code == 200, done.content
     passport.refresh_from_db()
     assert passport.in_game_name == 'Rashik United' and passport.identity_key == 'abcd-123-456-789'
+
+
+def test_organizers_get_the_real_id_not_the_name():
+    saved = lambda **kw: GameProfile(**kw).player_id
+    assert saved(ign='Rashik', metadata={'ign': 'Rashik', 'game_id': '1234567', 'server_id': '2045'}, discriminator='2045') == '1234567 (2045)'
+    assert saved(ign='Rashik', metadata={'ign': 'Rashik', 'player_id': '51234567'}) == '51234567'
+    assert saved(ign='Rashik', discriminator='BD72', metadata={'riot_id': 'Rashik#BD72'}) == 'Rashik#BD72'
+    assert saved(ign='Rashik FC', metadata={'konami_id': 'private-login', 'username': 'Rashik FC'}) == 'Rashik FC'

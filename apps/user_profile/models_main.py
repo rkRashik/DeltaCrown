@@ -1966,6 +1966,24 @@ class GameProfile(models.Model):
         losses = self.matches_played - wins
         return f"{wins}-{losses}"
     
+    # Never the Konami sign-in ID: this value reaches organizers.
+    PLAYER_ID_FIELDS = (
+        'user_id', 'player_id', 'game_id', 'codm_uid', 'uid', 'pubg_id', 'steam_id', 'epic_id', 'ea_id',
+        'uplay_id', 'xbox_gamertag', 'psn_id', 'owner_id',
+    )
+
+    @property
+    def player_id(self) -> str:
+        """The ID to look this player up with inside the game, as they typed it. Falls back to name#tag."""
+        meta = self.metadata if isinstance(self.metadata, dict) else {}
+        typed = next((str(meta[key]).strip() for key in self.PLAYER_ID_FIELDS if meta.get(key)), '')
+        if typed:
+            return f"{typed} ({meta['server_id']})" if meta.get('server_id') else typed
+        name, tag = (self.ign or '').strip(), (self.discriminator or '').strip()
+        if not (name and tag):
+            return name
+        return f"{name}{tag}" if tag[0] in '#-' else f"{name}#{tag}"
+
     def is_identity_locked(self) -> bool:
         """Check if identity changes are currently locked"""
         if not self.locked_until:

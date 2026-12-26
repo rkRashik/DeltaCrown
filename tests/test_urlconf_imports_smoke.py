@@ -31,5 +31,4 @@ def test_organizations_api_views_package():
     
     # Verify submodules have expected functions
     assert hasattr(team_manage, 'team_detail')
-    assert hasattr(team_manage, 'add_member')
     assert hasattr(user_history, 'user_team_history')

@@ -1074,25 +1074,14 @@ class TOCParticipantService:
             except Exception:
                 pass
 
-        def _build_game_id(passport, fallback: str) -> str:
-            if not passport or not getattr(passport, "ign", None):
-                return fallback or ""
-            ign = passport.ign or ""
-            discriminator = getattr(passport, "discriminator", "") or ""
-            if discriminator:
-                if not discriminator.startswith("#") and not discriminator.startswith("-"):
-                    discriminator = f"#{discriminator}"
-                return f"{ign}{discriminator}"
-            return ign
-
         enriched = []
         for entry in snapshot:
             e = dict(entry)  # shallow copy
             uid = e.get("user_id")
             if uid:
                 passport = passport_map.get(uid)
-                e["game_id"] = _build_game_id(passport, e.get("game_id", "") or "")
-                e["has_passport"] = bool(passport and getattr(passport, "ign", "")) or bool(e.get("game_id"))
+                e["game_id"] = (passport.player_id if passport else "") or e.get("game_id", "") or ""
+                e["has_passport"] = bool(e["game_id"])
                 e["profile_slug"] = slug_map.get(uid, "")
             else:
                 e.setdefault("game_id", "")
@@ -1318,19 +1307,7 @@ class TOCParticipantService:
         except Exception:
             return {}
 
-        ign_map: Dict[int, str] = {}
-        for user_id, passport in passport_map.items():
-            ign = getattr(passport, 'ign', '') or ''
-            if not ign:
-                continue
-            discriminator = getattr(passport, 'discriminator', '') or ''
-            if discriminator:
-                if not discriminator.startswith('#') and not discriminator.startswith('-'):
-                    discriminator = f'#{discriminator}'
-                ign_map[user_id] = f'{ign}{discriminator}'
-            else:
-                ign_map[user_id] = ign
-        return ign_map
+        return {user_id: passport.player_id for user_id, passport in passport_map.items() if passport.player_id}
 
     @classmethod
     def _user_avatar_url(cls, user) -> str:

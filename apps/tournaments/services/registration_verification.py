@@ -59,12 +59,7 @@ class RegistrationVerificationService:
         user_game_ids: dict[int, str] = {}
         if _GameProfile is not None:
             try:
-                game_dn = getattr(getattr(tournament, 'game', None), 'display_name', '') or ''
-                if game_dn:
-                    gp_qs = _GameProfile.objects.filter(
-                        game_display_name__iexact=game_dn
-                    ).exclude(ign='').values('user_id', 'ign')
-                    user_game_ids = {gp['user_id']: gp['ign'] for gp in gp_qs}
+                user_game_ids = {gp.user_id: gp.player_id for gp in _GameProfile.objects.filter(game=tournament.game)}
             except Exception:
                 pass
 
@@ -111,7 +106,7 @@ class RegistrationVerificationService:
                     user_team_map[uid].append((reg.id, reg.team_id))
 
                 # Track game IDs for duplicates.
-                # Snapshot rarely has game_id directly — fall back to GameProfile.ign.
+                # Snapshot rarely has game_id directly — fall back to the saved Game ID.
                 effective_gid = gid_val or (user_game_ids.get(uid, '') if uid else '')
                 if effective_gid:
                     game_id_map[effective_gid.lower()].append((reg.id, name))

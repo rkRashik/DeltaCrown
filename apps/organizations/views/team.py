@@ -266,7 +266,7 @@ def team_manage(request, team_slug, org_slug=None):
                     game_id=team.game_id,
                     status=GameProfile.STATUS_ACTIVE,
                 ).only(
-                    'user_id', 'game_id', 'ign', 'discriminator', 'in_game_name',
+                    'user_id', 'game_id', 'ign', 'discriminator', 'in_game_name', 'metadata',
                     'platform', 'rank_name', 'rank_image', 'rank_points',
                     'peak_rank', 'main_role', 'region',
                     'matches_played', 'win_rate', 'kd_ratio', 'hours_played',
@@ -279,18 +279,7 @@ def team_manage(request, team_slug, org_slug=None):
                 gp = gp_map.get(m.user_id)
                 m.gp_ign = gp.ign if gp else ''
                 m.gp_discriminator = gp.discriminator if gp else ''
-                # Build full Game ID on the fly (ign + discriminator) — resilient to stale in_game_name
-                if gp and gp.ign:
-                    if gp.discriminator:
-                        disc = gp.discriminator
-                        # Ensure separator character is present (some records lack #)
-                        if not disc.startswith('#') and not disc.startswith('-'):
-                            disc = f'#{disc}'
-                        m.gp_in_game_name = f"{gp.ign}{disc}"
-                    else:
-                        m.gp_in_game_name = gp.ign
-                else:
-                    m.gp_in_game_name = ''
+                m.gp_in_game_name = gp.player_id if gp else ''
                 m.gp_platform = gp.platform if gp else ''
                 m.gp_rank_name = gp.rank_name if gp else ''
                 m.gp_rank_image_url = gp.rank_image.url if gp and gp.rank_image else ''

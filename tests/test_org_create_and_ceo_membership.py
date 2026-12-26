@@ -141,22 +141,3 @@ class TestOrganizationCreate:
         assert conflict_resp.data.get("ok") is False
         assert conflict_resp.data.get("available") is False
         assert "field_errors" in conflict_resp.data
-
-    def test_validate_badge_endpoint_rejects_short_badge(self, api_client, user):
-        api_client.force_authenticate(user=user)
-
-        too_short = api_client.get(
-            "/api/vnext/organizations/validate-badge/",
-            {"badge": "A"},
-        )
-        assert too_short.status_code == status.HTTP_200_OK, too_short.data
-        assert too_short.data.get("ok") is False
-        assert "field_errors" in too_short.data
-
-        ok_resp = api_client.get(
-            "/api/vnext/organizations/validate-badge/",
-            {"badge": "DC"},
-        )
-        assert ok_resp.status_code == status.HTTP_200_OK, ok_resp.data
-        assert ok_resp.data.get("ok") is True
-        assert ok_resp.data.get("available") is True

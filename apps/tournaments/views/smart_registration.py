@@ -224,17 +224,7 @@ class SmartRegistrationView(LoginRequiredMixin, View):
                         member._game_passport = gp  # attach for template access
                         member.gp_ign = gp.ign if gp else ''
                         member.gp_discriminator = gp.discriminator if gp else ''
-                        # Build full Game ID on the fly (ign + discriminator)
-                        if gp and gp.ign:
-                            if gp.discriminator:
-                                disc = gp.discriminator
-                                if not disc.startswith('#') and not disc.startswith('-'):
-                                    disc = f'#{disc}'
-                                member.gp_in_game_name = f"{gp.ign}{disc}"
-                            else:
-                                member.gp_in_game_name = gp.ign
-                        else:
-                            member.gp_in_game_name = ''
+                        member.gp_in_game_name = gp.player_id if gp else ''
                         member.gp_rank_name = gp.rank_name if gp else ''
                         member.gp_rank_image_url = gp.rank_image.url if gp and gp.rank_image else ''
                         member.gp_platform = gp.platform if gp else ''
@@ -267,6 +257,9 @@ class SmartRegistrationView(LoginRequiredMixin, View):
         # ── Form Configuration (organizer-defined) ──
         form_config = TournamentFormConfiguration.get_or_create_for_tournament(tournament)
         form_config_ctx = form_config.to_template_context()
+        for kind in ('logo', 'banner'):  # asked only where it can be kept: a saved team that has none
+            form_config_ctx[f'enable_team_{kind}_upload'] = bool(
+                form_config_ctx[f'enable_team_{kind}_upload'] and team and not is_guest_team and not getattr(team, kind))
         communication_channels = form_config.get_communication_channels()
         contact_channel_requirements: dict[str, bool] = {}
         contact_channel_labels: dict[str, str] = {
@@ -973,17 +966,6 @@ class SmartRegistrationView(LoginRequiredMixin, View):
                 registration_data['team_region'] = form_data.get('team_region', '').strip()
             if form_config.enable_team_bio:
                 registration_data['team_bio'] = form_data.get('team_bio', '').strip()
-            # File uploads — store filenames; actual files stored via MEDIA_ROOT
-            if form_config.enable_team_logo_upload and 'team_logo' in request.FILES:
-                logo_file = request.FILES['team_logo']
-                if logo_file.size > 5 * 1024 * 1024:
-                    raise ValidationError("Team logo file must be under 5MB.")
-                registration_data['team_logo_filename'] = logo_file.name
-            if form_config.enable_team_banner_upload and 'team_banner' in request.FILES:
-                banner_file = request.FILES['team_banner']
-                if banner_file.size > 10 * 1024 * 1024:
-                    raise ValidationError("Team banner file must be under 10MB.")
-                registration_data['team_banner_filename'] = banner_file.name
 
         # ── Payment extra fields (stored in registration_data, not Payment) ──
         if tournament.has_entry_fee:
@@ -999,14 +981,8 @@ class SmartRegistrationView(LoginRequiredMixin, View):
             try:
                 from apps.user_profile.services.game_passport_service import GamePassportService
                 passport = GamePassportService.get_passport(user, tournament.game.slug)
-                if passport and passport.ign:
-                    gid = passport.ign
-                    if passport.discriminator:
-                        disc = passport.discriminator
-                        if not disc.startswith('#') and not disc.startswith('-'):
-                            disc = f'#{disc}'
-                        gid = f"{passport.ign}{disc}"
-                    registration_data['game_id'] = gid
+                if passport:
+                    registration_data['game_id'] = passport.player_id
             except Exception:
                 pass  # fall through to the validation below
 
@@ -1121,14 +1097,7 @@ class SmartRegistrationView(LoginRequiredMixin, View):
                     member_game_id = form_data.get(f'member_{mid}_game_id', '').strip()
                     if not member_game_id:
                         _gp = _passports_map.get(member.user_id)
-                        if _gp and _gp.ign:
-                            _gid = _gp.ign
-                            if _gp.discriminator:
-                                _disc = _gp.discriminator
-                                if not _disc.startswith('#') and not _disc.startswith('-'):
-                                    _disc = f'#{_disc}'
-                                _gid = f"{_gp.ign}{_disc}"
-                            member_game_id = _gid
+                        member_game_id = _gp.player_id if _gp else ''
                     if member_game_id:
                         RegistrationService._check_duplicate_game_id(
                             tournament=tournament,
@@ -1228,14 +1197,8 @@ class SmartRegistrationView(LoginRequiredMixin, View):
                         member_entry['game_id'] = member_game_id
                     else:
                         _gp = _passports_map.get(member.user_id)
-                        if _gp and _gp.ign:
-                            _gid = _gp.ign
-                            if _gp.discriminator:
-                                _disc = _gp.discriminator
-                                if not _disc.startswith('#') and not _disc.startswith('-'):
-                                    _disc = f'#{_disc}'
-                                _gid = f"{_gp.ign}{_disc}"
-                            member_entry['game_id'] = _gid
+                        if _gp and _gp.player_id:
+                            member_entry['game_id'] = _gp.player_id
                         elif member.role not in _STAFF_ROLES:
                             member_entry['game_id_missing'] = True
 
@@ -1307,6 +1270,19 @@ class SmartRegistrationView(LoginRequiredMixin, View):
                 raise
             except Exception as e:
                 logger.error(f"Failed to capture lineup snapshot for reg {registration.id if registration else '?'}: {e}", exc_info=True)
+
+        # A team without a logo or banner gets the one uploaded here; an existing one is never replaced.
+        if is_team and team_id:
+            team = Team.objects.get(pk=team_id)
+            for kind in ('logo', 'banner'):
+                upload = request.FILES.get(f'team_{kind}')
+                if upload and getattr(form_config, f'enable_team_{kind}_upload') and not getattr(team, kind):
+                    try:
+                        getattr(team, kind).save(upload.name, upload)
+                    except ValidationError as exc:
+                        raise ValidationError(f"Team {kind}: {' '.join(exc.messages)}")
+                    except Exception:  # file storage being down must not cost the team its place
+                        logger.exception("Team %s upload failed for team %s", kind, team_id)
 
         # Handle payment
         if tournament.has_entry_fee and registration.status != Registration.WAITLISTED:

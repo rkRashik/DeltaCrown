@@ -2135,13 +2135,8 @@ def _build_hub_context(request, tournament, registration, query_suffix='', is_st
                 game_id = entry.get('game_id', '')
                 if user_obj and tournament.game:
                     passport = _passport_map.get(user_id)
-                    if passport and passport.ign:
-                        game_id = passport.ign
-                        if passport.discriminator:
-                            d = passport.discriminator
-                            if not d.startswith('#') and not d.startswith('-'):
-                                d = f'#{d}'
-                            game_id = f"{passport.ign}{d}"
+                    if passport and passport.player_id:
+                        game_id = passport.player_id
                     else:
                         has_passport = False
                 elif not game_id:
@@ -2174,13 +2169,8 @@ def _build_hub_context(request, tournament, registration, query_suffix='', is_st
                 has_passport = True
                 game_id = ''
                 passport = _passport_map.get(m.user_id)
-                if passport and passport.ign:
-                    game_id = passport.ign
-                    if passport.discriminator:
-                        d = passport.discriminator
-                        if not d.startswith('#') and not d.startswith('-'):
-                            d = f'#{d}'
-                        game_id = f"{passport.ign}{d}"
+                if passport and passport.player_id:
+                    game_id = passport.player_id
                 else:
                     has_passport = False
 

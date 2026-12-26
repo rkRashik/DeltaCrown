@@ -611,7 +611,7 @@ class RegistrationEligibilityService:
                 'eligible': False,
                 'reason': 'You need to complete your profile before registering.',
                 'status': 'no_profile',
-                'action_url': '/profile/edit/',
+                'action_url': '/me/settings/profile/',
                 'action_label': 'Complete Profile',
             }
 
@@ -685,7 +685,7 @@ class RegistrationEligibilityService:
                     'eligible': False,
                     'reason': 'You need to complete your profile before registering.',
                     'status': 'no_profile',
-                    'action_url': '/profile/edit/',
+                    'action_url': '/me/settings/profile/',
                     'action_label': 'Complete Profile',
                 }
             
