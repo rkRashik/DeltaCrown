@@ -519,7 +519,7 @@ class TOCBracketsService:
                 raise ValueError(str(exc))
             try:
                 from apps.tournaments.api.toc.notifications_service import TOCNotificationsService
-                TOCNotificationsService.fire_auto_event(tournament, "bracket_generated")
+                TOCNotificationsService.fire_auto_event(tournament, "bracket_published")  # leagues have no publish step
             except Exception:
                 pass
             try:

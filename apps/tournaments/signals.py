@@ -471,13 +471,6 @@ def handle_tournament_status_change(sender, instance, created, **kwargs):
     
     Events:
     - tournament_published: Status changes to PUBLISHED → Discord announcement
-    - tournament_completed: Status changes to COMPLETED → participant notifications
-    
-    Recipients: All confirmed registrations (for completed)
-    
-    Feature Flags:
-    - NOTIFICATIONS_EMAIL_ENABLED: Send email notifications
-    - NOTIFICATIONS_WEBHOOK_ENABLED: Send webhook notifications
     """
     # Skip notifications if created (initial creation)
     if created:
@@ -532,48 +525,7 @@ def handle_tournament_status_change(sender, instance, created, **kwargs):
                 "EVIDENCE_RETENTION_DAYS", 30),
         instance.id,
     )
-    
-    # Get all confirmed participants
-    confirmed_registrations = instance.registrations.filter(
-        status='confirmed',
-        is_deleted=False
-    ).select_related('user')
-    
-    recipients = [reg.user for reg in confirmed_registrations if reg.user]
-    
-    if not recipients:
-        logger.debug(f"No recipients for tournament_completed event: tournament_id={instance.id}")
-        return
-    
-    # Notification content
-    event = 'tournament_completed'
-    title = f'Tournament Completed - {instance.name}'
-    body = f'{instance.name} has been completed! Check the final results and standings.'
-    email_template = 'tournament_completed'
-    
-    notify_kwargs = {
-        'recipients': recipients,
-        'event': event,
-        'title': title,
-        'body': body,
-        'tournament_id': instance.id,
-        'url': f'/tournaments/{instance.slug}/results/',
-    }
-    
-    # Add email parameters if enabled
-    if EMAIL_ENABLED:
-        notify_kwargs['email_subject'] = title
-        notify_kwargs['email_template'] = email_template
-        notify_kwargs['email_ctx'] = {
-            'tournament': instance,
-        }
-    
-    result = notify(**notify_kwargs)
-    
-    logger.info(
-        f"Tournament completion notifications sent: tournament_id={instance.id}, "
-        f"created={result.get('created', 0)}, email_sent={result.get('email_sent', 0)}"
-    )
+    # Players hear about it from the TOC's own "The event ends" message.
 
 
 # Phase 6: DRYed via make_status_tracker (apps/common/signals.py)

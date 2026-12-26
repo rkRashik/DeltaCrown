@@ -11,9 +11,11 @@ from apps.common.background import run_task
 from apps.notifications.models import Notification
 from apps.organizations.models import Team
 from apps.tournaments.api.toc.announcements_service import TOCAnnouncementsService
+from apps.tournaments.api.toc.brackets_service import TOCBracketsService
 from apps.tournaments.api.toc.checkin_service import TOCCheckinService
 from apps.tournaments.api.toc.notifications_service import TOCNotificationsService
 from apps.tournaments.models import Game, Match, Registration, Tournament
+from apps.tournaments.services.lifecycle_service import TournamentLifecycleService
 from apps.tournaments.services.match_service import MatchService
 from apps.tournaments.services.notification_service import TournamentNotificationService
 from apps.tournaments.tasks.no_show_timer import check_no_show_matches
@@ -69,6 +71,25 @@ class TeamMessages(Base):
         MatchService.cancel_match(match, reason="Server down", cancelled_by_id=self.org.pk)
         self.assertEqual(self.told(), {"mm-a0", "mm-a1", "mm-b0", "mm-b1"})
         self.assertEqual({u.username for u in TournamentNotificationService.match_players(match, sides[0])}, {"mm-a0", "mm-a1"})
+
+
+class EventMessages(Base):
+    def setUp(self):
+        super().setUp()
+        for i in range(4):
+            Registration.objects.create(tournament=self.t, user=self.user(f"mm-p{i}"), status=Registration.CONFIRMED)
+
+    def test_the_end_of_an_event_is_told_once(self):
+        TournamentLifecycleService.transition(self.t.pk, Tournament.COMPLETED, actor=self.org, force=True)
+        self.assertEqual(sorted(Notification.objects.values_list("recipient__username", flat=True)), [f"mm-p{i}" for i in range(4)])
+
+    def test_players_hear_about_the_bracket_when_it_is_published(self):
+        Tournament.objects.filter(pk=self.t.pk).update(status=Tournament.REGISTRATION_CLOSED, format=Tournament.SINGLE_ELIM)
+        self.t.refresh_from_db()
+        TOCBracketsService.generate_bracket(self.t, self.org)
+        self.assertEqual(self.told(), set())
+        TOCBracketsService.publish_bracket(self.t, self.org)
+        self.assertEqual(self.told(), {f"mm-p{i}" for i in range(4)})
 
 
 class NoShow(Base):

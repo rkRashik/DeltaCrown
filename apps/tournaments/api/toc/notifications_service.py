@@ -271,7 +271,7 @@ class TOCNotificationsService:
             {"id": "auto_match_reminder_20m", "event": "match_reminder_20m", "template_id": "match_reminder_20m", "enabled": True},
             {"id": "auto_match_complete", "event": "match_complete", "template_id": "match_result", "enabled": True},
             {"id": "auto_round_start", "event": "round_start", "template_id": "round_start", "enabled": True},
-            {"id": "auto_bracket_generated", "event": "bracket_generated", "template_id": "bracket_generated", "enabled": True},
+            {"id": "auto_bracket_generated", "event": "bracket_generated", "template_id": "bracket_generated", "enabled": False},  # publishing tells the players
             {"id": "auto_bracket_published", "event": "bracket_published", "template_id": "bracket_published", "enabled": True},
             {"id": "auto_group_draw", "event": "group_draw_completed", "template_id": "group_draw_completed", "enabled": True},
             {"id": "auto_schedule_generated", "event": "schedule_generated", "template_id": "schedule_generated", "enabled": True},
